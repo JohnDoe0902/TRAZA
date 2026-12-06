@@ -1,14 +1,39 @@
 """Configuración de la aplicación, leída solo de variables de entorno (y `.env`)."""
 
+from datetime import date, time
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class ConfigurationError(RuntimeError):
     """Configuración incompleta o contradictoria: el proceso no debe arrancar así."""
+
+
+# Feriados nacionales del Perú en 2026 según gob.pe/feriados. Se cambian con HOLIDAYS
+PERU_HOLIDAYS_2026 = tuple(
+    date.fromisoformat(day)
+    for day in (
+        "2026-01-01",  # Año Nuevo
+        "2026-04-02",  # Jueves Santo
+        "2026-04-03",  # Viernes Santo
+        "2026-05-01",  # Día del Trabajo
+        "2026-06-07",  # Batalla de Arica y Día de la Bandera
+        "2026-06-29",  # San Pedro y San Pablo
+        "2026-07-23",  # Día de la Fuerza Aérea
+        "2026-07-28",  # Fiestas Patrias
+        "2026-07-29",  # Fiestas Patrias
+        "2026-08-06",  # Batalla de Junín
+        "2026-08-30",  # Santa Rosa de Lima
+        "2026-10-08",  # Combate de Angamos
+        "2026-11-01",  # Todos los Santos
+        "2026-12-08",  # Inmaculada Concepción
+        "2026-12-09",  # Batalla de Ayacucho
+        "2026-12-25",  # Navidad
+    )
+)
 
 
 class Settings(BaseSettings):
@@ -49,7 +74,36 @@ class Settings(BaseSettings):
     sla_media_minutes: int = 120
     sla_baja_minutes: int = 1440
 
+    # Plazos en horario hábil (D-61). Apagado el plazo corre las 24 horas como en la demo
+    sla_business_hours: bool = False
+    # Días de atención con 1 = lunes y 7 = domingo
+    business_days: Annotated[tuple[int, ...], NoDecode] = (1, 2, 3, 4, 5)
+    business_open: time = time(8, 0)
+    business_close: time = time(18, 0)
+    holidays: Annotated[tuple[date, ...], NoDecode] = PERU_HOLIDAYS_2026
+
     session_max_age_seconds: int = 8 * 60 * 60
+
+    @field_validator("business_days", "holidays", mode="before")
+    @classmethod
+    def split_commas(cls, value: object) -> object:
+        """En el .env van separados por comas. Vacío significa ninguno."""
+        if isinstance(value, str):
+            return tuple(part.strip() for part in value.split(",") if part.strip())
+        return value
+
+    @field_validator("business_days")
+    @classmethod
+    def valid_days(cls, value: tuple[int, ...]) -> tuple[int, ...]:
+        if not value or any(day < 1 or day > 7 for day in value):
+            raise ValueError("BUSINESS_DAYS necesita al menos un día entre 1 (lunes) y 7 (domingo)")
+        return value
+
+    @model_validator(mode="after")
+    def open_before_close(self) -> "Settings":
+        if self.business_open >= self.business_close:
+            raise ValueError("BUSINESS_OPEN debe ser antes que BUSINESS_CLOSE")
+        return self
 
     @property
     def is_development(self) -> bool:

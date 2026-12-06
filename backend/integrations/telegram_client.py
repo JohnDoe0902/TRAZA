@@ -66,6 +66,11 @@ class TelegramClient:
         result = self._call("getMe", {})
         return str(result["username"])
 
+    def set_commands(self, commands: list[tuple[str, str]]) -> None:
+        """Deja los comandos en el menú del chat. Telegram los pide sin la barra."""
+        payload = [{"command": name.lstrip("/"), "description": text} for name, text in commands]
+        self._call("setMyCommands", {"commands": payload})
+
     def get_updates(self, offset: int | None, timeout_seconds: int) -> list[dict[str, Any]]:
         """Pide lo que llegó al bot. Con timeout > 0 Telegram espera hasta que haya algo."""
         payload: dict[str, Any] = {

@@ -27,6 +27,7 @@ class FakeTelegram:
     sent: list[SentMessage] = field(default_factory=list)
     callback_answers: list[str] = field(default_factory=list)
     removed_buttons: list[tuple[int, int]] = field(default_factory=list)
+    commands: list[tuple[str, str]] = field(default_factory=list)
     fail_sends: bool = False
     _message_ids: itertools.count = field(default_factory=lambda: itertools.count(1))
 
@@ -48,6 +49,9 @@ class FakeTelegram:
 
     def remove_buttons(self, chat_id: int, message_id: int) -> None:
         self.removed_buttons.append((chat_id, message_id))
+
+    def set_commands(self, commands: list[tuple[str, str]]) -> None:
+        self.commands = list(commands)
 
 
 def use_telegram(monkeypatch: pytest.MonkeyPatch, bot_username: str = "traza_prueba_bot") -> None:

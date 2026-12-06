@@ -27,6 +27,8 @@ Edita `.env` y completa como mínimo:
 - `SECRET_KEY`: una cadena aleatoria larga. Puedes generarla con `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 - `SEED_PASSWORD`: la contraseña común de los usuarios de prueba.
 
+Para recibir los avisos en Telegram completa también `NOTIFICATION_PROVIDER=telegram` y `TELEGRAM_BOT_TOKEN` (ver [Avisos por Telegram](#avisos-por-telegram)).
+
 ### 2. Levantar PostgreSQL
 
 ```bash
@@ -68,11 +70,11 @@ El seed crea 1 administrador, 2 técnicos activos, 1 técnico inactivo, 3 solici
 
 | Correo | Rol |
 |---|---|
-| `admin@traza.test` | Administrador (con WhatsApp simulado) |
-| `tecnico1@traza.test`, `tecnico2@traza.test` | Técnico (con WhatsApp simulado) |
+| `admin@traza.test` | Administrador (recibe avisos en el simulador) |
+| `tecnico1@traza.test`, `tecnico2@traza.test` | Técnico (recibe avisos en el simulador) |
 | `tecnico3@traza.test` | Técnico inactivo (no puede entrar ni recibe tickets) |
-| `solicitante1@traza.test`, `solicitante2@traza.test` | Solicitante con WhatsApp |
-| `solicitante3@traza.test` | Solicitante sin WhatsApp (confirma por la web) |
+| `solicitante1@traza.test`, `solicitante2@traza.test` | Solicitante con avisos en el simulador |
+| `solicitante3@traza.test` | Solicitante sin avisos (confirma por la web) |
 
 El seed es idempotente: si ya hay usuarios, no hace nada. Para empezar de cero: `alembic downgrade base && alembic upgrade head && python -m backend.scripts.seed`.
 
@@ -95,6 +97,19 @@ python -m backend.workers.process_outbox --once   # procesa lo pendiente y termi
 
 Tras el seed, una pasada del worker clasifica TRZ-0001 a TRZ-0005 como en la sección 19 de la especificación y asigna los que no requieren revisión. TRZ-0005 (seguridad) queda pendiente de revisión del administrador.
 
+En cada ciclo el worker también revisa los plazos de atención y los recordatorios de confirmación, y deja su latido para `/health`. Con `SLA_BUSINESS_HOURS=true` los plazos solo corren en horario hábil (por defecto de lunes a viernes de 8:00 a 18:00) y se saltan los feriados; para la demo conviene dejarlo en `false`.
+
+### 7. Arrancar el bot de Telegram (si usas Telegram)
+
+```bash
+python -m backend.workers.telegram_bot          # se queda escuchando
+python -m backend.workers.telegram_bot --once   # procesa lo pendiente y termina
+```
+
+### Arranque con un clic en Windows
+
+`iniciar_demo.cmd` hace los pasos 2, 4, 5, 6 y 7 de una vez: abre Docker Desktop si está cerrado, levanta la base, aplica las migraciones, carga los usuarios y abre la web, el worker y el bot en ventanas separadas. `detener_demo.cmd` los cierra. La guía completa para presentar está en [`docs/demo.md`](docs/demo.md).
+
 ## Demo del ciclo completo
 
 1. Como `solicitante1`, registra una solicitud en **Nueva solicitud**.
@@ -104,27 +119,43 @@ Tras el seed, una pasada del worker clasifica TRZ-0001 a TRZ-0005 como en la sec
 5. En **Simulador** (solo en desarrollo) aparece el chat del solicitante con los botones **Sí, se solucionó** / **No, continúa**. Con "No" el ticket se reabre y el técnico recibe el aviso; con "Sí" se cierra.
 6. La **Bitácora** del detalle muestra cada paso con su actor y hora.
 
-Ningún mensaje sale a la red: el canal es el simulador (`NOTIFICATION_PROVIDER=simulated`) y el clasificador es el mock (`CLASSIFIER_PROVIDER=mock`).
+Con la configuración por defecto ningún mensaje sale a la red: el canal es el simulador (`NOTIFICATION_PROVIDER=simulated`) y el clasificador es el mock (`CLASSIFIER_PROVIDER=mock`). Con Telegram los pasos 4 y 5 se hacen desde el celular con los botones del bot.
 
 Los tickets de seguridad (como TRZ-0005) quedan en **Requiere revisión**: el administrador los valida o corrige desde la tarjeta **Validar clasificación** del detalle, y recién entonces se asignan automáticamente.
 
-## Usar GPT real (opcional)
+## Avisos por Telegram
 
-Por defecto TRAZA clasifica con el mock y redacta con plantillas. Para usar la API de OpenAI, completa en `.env`:
+TRAZA avisa a cada usuario por un bot de Telegram y el solicitante confirma la solución con los botones «Sí, se solucionó» o «No, continúa».
 
-```dotenv
-CLASSIFIER_PROVIDER=openai     # clasificación con GPT (si falla, respaldo por reglas)
-MESSAGE_COMPOSER=openai        # redacción con GPT (si falla o no pasa la validación, plantilla)
-OPENAI_API_KEY=...             # tu clave; nunca la subas al repositorio
-OPENAI_MODEL=...               # el modelo que elija el grupo
-OPENAI_TIMEOUT_SECONDS=10
-```
+1. Crea tu bot en Telegram con @BotFather (`/newbot`) y copia el token.
+2. En `.env`: `NOTIFICATION_PROVIDER=telegram` y `TELEGRAM_BOT_TOKEN=<tu token>`. El nombre del bot se obtiene solo a partir del token.
+3. Arranca la web, el worker y el bot (pasos 5 a 7).
+4. Cada usuario entra a la web, abre **Telegram** en el menú, pulsa **Vincular** y escanea el código QR con su celular. Al pulsar **Iniciar** en el bot queda vinculado.
 
-- Si eliges `openai` y falta la clave o el modelo, el worker no arranca y explica qué falta.
-- A GPT solo se envían título, descripción y ubicación, con correos y números largos reemplazados por `[correo]` y `[número]`. Nunca nombres ni teléfonos.
-- La prioridad siempre la calcula la matriz de la especificación; GPT solo sugiere categoría, impacto y urgencia.
+- Cada PC usa su propio bot. El token va solo en `.env`: nunca se sube al repositorio ni aparece en los registros.
+- Un Telegram se vincula a una sola cuenta. Para cambiarla primero se pulsa **Desvincular** con la cuenta anterior.
+- El solicitante vinculado también puede registrar una solicitud escribiendo `/nueva` al bot: le pide título, descripción y lugar y al final muestra un resumen para confirmar. `/cancelar` la descarta.
+- `/mis_tickets` muestra los tickets abiertos de cada usuario con su estado y prioridad. El solicitante ve los suyos, el técnico los asignados y el administrador todos.
+- El bot recibe las respuestas consultando a Telegram (polling), así que no necesita HTTPS ni una dirección pública.
+- Sin internet se vuelve a `NOTIFICATION_PROVIDER=simulated` y se usa la página **Simulador**.
 
-Para comprobar la configuración con los 5 textos del seed (consume créditos si usas OpenAI):
+## Clasificación con IA (opcional)
+
+La IA del proyecto es la API de Gemini en su plan gratuito. Solo sugiere categoría, impacto y urgencia: la prioridad siempre la calcula la matriz de la especificación y, si la IA falla, tarda o se queda sin cuota, el ticket se clasifica con reglas y se registra `CLASSIFICATION_FALLBACK`.
+
+| Valor de `CLASSIFIER_PROVIDER` | Qué usa | Estado |
+|---|---|---|
+| `mock` | Respuestas fijas por palabra clave | Disponible (por defecto) |
+| `rules` | Reglas por palabras clave | Disponible |
+| `openai` | API de OpenAI con salida estructurada | Disponible |
+| `gemini` | API de Gemini (plan gratuito) | En integración (sección 13.1 de la especificación) |
+
+Para OpenAI completa en `.env` `OPENAI_API_KEY`, `OPENAI_MODEL` y `OPENAI_TIMEOUT_SECONDS`. Para Gemini, `GEMINI_API_KEY`, `GEMINI_MODEL` y `GEMINI_TIMEOUT_SECONDS`. Las claves van solo en `.env`.
+
+- Si eliges un proveedor y falta su clave o su modelo, el worker no arranca y explica qué falta.
+- A la IA solo se envían título, descripción y ubicación, con correos y números largos reemplazados por `[correo]` y `[número]`. Nunca nombres ni teléfonos.
+
+Para comprobar la configuración con los 5 textos del seed:
 
 ```bash
 python -m backend.scripts.try_classifier
@@ -132,11 +163,12 @@ python -m backend.scripts.try_classifier
 
 ## Pruebas y calidad
 
-Las pruebas usan la base `traza_test` (variable `TEST_DATABASE_URL`) y aplican las migraciones automáticamente al empezar. Cada prueba corre en una transacción que se revierte al final. Nunca llaman a OpenAI ni a WhatsApp reales.
+Las pruebas usan la base `traza_test` (variable `TEST_DATABASE_URL`) y aplican las migraciones automáticamente al empezar. Cada prueba corre en una transacción que se revierte al final. Nunca llaman a la IA ni a Telegram reales: usan el clasificador mock y un Telegram falso.
 
 ```bash
 pytest                  # todas las pruebas
 pytest tests/unit -q    # solo unitarias
+pytest --cov            # pruebas con cobertura (reporte HTML: pytest --cov --cov-report=html)
 ruff check .            # lint
 ruff format .           # formato
 ```
@@ -152,21 +184,22 @@ backend/
   schemas/         # esquemas Pydantic
   repositories/    # acceso a datos
   services/        # lógica de negocio
-  integrations/    # adaptadores: OpenAI, clasificadores mock y por reglas, WhatsApp simulado
-  workers/         # worker de outbox_jobs
+  integrations/    # adaptadores: IA, clasificadores mock y por reglas, simulador y Telegram
+  workers/         # worker de outbox_jobs y proceso del bot de Telegram
   templates/       # plantillas Jinja2
   static/          # CSS propio
   scripts/         # seed y prueba manual del clasificador
+scripts/           # arranque y cierre de la demo en Windows
 migrations/        # Alembic
 tests/             # unit, integration, acceptance
-docs/              # especificación, decisiones
+docs/              # especificación, decisiones, guía de la demo y evidencias
 ```
 
 ## Estado
 
 - Fase 1 (Núcleo): login con roles, alta y listado de tickets con código único, evento `TICKET_CREATED` y trabajo en `outbox_jobs`.
 - Fase 2 (Control): máquina de estados, asignación manual y automática, bitácora en el detalle, matriz de prioridad, clasificador mock y por reglas con fallback, worker de outbox con reintentos, notificaciones simuladas, confirmación por web y simulador.
+- Fase 3 (IA y mensajes): proveedor de IA con salida estructurada y respaldo por reglas, validación de la clasificación por el administrador y redacción de mensajes validada antes de enviarse.
+- Fase 4 (Confirmación): plazos de atención y recordatorios, aviso A6 al administrador ante fallas de envío, `/health` con latido del worker, bot de Telegram con avisos, botones Sí / No y vinculación por código QR.
 
-- Fase 3 (IA y mensajes): `OpenAIProvider` con salida estructurada y respaldo por reglas, validación de la clasificación por el administrador y redacción de mensajes con GPT validada antes de enviarse.
-
-Pendiente: recordatorios, plazos y webhook de WhatsApp (Fase 4), panel de monitoreo (Fase 5).
+Pendiente: proveedor de Gemini, escalamiento a la segunda reapertura y panel de monitoreo (Fase 5). El plan por integrante está en la hoja de ruta de la Versión 2.

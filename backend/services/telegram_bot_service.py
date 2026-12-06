@@ -1,8 +1,10 @@
 """Qué hace TRAZA con lo que le llega al bot de Telegram.
 
-Solo atiende dos cosas:
+Atiende cuatro cosas:
 - "/start <token>" para vincular la cuenta (ver telegram_link_service).
 - Los botones Sí / No de la pregunta A3, que van a confirmation_service.register_answer.
+- "/nueva" para registrar una solicitud paso a paso (ver telegram_draft_service).
+- "/mis_tickets" para ver los tickets abiertos (ver telegram_tickets_service).
 
 Las respuestas repetidas no hacen daño. Cada botón pulsado trae un id propio de Telegram que
 guardamos como provider_event_id, y si el ticket ya no espera respuesta se ignora (regla 7).
@@ -22,8 +24,14 @@ from backend.integrations.telegram_channel import parse_confirmation_callback
 from backend.models import Notification, Ticket
 from backend.models.enums import ConfirmationSource, MessageType, NotificationChannel, TicketStatus
 from backend.repositories import notification_repository, ticket_repository, user_repository
-from backend.services import confirmation_service, telegram_link_service
+from backend.services import (
+    confirmation_service,
+    telegram_draft_service,
+    telegram_link_service,
+    telegram_tickets_service,
+)
 from backend.services.confirmation_service import AnswerOutcome
+from backend.services.telegram_draft_service import DraftStore, Reply
 from backend.services.telegram_link_service import LinkOutcome, LinkResult
 
 logger = logging.getLogger("traza.telegram")
@@ -35,6 +43,17 @@ HELP_TEXT = (
     "2. Abre la opción Telegram del menú.\n"
     "3. Pulsa Vincular y abre el enlace."
 )
+
+NEW_COMMAND = "/nueva"
+CANCEL_COMMAND = "/cancelar"
+MY_TICKETS_COMMAND = "/mis_tickets"
+
+# Lo que Telegram muestra en el menú del chat al escribir la barra
+BOT_COMMANDS = [
+    (NEW_COMMAND, "Registrar una solicitud"),
+    (MY_TICKETS_COMMAND, "Ver mis tickets abiertos"),
+    (CANCEL_COMMAND, "Descartar la solicitud en curso"),
+]
 
 LINK_REPLIES = {
     LinkOutcome.LINKED: (
@@ -57,7 +76,9 @@ CHAT_IN_USE_TEXT = (
 )
 ALREADY_LINKED_TEXT = (
     "✅ Ya estás vinculado como {owner}.\n\n"
-    "Aquí te llegarán los avisos de tus solicitudes. No hace falta hacer nada más."
+    "Aquí te llegarán los avisos de tus solicitudes.\n"
+    "Para registrar una nueva escribe /nueva.\n"
+    "Para ver cómo van escribe /mis_tickets."
 )
 
 # Estos salen como aviso corto arriba del chat. Telegram los corta a 200 caracteres
@@ -112,16 +133,42 @@ def parse_update(update: dict[str, Any]) -> IncomingMessage | IncomingCallback |
 # --- Punto de entrada -------------------------------------------------------------------------
 
 
-def handle_update(db: Session, bot: TelegramBot, update: dict[str, Any], now: datetime) -> None:
+def handle_update(
+    db: Session,
+    bot: TelegramBot,
+    update: dict[str, Any],
+    now: datetime,
+    drafts: DraftStore | None = None,
+) -> None:
+    store = drafts if drafts is not None else telegram_draft_service.default_store
     incoming = parse_update(update)
     if isinstance(incoming, IncomingCallback):
-        _handle_callback(db, bot, incoming)
+        if telegram_draft_service.is_draft_callback(incoming.data):
+            _handle_draft_button(db, bot, store, incoming, now)
+        else:
+            _handle_callback(db, bot, incoming)
     elif isinstance(incoming, IncomingMessage):
-        _handle_message(db, bot, incoming, now)
+        _handle_message(db, bot, store, incoming, now)
 
 
-def _handle_message(db: Session, bot: TelegramBot, message: IncomingMessage, now: datetime) -> None:
+def _handle_message(
+    db: Session, bot: TelegramBot, store: DraftStore, message: IncomingMessage, now: datetime
+) -> None:
     command, _, argument = message.text.partition(" ")
+    chat_id = message.chat_id
+    if command == NEW_COMMAND:
+        _send(bot, chat_id, telegram_draft_service.start(db, store, chat_id, now))
+        return
+    if command == CANCEL_COMMAND:
+        _send(bot, chat_id, telegram_draft_service.cancel(store, chat_id, now))
+        return
+    if command == MY_TICKETS_COMMAND:
+        _safe(bot.send_message, chat_id, telegram_tickets_service.my_tickets_text(db, chat_id))
+        return
+    # Mientras hay una solicitud en curso el texto libre es la respuesta al paso actual
+    if not command.startswith("/") and telegram_draft_service.has_draft(store, chat_id):
+        _send(bot, chat_id, telegram_draft_service.answer_text(store, chat_id, message.text, now))
+        return
     if command != "/start" or not argument.strip():
         _safe(bot.send_message, message.chat_id, _status_text(db, message.chat_id))
         return
@@ -139,6 +186,21 @@ def _link_reply(result: LinkResult) -> str:
     if result.outcome == LinkOutcome.CHAT_IN_USE and result.owner is not None:
         return CHAT_IN_USE_TEXT.format(owner=result.owner.full_name)
     return LINK_REPLIES[result.outcome]
+
+
+def _handle_draft_button(
+    db: Session, bot: TelegramBot, store: DraftStore, callback: IncomingCallback, now: datetime
+) -> None:
+    result = telegram_draft_service.press(db, store, callback.chat_id, callback.data, now)
+    _safe(bot.answer_callback, callback.callback_id, result.notice)
+    # Se quitan los botones del mensaje pulsado para que no se usen dos veces
+    _safe(bot.remove_buttons, callback.chat_id, callback.message_id)
+    if result.message is not None:
+        _send(bot, callback.chat_id, result.message)
+
+
+def _send(bot: TelegramBot, chat_id: int, reply: Reply) -> None:
+    _safe(bot.send_message, chat_id, reply.text, reply.buttons)
 
 
 def _handle_callback(db: Session, bot: TelegramBot, callback: IncomingCallback) -> None:

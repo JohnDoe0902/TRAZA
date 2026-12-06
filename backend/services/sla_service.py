@@ -10,6 +10,9 @@ El worker llama a `run_checks` en cada ciclo.
   `REMINDER_AFTER_MINUTES` → mensaje A7 al solicitante, `CONFIRMATION_REMINDER` y `ADMIN_ALERT`,
   una vez por ciclo de confirmación. El silencio nunca cierra el ticket (regla 1).
 
+Los plazos se cuentan con calendar_service. Con SLA_BUSINESS_HOURS solo corren en horario
+hábil y se saltan fines de semana y feriados (CP-27).
+
 Cada ticket se revisa en su propia transacción y con su fila bloqueada (SKIP LOCKED): dos
 workers a la vez no duplican avisos, y un ticket con problemas no frena a los demás.
 """
@@ -31,7 +34,7 @@ from backend.repositories import (
     ticket_repository,
     user_repository,
 )
-from backend.services import audit_service, notification_service
+from backend.services import audit_service, calendar_service, notification_service
 from backend.services.uow import atomic
 
 logger = logging.getLogger("traza.sla")
@@ -60,7 +63,8 @@ def due_at(ticket: Ticket) -> datetime | None:
     """Momento en que vence la primera atención; None si el ticket aún no tiene prioridad."""
     if ticket.priority is None:
         return None
-    return ticket.created_at + timedelta(minutes=deadline_minutes(ticket.priority))
+    calendar = calendar_service.current_calendar()
+    return calendar.due_at(ticket.created_at, deadline_minutes(ticket.priority))
 
 
 def confirmation_round(ticket: Ticket) -> int:
@@ -83,7 +87,10 @@ def run_checks(db: Session, now: datetime) -> CheckResult:
 
 def sla_cutoffs(now: datetime) -> dict[Priority, datetime]:
     """Para cada prioridad, un ticket creado antes de esta hora ya venció."""
-    return {priority: now - timedelta(minutes=deadline_minutes(priority)) for priority in Priority}
+    calendar = calendar_service.current_calendar()
+    return {
+        priority: calendar.latest_start(now, deadline_minutes(priority)) for priority in Priority
+    }
 
 
 # --- Plazo de primera atención ----------------------------------------------------------------
@@ -128,6 +135,7 @@ def _register_breach(db: Session, ticket: Ticket, now: datetime) -> None:
         details={
             "priority": ticket.priority.value,
             "deadline_minutes": deadline_minutes(ticket.priority),
+            "business_hours": get_settings().sla_business_hours,
             "action": "admin_alert" if alert_admin else "technician_reminder",
             "technician_id": ticket.assigned_technician_id,
         },

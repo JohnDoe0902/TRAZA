@@ -59,6 +59,14 @@ def drain(client: TelegramClient, max_rounds: int = 20) -> None:
         offset = new_offset
 
 
+def register_commands(client: TelegramClient) -> None:
+    """El menú de comandos es una ayuda. Si Telegram no responde el bot igual arranca"""
+    try:
+        client.set_commands(telegram_bot_service.BOT_COMMANDS)
+    except TelegramError as exc:
+        logger.warning("No se pudo cargar el menú de comandos: %s", exc)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Escucha el bot de Telegram de TRAZA")
     parser.add_argument("--once", action="store_true", help="procesa lo pendiente y termina")
@@ -71,6 +79,7 @@ def main() -> None:
         logger.error("No se puede iniciar el bot: %s", exc)
         raise SystemExit(2) from exc
 
+    register_commands(client)
     if args.once:
         try:
             drain(client)
