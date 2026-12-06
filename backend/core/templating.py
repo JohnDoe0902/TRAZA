@@ -88,6 +88,8 @@ EVENT_LABELS = {
     EventType.SLA_BREACHED: "Plazo vencido",
     EventType.DUPLICATE_ANSWER_IGNORED: "Respuesta repetida o tardía ignorada",
     EventType.TICKET_CLOSED_BY_ADMIN: "Cierre excepcional del administrador",
+    EventType.TICKET_ESCALATED: "Ticket escalado al administrador",
+    EventType.ACCESS_DENIED: "Acceso denegado",
 }
 MESSAGE_TYPE_LABELS = {
     MessageType.A1: "Ticket recibido",

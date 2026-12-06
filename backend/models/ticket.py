@@ -41,6 +41,8 @@ class Ticket(CommonColumnsMixin, Base):
     first_response_at: Mapped[datetime | None] = mapped_column(tz_datetime())
     closed_at: Mapped[datetime | None] = mapped_column(tz_datetime())
     sla_breached_at: Mapped[datetime | None] = mapped_column(tz_datetime())
+    # Cuándo se escaló por reaperturas repetidas. Nulo si nunca se escaló
+    escalated_at: Mapped[datetime | None] = mapped_column(tz_datetime())
 
     requester: Mapped[User] = relationship(foreign_keys=[requester_id])
     assigned_technician: Mapped[User | None] = relationship(foreign_keys=[assigned_technician_id])

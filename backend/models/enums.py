@@ -51,6 +51,7 @@ class ClassificationProvider(StrEnum):
     RULES = "rules"
     MOCK = "mock"
     MANUAL = "manual"
+    GEMINI = "gemini"
 
 
 class ActorType(StrEnum):
@@ -78,6 +79,8 @@ class EventType(StrEnum):
     SLA_BREACHED = "SLA_BREACHED"
     DUPLICATE_ANSWER_IGNORED = "DUPLICATE_ANSWER_IGNORED"
     TICKET_CLOSED_BY_ADMIN = "TICKET_CLOSED_BY_ADMIN"
+    TICKET_ESCALATED = "TICKET_ESCALATED"  # segunda reapertura (CP-19)
+    ACCESS_DENIED = "ACCESS_DENIED"  # alguien pidió un ticket que no puede ver (CP-03)
 
 
 class NotificationChannel(StrEnum):
