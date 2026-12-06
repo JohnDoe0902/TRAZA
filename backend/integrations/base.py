@@ -9,6 +9,7 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.integrations.telegram_client import InlineButton
 from backend.models.enums import (
     Category,
     Impact,
@@ -102,7 +103,9 @@ class MessageComposer(Protocol):
 class TelegramBot(Protocol):
     """Lo que el servicio del bot necesita de Telegram. En las pruebas va uno falso."""
 
-    def send_message(self, chat_id: int, text: str) -> int: ...
+    def send_message(
+        self, chat_id: int, text: str, buttons: list[InlineButton] | None = None
+    ) -> int: ...
 
     def answer_callback(self, callback_query_id: str, text: str) -> None: ...
 

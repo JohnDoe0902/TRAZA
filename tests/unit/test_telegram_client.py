@@ -114,3 +114,13 @@ def test_get_me_devuelve_el_nombre_del_bot() -> None:
 
     assert client.get_bot_username() == "mi_bot"
     assert calls[0].url.path == f"/bot{TOKEN}/getMe"
+
+
+def test_set_commands_manda_el_menu_sin_la_barra() -> None:
+    client, calls = client_with(lambda request: ok(True))
+
+    client.set_commands([("/nueva", "Registrar una solicitud")])
+
+    assert calls[0].url.path == f"/bot{TOKEN}/setMyCommands"
+    body = json.loads(calls[0].content)
+    assert body == {"commands": [{"command": "nueva", "description": "Registrar una solicitud"}]}
