@@ -20,3 +20,14 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Form", "fastapi.Query"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+
+[tool.coverage.run]
+# Medimos solo el código de la aplicación y también las ramas de cada if
+source = ["backend"]
+branch = true
+# Los scripts manuales y los procesos de arranque se prueban a mano y no con pytest
+omit = ["backend/scripts/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
