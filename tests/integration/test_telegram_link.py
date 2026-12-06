@@ -62,7 +62,7 @@ def test_el_mismo_enlace_dos_veces_no_es_error(db: Session, actors: Actors) -> N
     assert again.outcome == LinkOutcome.ALREADY_LINKED
 
 
-def test_enlace_vencido_no_vincula(db: Session, actors: Actors) -> None:
+def test_cp16_codigo_vencido_no_vincula(db: Session, actors: Actors) -> None:
     token = token_of(db, actors.requester)
 
     result = telegram_link_service.link_chat(db, token, CHAT_ID, utcnow() + timedelta(hours=1))
@@ -72,7 +72,7 @@ def test_enlace_vencido_no_vincula(db: Session, actors: Actors) -> None:
     assert actors.requester.telegram_link_token is None
 
 
-def test_token_inventado_no_vincula(db: Session) -> None:
+def test_cp16_codigo_inventado_no_vincula(db: Session) -> None:
     result = telegram_link_service.link_chat(db, "no-existe", CHAT_ID, utcnow())
 
     assert result.outcome == LinkOutcome.INVALID
@@ -87,7 +87,7 @@ def test_un_chat_no_puede_ser_de_dos_cuentas(db: Session, actors: Actors) -> Non
     assert actors.technician.telegram_chat_id is None
 
 
-def test_un_enlace_nuevo_invalida_el_anterior(db: Session, actors: Actors) -> None:
+def test_cp16_codigo_reemplazado_ya_no_sirve(db: Session, actors: Actors) -> None:
     old_token = token_of(db, actors.requester)
     token_of(db, actors.requester)
 

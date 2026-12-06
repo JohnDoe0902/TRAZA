@@ -1,6 +1,8 @@
 # TRAZA — Especificación técnica para el desarrollo
 
-Versión 1.0 · 19 de octubre de 2026 · Grupo G3 · Automatización y Control de Software 2026-II
+Versión 1.2 · 6 de diciembre de 2026 · Grupo G3 · Automatización y Control de Software 2026-II
+
+**Cambios de la versión 1.2.** El canal de avisos y confirmación es un bot de Telegram (antes WhatsApp Cloud API) y la IA usa la API de Gemini en su plan gratuito (antes OpenAI). El modelo de datos incluye lo agregado en la migración 0003. Los motivos están en `docs/decisiones.md` (D-41 a D-55).
 
 Este documento es la fuente de verdad para implementar TRAZA. Resume el documento maestro del proyecto (v1.2) y el plan consolidado, y fija las decisiones técnicas que faltaban para poder programar. Si algo no está aquí, se elige la opción más simple y se anota en `docs/decisiones.md`.
 
@@ -26,7 +28,7 @@ Este documento es la fuente de verdad para implementar TRAZA. Resume el document
 | `TECHNICIAN` (técnico) | Personal de soporte | Ver tickets asignados, iniciar atención, registrar diagnóstico, proponer solución | Ver o actuar sobre tickets no asignados, cerrar, borrar historial |
 | `ADMIN` (administrador) | Supervisor del área | Ver todo, asignar y reasignar, validar o corregir la clasificación, ver monitoreo y auditoría | Borrar o editar eventos, confirmar en nombre del solicitante |
 | Sistema | Worker y procesos automáticos | Clasificar, asignar por reglas, notificar, recordar, alertar | Saltarse validaciones de estado o permisos |
-| Servicios externos | OpenAI (GPT) y WhatsApp | Sugerir clasificación, redactar mensajes, transportar mensajes | Ser fuente de verdad del estado del ticket |
+| Servicios externos | Gemini (IA de Google) y Telegram | Sugerir clasificación, redactar mensajes, transportar mensajes | Ser fuente de verdad del estado del ticket |
 
 Permisos por objeto: toda consulta de un ticket comprueba que el usuario sea su solicitante, su técnico asignado o un administrador. Si no, responde 403 (no 404 con datos ni 200 vacío).
 
@@ -34,11 +36,11 @@ Permisos por objeto: toda consulta de un ticket comprueba que el usuario sea su 
 
 ## 3. Alcance del MVP
 
-**Incluido:** inicio de sesión con roles; registro web con validación y código único; clasificación con GPT o reglas; prioridad por matriz; asignación manual y automática básica; estados con transiciones validadas; bitácora de auditoría; diagnóstico y solución propuesta; notificaciones (simuladas desde el inicio); confirmación Sí / No con cierre o reapertura; recordatorio sin respuesta; panel de indicadores; pruebas automatizadas.
+**Incluido:** inicio de sesión con roles; registro web con validación y código único; clasificación con IA (Gemini) o reglas; prioridad por matriz; asignación manual y automática básica; estados con transiciones validadas; bitácora de auditoría; diagnóstico y solución propuesta; notificaciones (simuladas desde el inicio); confirmación Sí / No con cierre o reapertura; recordatorio sin respuesta; panel de indicadores; pruebas automatizadas.
 
-**Fuera del MVP:** tickets creados desde WhatsApp, chatbot, app móvil nativa, análisis de imágenes o audio, calendarios laborales reales, ERP, microservicios, una IA que cierre casos o cambie prioridades sin control.
+**Fuera del MVP:** tickets creados desde Telegram (previsto para la V2), chatbot, app móvil nativa, análisis de imágenes o audio, calendarios laborales reales, ERP, microservicios, una IA que cierre casos o cambie prioridades sin control.
 
-**Supuestos:** datos sintéticos en todo momento; los plazos son parámetros de demostración, no políticas de la FISI; GPT y WhatsApp reales dependen de credenciales y costos, y el sistema siempre funciona con sus simuladores.
+**Supuestos:** datos sintéticos en todo momento; los plazos son parámetros de demostración, no políticas de la FISI; Gemini y Telegram reales dependen de credenciales y cuotas, y el sistema siempre funciona con sus simuladores.
 
 ---
 
@@ -59,18 +61,18 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 | RF-09 | M | Cambiar de estado solo según transiciones válidas | Transición inválida rechazada, estado intacto |
 | RF-10 | M | Registrar automáticamente eventos de auditoría | Cada cambio tiene su evento en la misma transacción |
 | RF-11 | M | Registrar diagnóstico y solución propuesta | Texto guardado y visible en el detalle |
-| RF-12 | M | Generar mensajes con plantilla o GPT supervisado | El mensaje pasa la validación antes de enviarse |
+| RF-12 | M | Generar mensajes con plantilla o IA supervisada | El mensaje pasa la validación antes de enviarse |
 | RF-13 | M | Registrar intentos de notificación y su estado | Fila en `notifications` con estado y error si lo hubo |
 | RF-14 | M | Simular envío y recepción sin API externa | Flujo completo demostrable solo con el simulador |
 | RF-15 | M | Procesar "Sí, se solucionó" y cerrar | Una sola transición a `CERRADO` |
 | RF-16 | M | Procesar "No, continúa" y reabrir | Una sola transición a `REABIERTO` y aviso al técnico |
 | RF-17 | M | Consultar la auditoría de cada ticket | Eventos en orden cronológico, filtrables por tipo |
 | RF-18 | M | Mostrar indicadores mínimos | Cifras iguales a una consulta directa a la base |
-| RF-19 | D | Notificación real por WhatsApp Cloud API | Envío y recepción en entorno de prueba de Meta |
+| RF-19 | D | Notificación real por bot de Telegram | Avisos y confirmación Sí / No con el bot real |
 | RF-20 | D | Escalar el incumplimiento de plazo | Evento `SLA_BREACHED` y alerta al administrador |
-| RF-21 | D | Clasificar con la API real de GPT (salida estructurada) | Respuesta validada contra el esquema 13.1 |
+| RF-21 | D | Clasificar con la API real de Gemini (salida estructurada) | Respuesta validada contra el esquema 13.1 |
 | RF-22 | D | Exportar reportes en CSV | Archivo descargable con los tickets filtrados |
-| RF-23 | F | Registrar tickets desde WhatsApp | — |
+| RF-23 | D | Registrar tickets desde Telegram (`/nueva`) | Ticket en `PENDIENTE` con `TICKET_CREATED`, igual que desde la web |
 | RF-24 | F | Analizar fotos y adjuntos | — |
 
 ## 5. Requisitos no funcionales
@@ -79,7 +81,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 |---|---|---|---|
 | RNF-01 | Seguridad | Contraseñas con argon2id; permisos por rol y por objeto | Pruebas de login y de acceso indebido |
 | RNF-02 | Privacidad | Logs sin claves, tokens, contraseñas, mensajes completos ni teléfonos sin enmascarar | Revisión de logs en pruebas |
-| RNF-03 | Disponibilidad | La gestión de tickets no depende de GPT ni de WhatsApp | Pruebas con proveedores caídos |
+| RNF-03 | Disponibilidad | La gestión de tickets no depende de la IA ni de Telegram | Pruebas con proveedores caídos |
 | RNF-04 | Integridad | Ticket + evento inicial + trabajo de outbox en una transacción | Prueba de rollback |
 | RNF-05 | Trazabilidad | Cada evento guarda actor, acción, estados, fecha y `correlation_id` | Revisión de eventos por ticket |
 | RNF-06 | Rendimiento | El alta responde sin esperar a servicios externos | El alta no llama a adaptadores externos |
@@ -88,7 +90,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 | RNF-09 | Portabilidad | Se levanta en local siguiendo el README | Otro integrante lo instala desde cero |
 | RNF-10 | Resiliencia | Reintentos limitados y registrados | Simular 429, 500 y timeout |
 | RNF-11 | Control | Operaciones sensibles con autorización y evento | Casos negativos de la API |
-| RNF-12 | Consistencia | Webhooks y respuestas repetidas no duplican efectos | Prueba de idempotencia |
+| RNF-12 | Consistencia | Updates de Telegram y respuestas repetidas no duplican efectos | Prueba de idempotencia |
 
 ---
 
@@ -100,7 +102,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 | RN-02 | Código único | Secuencia de PostgreSQL `ticket_code_seq`; formato `TRZ-` + número con 4 dígitos mínimo |
 | RN-03 | Priorización | La prioridad final sale siempre de la matriz 7.1 |
 | RN-04 | Revisión crítica | Categoría `SEGURIDAD` o confianza menor a 0,6 → `review_required = true`; no hay asignación automática hasta que el administrador valide |
-| RN-05 | Fallback IA | GPT caído, lento (timeout) o con salida inválida → `rule_provider` y evento `CLASSIFICATION_FALLBACK` |
+| RN-05 | Fallback IA | IA caída, lenta (timeout), sin cuota (429) o con salida inválida → `rule_provider` y evento `CLASSIFICATION_FALLBACK` |
 | RN-06 | Control de estados | Solo transiciones de la tabla 8.2; las demás lanzan `InvalidTransition` |
 | RN-07 | Asignación | Solo técnicos activos; automática al de menor carga abierta (empate: menor `id`) |
 | RN-08 | Auditoría | Toda acción relevante crea un evento; los eventos no se editan ni se borran |
@@ -109,8 +111,8 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 | RN-11 | Reapertura | Un "No" válido reabre exactamente una vez y avisa al técnico |
 | RN-12 | Sin respuesta | El silencio no cierra; recordatorio y alerta al administrador |
 | RN-13 | Escalamiento | Plazo vencido → `SLA_BREACHED` (una vez por ticket y prioridad) |
-| RN-14 | Protección de datos | Solo se usa el teléfono de usuarios con `whatsapp_opt_in = true`; a GPT no se envían nombres, teléfonos ni correos |
-| RN-15 | Webhook idempotente | Un mismo evento del proveedor procesado dos veces produce un solo cambio |
+| RN-14 | Protección de datos | Por Telegram solo se avisa a quien vinculó su chat; con el simulador, a quien tiene `whatsapp_opt_in = true`. A la IA no se envían nombres, teléfonos ni correos |
+| RN-15 | Respuesta idempotente | Un mismo update de Telegram o respuesta procesado dos veces produce un solo cambio |
 
 ---
 
@@ -136,6 +138,8 @@ La matriz es una función pura `compute_priority(impact, urgency) -> Priority`, 
 | `BAJA` | 24 h | `SLA_BREACHED` + recordatorio al técnico |
 
 "Primera atención" = paso a `EN_PROCESO` (`tickets.first_response_at`). El worker revisa plazos en cada ciclo.
+
+**Horario hábil (CP-27).** Con `SLA_BUSINESS_HOURS=true` los minutos del plazo solo corren dentro del horario de atención en hora de Lima (`BUSINESS_DAYS`, `BUSINESS_OPEN`, `BUSINESS_CLOSE`; por defecto de lunes a viernes de 8:00 a 18:00) y se saltan los feriados (`HOLIDAYS`; por defecto los 16 feriados nacionales de 2026). Un ticket `CRITICA` creado un viernes a las 19:00 vence el lunes a las 8:15. Con `false` el plazo corre las 24 horas; es lo recomendado para la demo. El cálculo está en `calendar_service` (D-61).
 
 ---
 
@@ -182,15 +186,15 @@ El recordatorio se envía una sola vez por ciclo de confirmación. Si el ticket 
 
 1. El solicitante envía título (5–120 caracteres), descripción (10–2000), ubicación opcional (hasta 120).
 2. Se valida con Pydantic; si falla, se muestra el error junto al campo.
-3. En **una transacción**: se crea el ticket en `PENDIENTE` con su código, el evento `TICKET_CREATED` y el trabajo `CLASSIFY_TICKET` en `outbox_jobs`. Si el solicitante aceptó WhatsApp, también el trabajo `SEND_NOTIFICATION` (mensaje A1).
+3. En **una transacción**: se crea el ticket en `PENDIENTE` con su código, el evento `TICKET_CREATED` y el trabajo `CLASSIFY_TICKET` en `outbox_jobs`. Si el solicitante puede recibir avisos por el canal activo, también el trabajo `SEND_NOTIFICATION` (mensaje A1).
 4. Se responde y se redirige al detalle del ticket con su código.
 5. Después, el worker clasifica, calcula la prioridad y, si no hace falta revisión, asigna automáticamente.
 
-Postcondición: el ticket existe aunque GPT y WhatsApp fallen después.
+Postcondición: el ticket existe aunque la IA y Telegram fallen después.
 
 ### 9.2 Confirmar o rechazar (CU-09 y CU-10)
 
-Entradas posibles: botón del simulador (`source = SIMULATOR`), formulario web del solicitante (`WEB`) o webhook de WhatsApp (`WHATSAPP`). Las tres llaman a `confirmation_service.register_answer(...)`, que:
+Entradas posibles: botón del simulador (`source = SIMULATOR`), formulario web del solicitante (`WEB`) o botón del bot de Telegram (`TELEGRAM`). Las tres llaman a `confirmation_service.register_answer(...)`, que:
 
 1. Comprueba que el ticket exista y esté en `PENDIENTE_CONFIRMACION`.
 2. Comprueba que quien responde sea el solicitante del ticket.
@@ -229,10 +233,10 @@ Respuesta tardía (ticket ya cerrado o reabierto): no cambia nada y se registra 
 
 | Situación | Nunca debe pasar | Manejo |
 |---|---|---|
-| GPT no responde (clasificación) | Perder el ticket | Reglas locales + `CLASSIFICATION_FALLBACK` |
-| GPT no responde (redacción) | Bloquear el flujo | Plantilla fija |
-| WhatsApp rechaza el envío | Marcarlo como entregado | `FAILED`, código de error y reintento |
-| Webhook o respuesta duplicada | Cerrar o reabrir dos veces | Clave única + `DUPLICATE_ANSWER_IGNORED` |
+| La IA no responde o no hay cuota (clasificación) | Perder el ticket | Reglas locales + `CLASSIFICATION_FALLBACK` |
+| La IA no responde (redacción) | Bloquear el flujo | Plantilla fija |
+| Telegram rechaza el envío | Marcarlo como entregado | `FAILED`, código de error y reintento |
+| Update o respuesta duplicada | Cerrar o reabrir dos veces | Clave única + `DUPLICATE_ANSWER_IGNORED` |
 | Acceso a ticket ajeno | Mostrar datos | 403 |
 | Dos cambios simultáneos | Sobrescribir el estado | Versión optimista → 409 |
 | Datos incompletos | Guardar inconsistencias | 422 con detalle por campo |
@@ -245,21 +249,25 @@ Respuesta tardía (ticket ya cerrado o reabierto): no cambia nada y se registra 
 
 Todas las tablas con `id` entero autoincremental, `created_at timestamptz default now()`. Enums guardados como texto con `CHECK` (más simple de migrar que los enums nativos).
 
-**`users`**: `id`, `full_name`, `email` (único), `password_hash`, `phone_e164` (nulo), `role` (`REQUESTER` | `TECHNICIAN` | `ADMIN`), `whatsapp_opt_in` (bool, default false), `is_active` (bool), `created_at`.
+**`users`**: `id`, `full_name`, `email` (único), `password_hash`, `phone_e164` (nulo), `role` (`REQUESTER` | `TECHNICIAN` | `ADMIN`), `whatsapp_opt_in` (bool, default false, lo usa el simulador), `is_active` (bool), `telegram_chat_id` (bigint, único, nulo), `telegram_link_token` (único, nulo), `telegram_link_expires_at` (nulo), `created_at`.
 
 **`tickets`**: `id`, `public_code` (único), `requester_id` → users, `title`, `description`, `location` (nulo), `category` (nulo hasta clasificar), `impact`, `urgency`, `priority` (nulos hasta clasificar), `review_required` (bool), `status`, `assigned_technician_id` → users (nulo), `resolution_text` (nulo), `reopen_count` (int, default 0), `version` (int), `created_at`, `updated_at`, `first_response_at`, `closed_at`, `sla_breached_at`. Índices: `public_code`, `status`, `assigned_technician_id`, `requester_id`, `created_at`.
 
-**`classifications`**: `id`, `ticket_id`, `provider` (`openai` | `rules` | `mock` | `manual`), `category_suggested`, `impact_suggested`, `urgency_suggested`, `priority_computed`, `confidence` (nulo), `review_required`, `rationale` (nulo, ≤ 200), `rules_version`, `model_version` (nulo), `validated_by` → users (nulo), `created_at`.
+**`classifications`**: `id`, `ticket_id`, `provider` (`gemini` | `openai` | `rules` | `mock` | `manual`), `category_suggested`, `impact_suggested`, `urgency_suggested`, `priority_computed`, `confidence` (nulo), `review_required`, `rationale` (nulo, ≤ 200), `rules_version`, `model_version` (nulo), `validated_by` → users (nulo), `created_at`.
 
 **`assignments`**: `id`, `ticket_id`, `technician_id`, `assigned_by` (nulo si fue el sistema), `reason`, `assigned_at`, `released_at` (nulo).
 
 **`ticket_events`** (solo inserción): `id`, `ticket_id`, `event_type`, `actor_type` (`USER` | `SYSTEM` | `INTEGRATION`), `actor_id` (nulo), `old_state`, `new_state` (nulos), `safe_details_json` (jsonb), `correlation_id` (uuid), `created_at`. Índice `(ticket_id, created_at)`.
 
-**`notifications`**: `id`, `ticket_id`, `channel` (`WHATSAPP` | `SIMULATED`), `recipient_user_id`, `message_type` (A1–A6), `body`, `provider_message_id` (nulo), `status` (`PENDING` | `SENT` | `DELIVERED` | `READ` | `FAILED` | `RETRYING` | `SIMULATED`), `attempt_count`, `last_error_code` (nulo), `idempotency_key` (único), `created_at`, `sent_at`, `delivered_at`.
+**`notifications`**: `id`, `ticket_id`, `channel` (`TELEGRAM` | `SIMULATED` | `WHATSAPP`), `recipient_user_id`, `message_type` (A1–A9), `body`, `provider_message_id` (nulo), `status` (`PENDING` | `SENT` | `DELIVERED` | `READ` | `FAILED` | `RETRYING` | `SIMULATED`), `attempt_count`, `last_error_code` (nulo), `idempotency_key` (único), `created_at`, `sent_at`, `delivered_at`.
 
-**`confirmations`**: `id`, `ticket_id`, `requester_id`, `notification_id` (nulo), `answer` (`YES` | `NO`), `source` (`WHATSAPP` | `WEB` | `SIMULATOR`), `provider_event_id` (único, nulo para web), `confirmation_round` (int: 1 en el primer ciclo, 2 tras una reapertura…), `responded_at`. Restricción única `(ticket_id, confirmation_round)`: una sola respuesta válida por ciclo.
+**`confirmations`**: `id`, `ticket_id`, `requester_id`, `notification_id` (nulo), `answer` (`YES` | `NO`), `source` (`TELEGRAM` | `WEB` | `SIMULATOR` | `WHATSAPP`), `provider_event_id` (único, nulo para web), `confirmation_round` (int: 1 en el primer ciclo, 2 tras una reapertura…), `responded_at`. Restricción única `(ticket_id, confirmation_round)`: una sola respuesta válida por ciclo.
 
-**`outbox_jobs`**: `id`, `ticket_id` (nulo), `job_type` (`CLASSIFY_TICKET` | `AUTO_ASSIGN` | `SEND_NOTIFICATION`), `payload_safe_json` (jsonb), `status` (`PENDING` | `RUNNING` | `DONE` | `FAILED`), `attempts`, `next_run_at`, `last_error` (nulo), `created_at`, `completed_at`.
+**`outbox_jobs`**: `id`, `ticket_id` (nulo), `job_type` (`CLASSIFY_TICKET` | `AUTO_ASSIGN` | `SEND_NOTIFICATION`), `payload_safe_json` (jsonb), `status` (`PENDING` | `RUNNING` | `DONE` | `FAILED`), `attempts`, `next_run_at`, `last_error` (nulo), `created_at`, `started_at`, `completed_at`.
+
+**`worker_heartbeats`**: `worker_id` (clave: equipo y pid), `started_at`, `last_seen_at`. Cada worker actualiza su fila en cada ciclo; `/health` la usa para saber si la cola avanza.
+
+`WHATSAPP` sigue aceptado en los `CHECK` para no romper datos antiguos, pero ya no se usa.
 
 ---
 
@@ -269,7 +277,7 @@ Todas detrás de interfaces (`typing.Protocol`) en `integrations/`, elegidas por
 
 ### 13.1 Clasificación (`ClassificationProvider`)
 
-`classify(text: TicketText) -> ClassificationResult`. Implementaciones: `MockProvider` (respuestas fijas por palabra clave, para demo y pruebas), `RuleProvider` (palabras clave) y `OpenAIProvider`.
+`classify(text: TicketText) -> ClassificationResult`. Implementaciones: `MockProvider` (respuestas fijas por palabra clave, para demo y pruebas), `RuleProvider` (palabras clave), `GeminiProvider` (la IA del proyecto) y `OpenAIProvider` (alternativa, se conserva).
 
 Esquema de salida (el mismo para todas):
 
@@ -284,26 +292,31 @@ Esquema de salida (el mismo para todas):
 }
 ```
 
-- `OpenAIProvider` usa salida estructurada (JSON Schema estricto), timeout de `OPENAI_TIMEOUT_SECONDS` y solo envía título, descripción y ubicación, nunca datos personales. Cualquier excepción, timeout o salida que no valide con Pydantic → fallback a `RuleProvider`.
+- `GeminiProvider` usa la API de Gemini en su plan gratuito con el modelo de `GEMINI_MODEL` (por defecto `gemini-3.5-flash-lite`), a través de la librería `openai` con la dirección `https://generativelanguage.googleapis.com/v1beta/openai/`. Pide salida estructurada (JSON con esquema), usa un timeout de `GEMINI_TIMEOUT_SECONDS` y solo envía título, descripción y ubicación, nunca datos personales.
+- Cualquier excepción, timeout, cuota agotada (error 429) o salida que no valide con Pydantic → fallback a `RuleProvider` y evento `CLASSIFICATION_FALLBACK` con el motivo. `OpenAIProvider` sigue el mismo contrato.
 - `RuleProvider`: urgencia `ALTA` si aparecen palabras como "urgente", "clase", "examen", "no funciona nada"; impacto `AREA` con "laboratorio", "todo", "toda el área", "oficina"; `EQUIPO` con "varios", "equipo", números de personas mayores a 1; categoría por listas de palabras (red/internet/wifi → `REDES`, impresora/monitor → `HARDWARE`, contraseña/acceso/cuenta → `ACCESOS`, phishing/credenciales/virus → `SEGURIDAD`). Valores por defecto: `OTROS`, `INDIVIDUAL`, `MEDIA`.
 - Después de clasificar, el servicio aplica RN-04 (seguridad o confianza baja → revisión) y la matriz 7.1. La IA nunca escribe la prioridad.
 
 ### 13.2 Redacción de mensajes (`MessageComposer`)
 
-`compose(message_type, context) -> str`. Implementaciones: `TemplateComposer` (plantillas del anexo A, por defecto) y `OpenAIComposer`. El contexto solo lleva datos verificados: tipo de evento, código, estado, siguiente paso y nombre de pila si está autorizado.
+`compose(message_type, context) -> str`. Implementaciones: `TemplateComposer` (plantillas de la sección 16, por defecto) y un redactor con IA opcional (Gemini u OpenAI). El contexto solo lleva datos verificados: tipo de evento, código, estado, siguiente paso y nombre de pila si está autorizado.
 
 Validación antes de enviar (si falla, se usa la plantilla): máximo 500 caracteres; contiene el código del ticket; no dice "cerrado" o "resuelto" si el estado no lo es; sin URLs; sin teléfonos ni correos.
 
 ### 13.3 Notificaciones (`NotificationProvider`)
 
-`send(notification) -> SendResult`. Implementaciones: `SimulatedWhatsApp` (por defecto: guarda el mensaje como `SIMULATED` y lo muestra en la página `/simulador`) y `WhatsAppCloudProvider` (D).
+`send(message) -> SendResult`. Implementaciones: `SimulatedWhatsApp` (simulador: guarda el mensaje como `SIMULATED` y lo muestra en la página `/simulador`) y `TelegramChannel` (bot de Telegram). Se elige con `NOTIFICATION_PROVIDER` (`simulated` | `telegram`).
 
-Webhook real (`/webhooks/whatsapp`), en este orden:
-1. `GET` de verificación: responde `hub.challenge` si `hub.verify_token` coincide con `WHATSAPP_VERIFY_TOKEN`.
-2. `POST`: valida la firma `X-Hub-Signature-256` (HMAC-SHA256 del cuerpo con `WHATSAPP_APP_SECRET`); firma inválida → 401 sin cambios.
-3. Extrae el id externo del mensaje; si ya se procesó → 200 sin efectos.
-4. Identifica el ticket y el destinatario a partir del mensaje original (`provider_message_id`) y llama a `confirmation_service`.
-5. Los avisos de estado de entrega (`sent`, `delivered`, `read`, `failed`) solo actualizan `notifications`.
+El bot también atiende `/nueva`: pide título, descripción y lugar, muestra un resumen con los botones Registrar y Cancelar y crea el ticket con el mismo servicio que la web. Solo para solicitantes vinculados. El borrador vence a los 15 minutos sin respuesta (D-59).
+
+Con `/mis_tickets` cada usuario vinculado ve sus tickets abiertos con estado y prioridad, con los mismos permisos que la web (regla 8, D-60).
+
+**Bot de Telegram** (`integrations/telegram_*`, `services/telegram_*`, `workers/telegram_bot.py`):
+
+1. **Vinculación.** Un bot no puede escribirle primero a nadie. En `/telegram` el usuario pide un enlace `t.me/<bot>?start=<token>`, que se muestra también como código QR. El token es de un solo uso y vence a los `TELEGRAM_LINK_MINUTES`. Al pulsar Iniciar llega `/start <token>` y se guarda el `telegram_chat_id`. Un chat solo puede estar vinculado a una cuenta.
+2. **Envío.** Solo se avisa a quien vinculó su chat. La pregunta A3 lleva los botones «Sí, se solucionó» y «No, continúa». El estado queda `SENT` porque Telegram no informa a los bots cuándo se lee un mensaje (regla 9).
+3. **Respuestas.** El proceso del bot pide las novedades con `getUpdates` (polling) y no necesita HTTPS ni webhook. Cada botón trae un id propio que se guarda como `provider_event_id = tg-<id>`, así el mismo update repetido produce un solo cambio. Solo vale el botón de la última pregunta del ticket y solo si se pulsa desde el chat del destinatario.
+4. **Nombre del bot.** Se obtiene de Telegram (`getMe`) a partir de `TELEGRAM_BOT_TOKEN`. Cada PC usa su propio bot y el token nunca se sube al repositorio ni aparece en los registros.
 
 ### 13.4 Simulador (obligatorio)
 
@@ -320,7 +333,7 @@ Página `/simulador` (solo en entorno de desarrollo o para el administrador) que
 
 ## 14. API y páginas
 
-Rutas JSON bajo `/api`. Todas exigen sesión salvo login, health y webhook.
+Rutas JSON bajo `/api`. Todas exigen sesión salvo login y health.
 
 | Método | Ruta | Rol | Propósito |
 |---|---|---|---|
@@ -337,14 +350,13 @@ Rutas JSON bajo `/api`. Todas exigen sesión salvo login, health y webhook.
 | `POST` | `/api/tickets/{code}/resolve` | Técnico asignado | Proponer solución |
 | `POST` | `/api/tickets/{code}/confirm` | Solicitante | Responder Sí o No (web) |
 | `GET` | `/api/dashboard/metrics` | Admin | Indicadores |
-| `GET/POST` | `/webhooks/whatsapp` | Proveedor | Verificación y eventos |
 | `GET` | `/health` | Público | Estado del servicio y de la base |
 
-Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`.
+Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`, `/telegram` (vincular o desvincular el chat con código QR).
 
 ## 15. Indicadores (`/api/dashboard/metrics`)
 
-Tickets por estado y por prioridad; tickets pendientes de confirmación; tasa de reapertura (tickets con `reopen_count > 0` / tickets que pasaron por confirmación); notificaciones `FAILED`; plazos vencidos; tiempo medio hasta la primera atención; tiempo medio hasta el cierre confirmado; clasificaciones por proveedor (cuántas por GPT, reglas o manual). Todo calculado con consultas a la base, sin valores fijos.
+Tickets por estado y por prioridad; tickets pendientes de confirmación; tasa de reapertura (tickets con `reopen_count > 0` / tickets que pasaron por confirmación); notificaciones `FAILED`; plazos vencidos; tiempo medio hasta la primera atención; tiempo medio hasta el cierre confirmado; clasificaciones por proveedor (cuántas por Gemini, reglas o manual). Todo calculado con consultas a la base, sin valores fijos.
 
 ---
 
@@ -360,6 +372,9 @@ Tickets por estado y por prioridad; tickets pendientes de confirmación; tasa de
 | A6 Falla de envío (solo admin) | No se pudo enviar el mensaje del ticket {codigo}. Intento {n}. Se programó un nuevo intento o requiere revisión. |
 | A7 Recordatorio | Recordatorio: aún no nos confirmas si se resolvió {codigo}. |
 | A8 Aviso al técnico | El solicitante indicó que el problema de {codigo} continúa. El ticket volvió a tu bandeja. |
+| A9 Recordatorio al técnico | Recordatorio: {codigo} superó su plazo de primera atención. Revísalo en tu bandeja. |
+
+En Telegram cada aviso se muestra con un título, la ficha del ticket y un pie (`integrations/telegram_format.py`). El texto base es siempre el de esta tabla.
 
 ---
 
@@ -376,17 +391,25 @@ Tickets por estado y por prioridad; tickets pendientes de confirmación; tasa de
 | CP-07 | Asignación | Técnico inactivo | No se le asigna |
 | CP-08 | Estado inválido | `PENDIENTE` → `CERRADO` | 409; estado intacto |
 | CP-09 | Auditoría | Cambio de estado válido | Evento con actor y hora |
-| CP-10 | Falla de WhatsApp | Error del proveedor | Ticket intacto; notificación `FAILED` |
+| CP-10 | Falla de Telegram | Error del proveedor | Ticket intacto; notificación `FAILED` y aviso A6 al administrador |
 | CP-11 | Reintento | Falla temporal | Reintentos limitados y registrados |
 | CP-12 | Confirmación Sí | Ticket pendiente, usuario correcto | `CERRADO` una vez |
 | CP-13 | Confirmación No | Ticket pendiente, usuario correcto | `REABIERTO` y aviso al técnico |
 | CP-14 | Confirmación duplicada | Misma respuesta dos veces | Un solo cambio + `DUPLICATE_ANSWER_IGNORED` |
 | CP-15 | Sin respuesta | Vence el plazo de recordatorio | Sigue pendiente; recordatorio y alerta |
-| CP-16 | Webhook inválido | Firma incorrecta | 401 sin cambios |
+| CP-16 | Vinculación inválida | Código de vinculación inventado, vencido o ya usado | No vincula y no cambia nada |
 | CP-17 | Métricas | Dataset conocido | Cifras iguales a la consulta directa |
 | CP-18 | Recuperación | Trabajo `RUNNING` abandonado | Se retoma sin perder el ticket |
+| CP-19 | Escalamiento | Segunda reapertura | `TICKET_ESCALATED` y aviso al administrador |
+| CP-20 | Bitácora inalterable | `UPDATE` o `DELETE` en `ticket_events` | Rechazado por el trigger |
+| CP-21 | Concurrencia | Dos cambios con la misma versión | 409 en el segundo |
+| CP-22 | Seguridad | Categoría `SEGURIDAD` | Revisión del administrador |
+| CP-23 | Plazo vencido | Sin primera atención dentro del plazo | `SLA_BREACHED` una sola vez |
+| CP-24 | Cuota de la IA | Gemini responde 429 | Clasificado por reglas + `CLASSIFICATION_FALLBACK` |
+| CP-26 | Alta por Telegram | Solicitante vinculado completa `/nueva` y pulsa Registrar dos veces | Un solo ticket `PENDIENTE`; chat sin vincular o técnico: no se registra nada |
+| CP-27 | Plazo en horario hábil | `CRITICA` creado el lunes 17:50 antes de dos feriados, con horario hábil | `SLA_BREACHED` recién el jueves a las 8:05, una sola vez |
 
-Además: una prueba por cada fila de la matriz 7.1, una por cada transición válida y varias inválidas, y una prueba de aceptación del ciclo completo (alta → clasificación → asignación → atención → solución → No → retoma → solución → Sí → cerrado) con el simulador.
+Además: una prueba por cada fila de la matriz 7.1, una por cada transición válida y varias inválidas, y dos pruebas de aceptación del ciclo completo (alta → clasificación → asignación → atención → solución → No → retoma → solución → Sí → cerrado): una con el simulador y otra con Telegram.
 
 ---
 
@@ -396,13 +419,13 @@ Además: una prueba por cada fila de la matriz 7.1, una por cada transición vá
 |---|---|---|---|
 | 1. Núcleo | 9–10 | Estructura del repo, configuración, Docker con PostgreSQL, modelos y migraciones, seed, login con roles, alta y listado de tickets con código único, evento `TICKET_CREATED`, páginas login / lista / nuevo / detalle básico | Pasan CP-01 a CP-04 |
 | 2. Control | 11 | Máquina de estados, asignación manual y automática, bitácora en el detalle, matriz de prioridad, `RuleProvider` + `MockProvider`, outbox y worker, notificaciones simuladas, confirmación por web y simulador | Pasan CP-05, 07, 08, 09, 12, 13, 14, 18 y el ciclo completo con simulador |
-| 3. IA y mensajes | 12–13 | `OpenAIProvider` con salida estructurada y fallback, validación de clasificación por el admin, `MessageComposer` con validación | Pasa CP-06; demo con GPT real o con reglas |
-| 4. Confirmación | 14 | Recordatorios, plazos, webhook con firma e idempotencia; WhatsApp real si hay credenciales | Pasan CP-10, 11, 15, 16 |
+| 3. IA y mensajes | 12–13 | Proveedor de IA (`OpenAIProvider` y luego `GeminiProvider`) con salida estructurada y fallback, validación de clasificación por el admin, `MessageComposer` con validación | Pasa CP-06; demo con Gemini real o con reglas |
+| 4. Confirmación | 14 | Recordatorios, plazos, bot de Telegram con vinculación por QR e idempotencia | Pasan CP-10, 11, 15, 16, 23 |
 | 5. Pruebas y entrega | 15–16 | Panel de monitoreo, métricas, pruebas de aceptación, evidencias, README final | Pasa CP-17; todos los M verificados |
 
 ## 19. Datos de prueba (seed)
 
-Usuarios (contraseña común de desarrollo definida en `.env`): 1 administrador, 2 técnicos activos y 1 inactivo, 3 solicitantes (uno sin aceptar WhatsApp). Todos con nombres y correos ficticios (`@traza.test`).
+Usuarios (contraseña común de desarrollo definida en `.env`): 1 administrador, 2 técnicos activos y 1 inactivo, 3 solicitantes (uno sin aceptar avisos del simulador). Todos con nombres y correos ficticios (`@traza.test`).
 
 | Ticket | Descripción | Categoría | Impacto | Urgencia | Prioridad esperada |
 |---|---|---|---|---|---|
@@ -422,18 +445,22 @@ TEST_DATABASE_URL=postgresql+psycopg://traza:traza@localhost:5432/traza_test
 TIMEZONE=America/Lima
 SEED_PASSWORD=
 
-CLASSIFIER_PROVIDER=mock            # mock | rules | openai
-MESSAGE_COMPOSER=templates          # templates | openai
-NOTIFICATION_PROVIDER=simulated     # simulated | whatsapp
+CLASSIFIER_PROVIDER=mock            # mock | rules | gemini | openai
+MESSAGE_COMPOSER=templates          # templates | gemini | openai
+NOTIFICATION_PROVIDER=simulated     # simulated | telegram
 
-OPENAI_API_KEY=
+GEMINI_API_KEY=                     # se crea en Google AI Studio
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_TIMEOUT_SECONDS=10
+
+OPENAI_API_KEY=                     # alternativa a Gemini
 OPENAI_MODEL=
 OPENAI_TIMEOUT_SECONDS=10
 
-WHATSAPP_TOKEN=
-WHATSAPP_PHONE_NUMBER_ID=
-WHATSAPP_APP_SECRET=
-WHATSAPP_VERIFY_TOKEN=
+TELEGRAM_BOT_TOKEN=                 # lo da @BotFather; cada PC usa su propio bot
+TELEGRAM_BOT_USERNAME=              # opcional: se obtiene del token
+TELEGRAM_TIMEOUT_SECONDS=10
+TELEGRAM_LINK_MINUTES=30
 
 OUTBOX_POLL_SECONDS=5
 OUTBOX_MAX_ATTEMPTS=5
@@ -442,12 +469,16 @@ SLA_CRITICA_MINUTES=15
 SLA_ALTA_MINUTES=30
 SLA_MEDIA_MINUTES=120
 SLA_BAJA_MINUTES=1440
+SLA_BUSINESS_HOURS=false
+BUSINESS_DAYS=1,2,3,4,5
+BUSINESS_OPEN=08:00
+BUSINESS_CLOSE=18:00
+# HOLIDAYS=2026-12-08,2026-12-09   (sin la línea: feriados nacionales 2026)
 ```
 
 ## 21. Decisiones pendientes
 
-- Modelo de OpenAI y límite de gasto (queda configurable en `OPENAI_MODEL`).
-- WhatsApp real o solo simulador en la semana 16.
+- Modelo de Gemini y si se pasa al plan pago cuando el sistema se use de verdad (queda configurable en `GEMINI_MODEL`).
 - Cierre excepcional del administrador (marcado como D en 8.2).
 - Asignación por especialidad del técnico (hoy solo por carga).
 - Nombre oficial de la unidad de TI de la FISI para la interfaz.
