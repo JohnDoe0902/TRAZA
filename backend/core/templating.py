@@ -108,7 +108,12 @@ NOTIFICATION_STATUS_LABELS = {
     NotificationStatus.RETRYING: "Reintentando",
     NotificationStatus.SIMULATED: "Simulado",
 }
-SOURCE_LABELS = {"WEB": "web", "SIMULATOR": "simulador", "WHATSAPP": "WhatsApp"}
+SOURCE_LABELS = {
+    "WEB": "web",
+    "SIMULATOR": "simulador",
+    "WHATSAPP": "WhatsApp",
+    "TELEGRAM": "Telegram",
+}
 ALERT_REASONS = {
     "sin_tecnicos_activos": "no hay técnicos activos para asignar",
     "job_failed": "un trabajo automático agotó sus reintentos",
