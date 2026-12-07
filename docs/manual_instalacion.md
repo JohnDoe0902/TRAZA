@@ -131,7 +131,7 @@ Gemini solo clasifica. `MESSAGE_COMPOSER` no tiene la opción `gemini` así que 
 | `BACKUP_EVERY_HOURS` | Horas entre una copia y la siguiente | `24` |
 | `BACKUP_PUSH_URL` | Dirección push del monitor de copias en Kuma. Vacía significa sin aviso | Vacía |
 
-`desplegar.sh` no despliega si faltan `SECRET_KEY`, `SEED_PASSWORD`, `DOMAIN`, `DUCKDNS_SUBDOMAIN` o `DUCKDNS_TOKEN`. Con `NOTIFICATION_PROVIDER=telegram` también exige el token del bot.
+`desplegar.sh` no despliega si faltan `SECRET_KEY`, `SEED_PASSWORD`, `DOMAIN`, `DUCKDNS_SUBDOMAIN` o `DUCKDNS_TOKEN`. Con `NOTIFICATION_PROVIDER=telegram` también exige el token del bot. Con `CLASSIFIER_PROVIDER=gemini` exige `GEMINI_API_KEY` y no acepta `GEMINI_MODEL` vacía.
 
 ## 3. Instalación
 
