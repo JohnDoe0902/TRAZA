@@ -1,0 +1,22 @@
+# Lo que nunca entra a la imagen. Las claves del .env llegan al contenedor al arrancar
+.env
+.env.*
+.git
+.github
+.venv
+venv
+tests
+docs
+scripts
+docker
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+.vscode
+.idea
+*.cmd
+*.md
+CONTEXTO_INTEGRANTE_B.txt
