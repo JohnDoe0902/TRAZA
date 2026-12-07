@@ -101,6 +101,24 @@
       </div>
     </div>
   </div>
+
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Uso de Gemini</div>
+      {% if gemini %}
+      <ul class="list-group list-group-flush">
+        {% for label, value in gemini %}
+        <li class="list-group-item d-flex gap-2">
+          <span>{{ label }}</span>
+          <span class="ms-auto fw-semibold">{{ value }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="card-body text-body-secondary">Todavía no se ha usado Gemini.</div>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"

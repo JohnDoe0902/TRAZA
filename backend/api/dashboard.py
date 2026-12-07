@@ -7,11 +7,12 @@ from backend.api.deps import CurrentUser, DbSession
 from backend.core.permissions import ensure_role
 from backend.core.templating import (
     CATEGORY_LABELS,
+    FALLBACK_REASONS,
     PRIORITY_LABELS,
     STATUS_LABELS,
     templates,
 )
-from backend.models.enums import ClassificationProvider, Role
+from backend.models.enums import ClassificationProvider, Role, TicketStatus
 from backend.services import dashboard_service
 from backend.services.dashboard_service import UNCLASSIFIED, DashboardMetrics
 
@@ -61,6 +62,23 @@ def _duration(minutes: float | None) -> str:
     return f"{minutes / (24 * 60):.1f} días".replace(".", ",")
 
 
+def _gemini_summary(data: DashboardMetrics) -> list[tuple[str, object]]:
+    """Filas de la tarjeta de Gemini. Vacía mientras no se haya usado."""
+    answered = data.classifications_by_provider[ClassificationProvider.GEMINI]
+    failed = sum(data.gemini_fallbacks.values())
+    if not answered + failed:
+        return []
+    return [
+        ("Clasificadas por Gemini", answered),
+        ("Respaldo por reglas", f"{failed} ({_percent(failed / (answered + failed))})"),
+        *(
+            (f"· {FALLBACK_REASONS.get(reason, reason)}", total)
+            for reason, total in sorted(data.gemini_fallbacks.items())
+        ),
+        ("Por cuota agotada", data.gemini_quota_errors),
+    ]
+
+
 def _page_context(data: DashboardMetrics) -> dict[str, object]:
     providers = [
         {"label": PROVIDER_LABELS[key], "value": count, "color": PROVIDER_COLORS[key]}
@@ -84,7 +102,13 @@ def _page_context(data: DashboardMetrics) -> dict[str, object]:
             ("Hasta el cierre confirmado", _duration(data.avg_confirmed_closure_minutes)),
         ],
         "bar_charts": [
-            _bars("Tickets por estado", "por-estado", data.tickets_by_status, dict(STATUS_LABELS)),
+            _bars(
+                "Tickets por estado",
+                "por-estado",
+                data.tickets_by_status,
+                # La etiqueta completa se corta en pantallas angostas
+                {**STATUS_LABELS, TicketStatus.PENDIENTE_CONFIRMACION: "Por confirmar"},
+            ),
             _bars(
                 "Tickets por prioridad",
                 "por-prioridad",
@@ -99,6 +123,7 @@ def _page_context(data: DashboardMetrics) -> dict[str, object]:
             ),
         ],
         "providers": providers,
+        "gemini": _gemini_summary(data),
         "refresh_seconds": REFRESH_SECONDS,
     }
 

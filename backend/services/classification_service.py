@@ -86,8 +86,8 @@ def _admin_examples(db: Session, ticket_id: int) -> tuple[ClassificationExample,
 
 def _suggest(
     provider: ClassificationProvider, fallback: ClassificationProvider, text: TicketText
-) -> tuple[ClassificationProvider, ClassificationResult, str | None]:
-    """Devuelve (proveedor usado, resultado validado, motivo del fallback o None)."""
+) -> tuple[ClassificationProvider, ClassificationResult, dict[str, object] | None]:
+    """Devuelve (proveedor usado, resultado validado, detalle del fallback o None)."""
     try:
         raw = provider.classify(text)
         # Se revalida siempre: un proveedor externo no es fuente de verdad.
@@ -106,7 +106,11 @@ def _suggest(
             reason,
             type(exc).__name__,
         )
-        return fallback, fallback.classify(text), reason
+        details = {"reason": reason, "failed_provider": provider.name.value}
+        # El 429 es la cuota agotada; el panel la cuenta aparte (C-10)
+        if getattr(exc, "status_code", None) == 429:
+            details["quota"] = True
+        return fallback, fallback.classify(text), details
 
 
 def classify_ticket(
@@ -129,7 +133,7 @@ def classify_ticket(
         location=ticket.location,
         examples=examples,
     )
-    used, result, fallback_reason = _suggest(provider, fallback, text)
+    used, result, fallback_details = _suggest(provider, fallback, text)
 
     confidence = (
         result.confidence.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -140,14 +144,14 @@ def classify_ticket(
     review_required = needs_review(result.category, confidence, result.human_review_required)
 
     with atomic(db):
-        if fallback_reason is not None:
+        if fallback_details is not None:
             audit_service.record_event(
                 db,
                 ticket=ticket,
                 event_type=EventType.CLASSIFICATION_FALLBACK,
                 actor=None,
                 correlation_id=correlation_id,
-                details={"reason": fallback_reason, "failed_provider": provider.name.value},
+                details=fallback_details,
             )
         classification = classification_repository.add(
             db,

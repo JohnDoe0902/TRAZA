@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     gemini_model: str | None = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 10
 
+    # Errores a Sentry (C-10). Vacío significa apagado
+    sentry_dsn: SecretStr | None = None
+
     whatsapp_token: SecretStr | None = None
     whatsapp_phone_number_id: str | None = None
     whatsapp_app_secret: SecretStr | None = None

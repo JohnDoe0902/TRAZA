@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, Row, func, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from backend.models import Classification, Notification, Ticket, TicketEvent
@@ -42,6 +42,21 @@ def count_classifications_by_provider(db: Session) -> dict:
         Classification.provider
     )
     return {provider: total for provider, total in db.execute(query).all()}
+
+
+def count_fallbacks_by_reason(db: Session, provider: str) -> Sequence[Row]:
+    """Filas (motivo, total, por cuota) de las veces que ese proveedor cayó a reglas."""
+    details = TicketEvent.safe_details_json
+    reason = details["reason"].astext.label("reason")
+    query = (
+        select(reason, func.count(TicketEvent.id), func.count(details["quota"].astext))
+        .where(
+            TicketEvent.event_type == EventType.CLASSIFICATION_FALLBACK,
+            details["failed_provider"].astext == provider,
+        )
+        .group_by(reason)
+    )
+    return db.execute(query).all()
 
 
 def count_failed_notifications(db: Session) -> int:

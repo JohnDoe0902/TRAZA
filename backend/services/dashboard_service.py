@@ -38,6 +38,9 @@ class DashboardMetrics:
     tickets_by_priority: dict[str, int]
     tickets_by_category: dict[str, int]
     classifications_by_provider: dict[str, int]
+    # Veces que Gemini falló y clasificaron las reglas, por motivo
+    gemini_fallbacks: dict[str, int]
+    gemini_quota_errors: int
     pending_confirmation: int
     escalated: int
     sla_breached: int
@@ -77,6 +80,7 @@ def metrics(db: Session, now: datetime | None = None) -> DashboardMetrics:
     categories = repository.count_tickets_by(db, Ticket.category)
     providers = repository.count_classifications_by_provider(db)
     jobs = outbox_repository.count_by_status(db)
+    fallbacks = repository.count_fallbacks_by_reason(db, ClassificationProvider.GEMINI.value)
 
     total = sum(by_status.values())
     closed = by_status[TicketStatus.CERRADO.value]
@@ -101,6 +105,8 @@ def metrics(db: Session, now: datetime | None = None) -> DashboardMetrics:
             UNCLASSIFIED: categories.get(None, 0),
         },
         classifications_by_provider=_filled(providers, ClassificationProvider),
+        gemini_fallbacks={reason: total for reason, total, _ in fallbacks},
+        gemini_quota_errors=sum(quota for _, _, quota in fallbacks),
         pending_confirmation=by_status[TicketStatus.PENDIENTE_CONFIRMACION.value],
         escalated=repository.count_tickets(db, Ticket.escalated_at.is_not(None)),
         sla_breached=repository.count_tickets(db, Ticket.sla_breached_at.is_not(None)),

@@ -10,6 +10,7 @@ from backend.api import admin, auth, dashboard, health, telegram, tickets, web
 from backend.core.config import get_settings
 from backend.core.errors import register_exception_handlers
 from backend.core.logging import configure_logging
+from backend.core.monitoring import configure_monitoring
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -17,6 +18,8 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
+    # Antes de crear la app para que Sentry vea sus errores
+    configure_monitoring(settings, "web")
     app = FastAPI(title="TRAZA", version="0.1.0")
     app.add_middleware(
         SessionMiddleware,
