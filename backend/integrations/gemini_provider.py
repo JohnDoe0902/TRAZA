@@ -71,8 +71,13 @@ class GeminiProvider:
         self._client = client
         self._model = model
         self.model_version: str | None = model
+        # Consumo de la última clasificación, también si falló (observabilidad)
+        self.last_usage: dict[str, int] = {}
 
     def classify(self, text: TicketText) -> ClassificationResult:
+        self.last_usage = dict.fromkeys(
+            ("requests", "input_tokens", "output_tokens", "total_tokens"), 0
+        )
         prompt = gemini_prompt(text)
         try:
             try:
@@ -86,6 +91,7 @@ class GeminiProvider:
         return to_result(parsed)
 
     def _ask_with_schema(self, prompt: str) -> OpenAIClassificationOutput:
+        self.last_usage["requests"] += 1
         response = self._client.chat.completions.parse(
             model=self._model,
             messages=_messages(CLASSIFIER_INSTRUCTIONS, prompt),
@@ -103,6 +109,7 @@ class GeminiProvider:
             f"{CLASSIFIER_INSTRUCTIONS}\nResponde solo con un objeto JSON que cumpla este "
             f"esquema:\n{schema}"
         )
+        self.last_usage["requests"] += 1
         response = self._client.chat.completions.create(
             model=self._model,
             messages=_messages(instructions, prompt),
@@ -115,7 +122,17 @@ class GeminiProvider:
         # Un JSON roto o fuera del esquema lanza ValidationError
         return OpenAIClassificationOutput.model_validate_json(content)
 
+    def _count_tokens(self, usage: Any) -> None:
+        """Los tokens que informe la API. Si no los informa se quedan en cero."""
+        for key, field in (
+            ("input_tokens", "prompt_tokens"),
+            ("output_tokens", "completion_tokens"),
+            ("total_tokens", "total_tokens"),
+        ):
+            self.last_usage[key] += getattr(usage, field, None) or 0
+
     def _message(self, response: Any) -> Any:
+        self._count_tokens(getattr(response, "usage", None))
         if not response.choices:
             raise ProviderOutputError("Gemini no devolvió ninguna respuesta")
         self.model_version = getattr(response, "model", None) or self._model

@@ -6,6 +6,7 @@ con reglas y se registra CLASSIFICATION_FALLBACK (regla 6).
 """
 
 import logging
+import time
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -50,6 +51,9 @@ logger = logging.getLogger("traza.classification")
 MAX_EXAMPLES = 5
 EXAMPLE_DESCRIPTION_LENGTH = 300
 
+# De estos se mide latencia y consumo
+AI_PROVIDERS = (ProviderName.GEMINI, ProviderName.OPENAI)
+
 
 def _fallback_reason(exc: Exception) -> str:
     if isinstance(exc, TimeoutError):
@@ -84,17 +88,49 @@ def _admin_examples(db: Session, ticket_id: int) -> tuple[ClassificationExample,
     )
 
 
+def _call_record(
+    provider: ClassificationProvider, started: float, reason: str | None
+) -> dict[str, object] | None:
+    """Lo que se observa de una llamada a la IA. Sin textos del ticket ni del error."""
+    if provider.name not in AI_PROVIDERS:
+        return None
+    record: dict[str, object] = {
+        "provider": provider.name.value,
+        "model": provider.model_version,
+        "ok": reason is None,
+        "latency_ms": round((time.perf_counter() - started) * 1000),
+        # Pedidos y tokens, si el proveedor los informa
+        **(getattr(provider, "last_usage", None) or {}),
+    }
+    # El fallo ya deja su aviso; aquí solo se anota la respuesta
+    if reason is None:
+        logger.info(
+            "La IA (%s, modelo %s) tardó %s ms y usó %s tokens",
+            record["provider"],
+            record["model"],
+            record["latency_ms"],
+            record.get("total_tokens", 0),
+        )
+    return record
+
+
 def _suggest(
     provider: ClassificationProvider, fallback: ClassificationProvider, text: TicketText
-) -> tuple[ClassificationProvider, ClassificationResult, dict[str, object] | None]:
-    """Devuelve (proveedor usado, resultado validado, detalle del fallback o None)."""
+) -> tuple[
+    ClassificationProvider,
+    ClassificationResult,
+    dict[str, object] | None,
+    dict[str, object] | None,
+]:
+    """(proveedor usado, resultado validado, detalle del fallback, registro de la llamada)."""
+    started = time.perf_counter()
     try:
         raw = provider.classify(text)
         # Se revalida siempre: un proveedor externo no es fuente de verdad.
         result = ClassificationResult.model_validate(
             raw.model_dump() if isinstance(raw, ClassificationResult) else raw
         )
-        return provider, result, None
+        return provider, result, None, _call_record(provider, started, None)
     except Exception as exc:
         if provider.name == fallback.name:
             raise
@@ -110,7 +146,8 @@ def _suggest(
         # El 429 es la cuota agotada; el panel la cuenta aparte (C-10)
         if getattr(exc, "status_code", None) == 429:
             details["quota"] = True
-        return fallback, fallback.classify(text), details
+        call = _call_record(provider, started, reason)
+        return fallback, fallback.classify(text), details, call
 
 
 def classify_ticket(
@@ -133,7 +170,7 @@ def classify_ticket(
         location=ticket.location,
         examples=examples,
     )
-    used, result, fallback_details = _suggest(provider, fallback, text)
+    used, result, fallback_details, call = _suggest(provider, fallback, text)
 
     confidence = (
         result.confidence.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -184,6 +221,7 @@ def classify_ticket(
                 "urgency": result.urgency.value,
                 "priority": priority.value,
                 "review_required": review_required,
+                **({"ai": call} if call else {}),
             },
         )
         if not review_required:
