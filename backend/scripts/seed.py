@@ -1,8 +1,12 @@
-"""Datos de prueba de la sección 19. Uso: python -m backend.scripts.seed
+"""Datos de prueba de la sección 19.
+
+Uso: python -m backend.scripts.seed          # usuarios y TRZ-0001 a TRZ-0005
+     python -m backend.scripts.seed --demo   # además, unos 35 tickets de demostración
 
 Todos los datos son sintéticos. Es idempotente: si ya hay usuarios, no hace nada.
 """
 
+import argparse
 import sys
 from dataclasses import dataclass
 
@@ -15,6 +19,7 @@ from backend.models import User
 from backend.models.enums import Role
 from backend.repositories import user_repository
 from backend.schemas.ticket import TicketCreate
+from backend.scripts import seed_demo
 from backend.services import ticket_service
 
 
@@ -108,17 +113,41 @@ def seed(db: Session, password: str) -> bool:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Datos de prueba de TRAZA")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="agrega unos 35 tickets en estados variados para la demo y el panel",
+    )
+    args = parser.parse_args()
+
     settings = get_settings()
     if settings.seed_password is None or not settings.seed_password.get_secret_value():
         print("Falta SEED_PASSWORD en .env; es la contraseña común de los usuarios de prueba.")
         return 1
+    if args.demo and not settings.is_development:
+        print("Los datos de demostración solo se cargan con APP_ENV=development o test.")
+        return 1
     with SessionLocal() as db:
         created = seed(db, settings.seed_password.get_secret_value())
-    if created:
-        print(f"Seed listo: {len(SEED_USERS)} usuarios y {len(SEED_TICKETS)} tickets.")
-    else:
-        print("La base ya tiene usuarios; no se creó nada.")
+        if created:
+            print(f"Seed listo: {len(SEED_USERS)} usuarios y {len(SEED_TICKETS)} tickets.")
+        else:
+            print("La base ya tiene usuarios; no se crearon usuarios ni tickets base.")
+        if args.demo:
+            _load_demo(db)
     return 0
+
+
+def _load_demo(db: Session) -> None:
+    scenarios = seed_demo.seed_demo(db)
+    if scenarios is None:
+        print("La demo ya estaba cargada; no se creó nada.")
+        return
+    print(f"Demo lista: {sum(scenarios.values())} tickets nuevos.")
+    for status, count in sorted(seed_demo.summary_by_status(db).items()):
+        print(f"  {status.value:<24} {count}")
+    print("Los avisos quedaron en la cola: corre el worker para enviarlos.")
 
 
 if __name__ == "__main__":

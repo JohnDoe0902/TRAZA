@@ -28,6 +28,10 @@ def get_by_code(db: Session, public_code: str) -> Ticket | None:
     return db.scalar(select(Ticket).where(Ticket.public_code == public_code))
 
 
+def exists_with_title(db: Session, title: str) -> bool:
+    return db.scalar(select(exists().where(Ticket.title == title))) or False
+
+
 def list_tickets(
     db: Session,
     *,

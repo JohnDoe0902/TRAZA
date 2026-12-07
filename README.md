@@ -78,6 +78,14 @@ El seed crea 1 administrador, 2 técnicos activos, 1 técnico inactivo, 3 solici
 
 El seed es idempotente: si ya hay usuarios, no hace nada. Para empezar de cero: `alembic downgrade base && alembic upgrade head && python -m backend.scripts.seed`.
 
+Para la demo y el panel de monitoreo hay un conjunto más grande:
+
+```bash
+python -m backend.scripts.seed --demo
+```
+
+Agrega unos 35 tickets (40 con los del seed base) en todos los estados: cerrados, reabiertos, escalados, con plazo vencido, en revisión y sin clasificar. Cada uno pasa por el flujo real, así que su bitácora es auténtica. Clasifica con el mock (no llama a Gemini) y deja los avisos en la cola para el worker. Solo funciona con `APP_ENV=development` o `test`, y si la demo ya está cargada no hace nada.
+
 ### 5. Arrancar el servidor
 
 ```bash
