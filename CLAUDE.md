@@ -42,6 +42,12 @@ python -m ml.evaluate                          # mide las reglas con ml/data/tic
 python -m ml.evaluate --gemini --limite 100    # además, Gemini real (gasta cuota)
 python -m ml.evaluate --gemini --desde 100 --variantes base,v2,ejemplos  # validación (reanuda lo ya pedido)
 python -m ml.audit_dataset                     # auditoría del dataset y lista para revisión humana
+python -m ml.review_dataset revisar --revisor XX  # revisión humana de etiquetas (estado, aplicar)
+python -m ml.recalculate                       # métricas con etiquetas nuevas, sin llamar a la API
+python -m ml.security_fallback                 # seguridad que escapa si Gemini cae (D-89)
+python scripts/sentry/validar.py               # qué llega a Sentry (--enviar: proyecto de pruebas)
+python scripts/observabilidad/verificar_flujo.py --salida docs/evidencias/flujo_observabilidad  # 1 pedido real
+python scripts/piloto/resumen.py tiempos.csv   # tareas completadas y tiempos del piloto
 python scripts/carga/matriz.py --perfil panel --salida docs/evidencias/rendimiento_panel/despues  # solo el panel
 python scripts/carga/matriz.py --salida docs/evidencias/rendimiento  # rendimiento, solo local
 pytest                                         # todas las pruebas

@@ -371,6 +371,21 @@ def _execution(variants: dict) -> list[str]:
     return lines
 
 
+def _review_note(review: dict[str, int] | None) -> str:
+    if not review or not review["revisadas"]:
+        return (
+            "Falta que el equipo las revise (`python -m ml.review_dataset`): hasta entonces las "
+            "cifras son preliminares."
+        )
+    note = (
+        f"Revisadas por personas: {review['revisadas']} de {review['total']} "
+        f"({review['corregidas']} corregidas), en `ml/data/decisiones_revision.csv`."
+    )
+    if review["revisadas"] < review["total"]:
+        note += " Mientras falten, las cifras son preliminares."
+    return note
+
+
 def report(results: dict[str, object]) -> str:
     variants: dict = results["variants"]
     scored = {name: v for name, v in variants.items() if v["fields"]}
@@ -385,8 +400,7 @@ def report(results: dict[str, object]) -> str:
         f"{results['evaluated']} solicitudes evaluadas ({results.get('slice', 'todas')}) y "
         f"{results['compared']} comparadas: las que todos los clasificadores respondieron.",
         "- Las solicitudes son sintéticas y sus etiquetas se redactaron con ayuda de IA. "
-        "Falta que el equipo las revise (`ml/data/revision_humana.csv`): hasta entonces las "
-        "cifras son preliminares.",
+        + _review_note(results.get("review")),
     ]
     if results.get("model"):
         lines.append(f"- Modelo de Gemini: `{results['model']}`.")

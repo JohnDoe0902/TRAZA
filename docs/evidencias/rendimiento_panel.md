@@ -71,5 +71,25 @@ CPU en % de un núcleo (el equipo tiene 16 hilos). Los CSV completos están en `
 ## Limitaciones
 - Un solo equipo para Locust, la web y la base. Sirve para comparar antes y después, no para prometer tiempos en Azure.
 - 60 segundos por combinación: los percentiles altos salen de pocos pedidos.
-- **La memoria no es comparable.** En la medición «antes» se leía solo el proceso que lanza el python del venv (4 MB). En «después» se suma también su proceso hijo: dio 125 MB con 10 y 25 usuarios y unos 750 MB con 50, un salto que no se investigó. La CPU de PostgreSQL se descartó por la misma razón: solo cuenta los procesos que existían al empezar.
+- **La memoria de las tablas de antes y después no es comparable** (ver «Memoria»). La CPU de PostgreSQL se descartó porque solo cuenta los procesos que existían al empezar.
 - Tickets y bitácora sintéticos (`poblar.py`), con las clasificaciones «de Gemini» inventadas para ejercitar las consultas.
+
+## Memoria (medición corregida el 07/12/2026)
+
+La primera medición leía solo el lanzador del venv (4 MB). La segunda sumaba al proceso hijo, pero fijaba la lista de procesos al empezar y solo guardaba el máximo. `matriz.py` ahora relee el árbol de procesos en cada muestra e informa **mediana** (uso sostenido) y **máximo** (picos). Código actual, 1 000 tickets, perfil `panel`, dos corridas:
+
+```bash
+python scripts/carga/matriz.py --perfil panel --volumenes 1000 --usuarios 10 25 50 --salida docs/evidencias/rendimiento_panel/memoria/corrida1
+```
+
+| Usuarios | RAM web mediana (corrida 1 / 2) | RAM web máxima (corrida 1 / 2) | Fallos |
+|---:|---|---|---:|
+| 10 | 125 / 124 MB | 125 / 124 MB | 0 |
+| 25 | 125 / 125 MB | 126 / 126 MB | 0 |
+| 50 | 127 / 128 MB | 446 / 446 MB | 0 |
+
+- El panel no hace crecer la memoria: la mediana queda en unos 125 MB con cualquier carga.
+- El pico es de los inicios de sesión. argon2id reserva 64 MiB por verificación; medido aparte en un solo proceso: 1 simultánea +64 MB, 5 +321 MB, 10 +641 MB. Unas 5 a la vez explican el salto de 125 a 446 MB.
+- Los ~750 MB de la medición «después» no se reprodujeron aquí (era la matriz completa, con la evaluación de Gemini corriendo a la vez); por el mecanismo anterior corresponderían a unas 10 verificaciones simultáneas, pero eso no se comprobó.
+- **Para Johan:** el servidor tiene 836 MB de RAM y 441 MB libres (`copias_y_monitoreo.md`). Muchos inicios de sesión en el mismo segundo podrían llevarlo al swap. Con 5 a 8 participantes entrando por turnos no es esperable. No se cambiaron los parámetros de argon2: son del núcleo y bajan la seguridad.
+- Son resultados de Windows (conjunto de trabajo); en Linux las cifras absolutas serán otras.

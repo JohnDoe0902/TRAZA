@@ -249,7 +249,7 @@ Respuesta tardía (ticket ya cerrado o reabierto): no cambia nada y se registra 
 
 Todas las tablas con `id` entero autoincremental, `created_at timestamptz default now()`. Enums guardados como texto con `CHECK` (más simple de migrar que los enums nativos).
 
-**`units`**: `id`, `code` (único, p. ej. `FISI`), `name`, `is_active` (bool), `created_at`. La migración 0005 crea la FISI y le asigna los usuarios y tickets que ya existían (D-91).
+**`units`**: `id`, `code` (único, p. ej. `FISI`), `name`, `is_active` (bool), `created_at`. La migración 0005 crea la FISI y le asigna los usuarios y tickets que ya existían (D-93).
 
 **`users`**: `id`, `full_name`, `email` (único), `password_hash`, `phone_e164` (nulo), `role` (`REQUESTER` | `TECHNICIAN` | `ADMIN` | `SUPERADMIN`), `unit_id` → units (obligatorio salvo para `SUPERADMIN`), `whatsapp_opt_in` (bool, default false, lo usa el simulador), `is_active` (bool), `telegram_chat_id` (bigint, único, nulo), `telegram_link_token` (único, nulo), `telegram_link_expires_at` (nulo), `created_at`.
 

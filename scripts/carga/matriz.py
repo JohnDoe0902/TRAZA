@@ -6,7 +6,8 @@ Uso, desde la raíz del repositorio y con PostgreSQL local encendido:
 
 El perfil «mixto» reparte solicitantes, técnicos y administradores; el perfil «panel» solo
 simula administradores que consultan el panel, su API y el CSV. Además de Locust, mide la CPU y
-la memoria del proceso web y de PostgreSQL mientras dura cada combinación.
+la memoria del proceso web y de PostgreSQL mientras dura cada combinación. De la memoria se
+informan la mediana (uso sostenido) y el máximo, que recoge los picos de los inicios de sesión.
 
 Crea una base `traza_carga_<volumen>` por volumen y la reutiliza si ya existe. Cada medición
 corre sobre una copia que se borra al terminar. Levanta su propia web y su propio worker en el
@@ -16,6 +17,7 @@ puerto 8001, con reglas en vez de Gemini. Nunca apunta a un servidor que no sea 
 import argparse
 import csv
 import os
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -65,20 +67,26 @@ class Usage:
     def postgres() -> list[psutil.Process]:
         return [p for p in psutil.process_iter(["name"]) if p.info["name"] == "postgres.exe"]
 
+    def web_tree(self, known: dict[int, psutil.Process]) -> list[psutil.Process]:
+        """La web y sus hijos de ahora: en Windows el python del venv lanza otro proceso."""
+        try:
+            current = [self.web, *self.web.children(recursive=True)]
+        except psutil.Error:
+            return []
+        # Se reutiliza cada objeto: cpu_percent mide desde su lectura anterior
+        return [known.setdefault(process.pid, process) for process in current]
+
     def loop(self) -> None:
         time.sleep(2)  # el proceso hijo de la web aparece después de arrancar
-        groups = {
-            "web": [self.web, *self.web.children(recursive=True)],
-            "pg": self.postgres(),
-        }
-        for process in groups["web"] + groups["pg"]:
+        known: dict[int, psutil.Process] = {}
+        postgres = self.postgres()
+        for process in self.web_tree(known) + postgres:
             _cpu(process)
         while not self.stop.wait(1):
-            web = sum(_cpu(process) for process in groups["web"])
-            pg = sum(_cpu(process) for process in groups["pg"])
-            # En Windows el python del venv lanza otro proceso: se suma la memoria de los dos
-            memory = sum(_rss(process) for process in groups["web"])
-            self.samples.append((web, pg, memory))
+            tree = self.web_tree(known)
+            web = sum(_cpu(process) for process in tree)
+            pg = sum(_cpu(process) for process in postgres)
+            self.samples.append((web, pg, sum(_rss(process) for process in tree)))
 
     def __enter__(self) -> "Usage":
         self.thread.start()
@@ -90,12 +98,14 @@ class Usage:
 
     def summary(self) -> dict[str, float]:
         if not self.samples:
-            return {"cpu_web_media": 0, "cpu_web_max": 0, "cpu_pg_media": 0, "ram_web_max_mb": 0}
+            names = ("cpu_web_media", "cpu_web_max", "cpu_pg_media")
+            return dict.fromkeys((*names, "ram_web_mediana_mb", "ram_web_max_mb"), 0)
         web, pg, memory = zip(*self.samples, strict=True)
         return {
             "cpu_web_media": round(sum(web) / len(web)),
             "cpu_web_max": round(max(web)),
             "cpu_pg_media": round(sum(pg) / len(pg)),
+            "ram_web_mediana_mb": round(statistics.median(memory)),
             "ram_web_max_mb": round(max(memory)),
         }
 
@@ -256,7 +266,8 @@ def main() -> None:
                     f"{volume:>6} tickets {users:>3} usuarios: {total['pedidos']} pedidos, "
                     f"{total['fallos']} fallos, p95 {total['p95_ms']} ms, "
                     f"p99 {total['p99_ms']} ms, {total['pedidos_s']} pedidos/s, "
-                    f"CPU web {total['cpu_web_media']} %",
+                    f"CPU web {total['cpu_web_media']} %, RAM web mediana "
+                    f"{total['ram_web_mediana_mb']} MB (máx. {total['ram_web_max_mb']})",
                     flush=True,
                 )
         server.execute(f"DROP DATABASE IF EXISTS {RUN_DATABASE} WITH (FORCE)")

@@ -4,6 +4,8 @@
 
 Ver si 5 a 8 personas que no desarrollaron TRAZA pueden registrar una solicitud, seguirla y confirmar la solución sin ayuda, y medir su opinión con el cuestionario SUS.
 
+Checklist en `checklist.md`; plantillas de participantes, tiempos, respuestas SUS e informe en `plantillas/`. En `tiempos.csv` el resultado es `sola`, `con ayuda` o `no logró`, y el resumen sale de `python scripts/piloto/resumen.py tiempos.csv`.
+
 ## Quién hace qué
 
 | Rol | Persona | Qué hace |

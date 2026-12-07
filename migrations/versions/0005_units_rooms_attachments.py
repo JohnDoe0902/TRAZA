@@ -1,4 +1,4 @@
-"""Contrato de la V2: facultades, superadmin, aulas y adjuntos (A-7, D-91).
+"""Contrato de la V2: facultades, superadmin, aulas y adjuntos (A-7, D-93).
 
 Revision ID: 0005
 Revises: 0004
@@ -12,7 +12,7 @@ Create Date: 2026-12-07
 - attachments: datos de los adjuntos de un ticket (A-11). El archivo va en el disco.
 
 Quedan fuera las tablas de reglas, plazos, horario, feriados y sesiones de Telegram de la
-hoja de ruta: nadie las va a usar antes del congelamiento (D-91).
+hoja de ruta: nadie las va a usar antes del congelamiento (D-93).
 
 El downgrade falla si ya hay un superadmin, porque borrarlo sería perder datos.
 """

@@ -56,7 +56,7 @@ Protección de datos: no se guardan claves, textos del ticket ni el mensaje de e
 | `test_c10_un_log_de_error_no_envia_su_mensaje_ni_sus_argumentos` | `logger.error` con el texto del ticket |
 | `test_c10_sentry_no_lleva_usuario_extra_ni_rastro` | `set_user`, `set_extra` y breadcrumbs con datos personales |
 
-Sí viajan el tipo de la excepción, el archivo, la línea y el código fuente alrededor del error (el código del repositorio, no datos). No se comprobó con un proyecto real de Sentry: no hay `SENTRY_DSN` en el entorno local.
+Sí viajan el tipo de la excepción, el archivo, la línea y el código fuente alrededor del error (el código del repositorio, no datos). No se comprobó con un proyecto real de Sentry: no hay `SENTRY_DSN` en el entorno local. `python scripts/sentry/validar.py` recorre los tres procesos sin enviar nada y con `--enviar` hace la prueba real (`prueba_observabilidad.md`).
 
 ## Procedimiento de ejecución
 1. En `.env`: `CLASSIFIER_PROVIDER=gemini` y la clave de Gemini.
@@ -73,6 +73,7 @@ pytest tests/integration/test_ai_observability.py
 ## Resultados reales obtenidos
 - Las pruebas automáticas pasan con un cliente de Gemini simulado: registran tiempo y tokens, cuentan respaldos por motivo, marcan la cuota y no guardan el texto del ticket.
 - En la base de desarrollo todavía no hay llamadas medidas: el panel muestra «Sin llamadas medidas todavía». **No hay cifras de uso real de latencia ni de tokens por reportar.** Se obtendrán al usar el sistema con el código nuevo, por ejemplo en el piloto del 13 y 14/12.
+- El 07/12 se recorrió el flujo completo en este equipo con 2 tickets sintéticos y un pedido real a Gemini (`flujo_observabilidad/resumen.md`). Comprueba que el registro funciona; no son cifras de uso. El procedimiento para el servidor está en `prueba_observabilidad.md`.
 - La latencia de Gemini medida en la evaluación controlada está en `evaluacion_gemini.md`. Es otra cosa: no sale de tickets del sistema.
 
 ## Evidencias disponibles
