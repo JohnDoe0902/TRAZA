@@ -285,6 +285,25 @@ def resolve_submit(
     return redirect(f"/tickets/{code}")
 
 
+@router.post("/tickets/{code}/cerrar")
+def close_submit(
+    request: Request,
+    code: str,
+    user: CurrentUser,
+    db: DbSession,
+    reason: Annotated[str, Form()] = "",
+    version: Annotated[int | None, Form()] = None,
+) -> RedirectResponse:
+    """Cierre excepcional del admin (A-5, D-67)."""
+    ticket = ticket_service.get_ticket_for_user(db, user, code)
+    try:
+        ticket_service.close_by_admin(db, ticket, user, reason, expected_version=version)
+        flash(request, "success", "Ticket cerrado por el administrador.")
+    except RECOVERABLE_ERRORS as exc:
+        flash(request, "danger", exc.message)
+    return redirect(f"/tickets/{code}")
+
+
 @router.post("/tickets/{code}/confirmar")
 def confirm_submit(
     request: Request,

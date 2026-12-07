@@ -7,6 +7,7 @@ from backend.models.enums import ConfirmationSource, EventType, Priority, Ticket
 from backend.schemas.ticket import (
     AssignIn,
     ClassificationIn,
+    CloseIn,
     ConfirmIn,
     ConfirmOut,
     EventOut,
@@ -102,6 +103,16 @@ def resolve_ticket(code: str, payload: ResolveIn, user: CurrentUser, db: DbSessi
     ticket = ticket_service.get_ticket_for_user(db, user, code)
     ticket_service.propose_resolution(
         db, ticket, user, payload.resolution_text, expected_version=payload.version
+    )
+    return TicketOut.model_validate(ticket)
+
+
+@router.post("/{code}/close", response_model=TicketOut)
+def close_ticket(code: str, payload: CloseIn, user: CurrentUser, db: DbSession) -> TicketOut:
+    """Cierre excepcional del admin con motivo obligatorio (sección 8.2, D-67)."""
+    ticket = ticket_service.get_ticket_for_user(db, user, code)
+    ticket_service.close_by_admin(
+        db, ticket, user, payload.reason, expected_version=payload.version
     )
     return TicketOut.model_validate(ticket)
 

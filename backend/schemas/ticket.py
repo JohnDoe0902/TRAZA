@@ -85,6 +85,14 @@ class ClassificationIn(VersionIn):
     urgency: Urgency
 
 
+class CloseIn(VersionIn):
+    """Cierre excepcional del admin; el motivo es obligatorio (lo valida el servicio)."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reason: str = Field(default="", max_length=500)
+
+
 class ConfirmIn(BaseModel):
     answer: ConfirmationAnswer
 

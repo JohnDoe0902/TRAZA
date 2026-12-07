@@ -11,7 +11,7 @@ from backend.core.errors import (
     NotAuthorized,
 )
 from backend.models import Ticket, User
-from backend.models.enums import Role, TicketStatus
+from backend.models.enums import EventType, Role, TicketStatus
 from backend.services.ticket_service import TRANSITIONS, validate_transition
 
 S = TicketStatus
@@ -45,6 +45,7 @@ VALID = [
     (S.ASIGNADO, S.EN_PROCESO, TECHNICIAN, None),
     (S.EN_PROCESO, S.PENDIENTE_CONFIRMACION, TECHNICIAN, None),
     (S.PENDIENTE_CONFIRMACION, S.CERRADO, REQUESTER, None),
+    (S.PENDIENTE_CONFIRMACION, S.CERRADO, ADMIN, "Cierre excepcional"),  # D-67
     (S.PENDIENTE_CONFIRMACION, S.REABIERTO, REQUESTER, None),
     (S.REABIERTO, S.EN_PROCESO, TECHNICIAN, None),
     (S.REABIERTO, S.ASIGNADO, ADMIN, "Reasignación tras reapertura"),
@@ -84,7 +85,6 @@ def test_cp08_pendiente_a_cerrado_rechazado() -> None:
     ("from_status", "to_status", "actor"),
     [
         (S.PENDIENTE_CONFIRMACION, S.CERRADO, TECHNICIAN),  # regla 1: el técnico no cierra
-        (S.PENDIENTE_CONFIRMACION, S.CERRADO, ADMIN),  # el admin no confirma por el solicitante
         (S.PENDIENTE_CONFIRMACION, S.CERRADO, SYSTEM),  # el silencio nunca cierra
         (S.ASIGNADO, S.EN_PROCESO, OTHER_TECHNICIAN),  # técnico no asignado
         (S.ASIGNADO, S.EN_PROCESO, ADMIN),
@@ -133,3 +133,31 @@ def test_proponer_solucion_exige_texto() -> None:
         validate_transition(
             make_ticket(S.EN_PROCESO, resolution_text=None), S.PENDIENTE_CONFIRMACION, TECHNICIAN
         )
+
+
+# --- Cierre excepcional del administrador (A-5, D-67) -------------------------------------------
+
+
+def test_cierre_excepcional_exige_motivo() -> None:
+    for reason in (None, "", "   "):
+        with pytest.raises(BusinessRuleViolation):
+            validate_transition(
+                make_ticket(S.PENDIENTE_CONFIRMACION), S.CERRADO, ADMIN, reason=reason
+            )
+
+
+def test_cierre_excepcional_usa_su_propio_evento() -> None:
+    ticket = make_ticket(S.PENDIENTE_CONFIRMACION)
+
+    admin_rule = validate_transition(ticket, S.CERRADO, ADMIN, reason="Solicitante sin respuesta")
+    requester_rule = validate_transition(ticket, S.CERRADO, REQUESTER)
+
+    assert admin_rule.status_event == EventType.TICKET_CLOSED_BY_ADMIN
+    assert requester_rule.status_event == EventType.TICKET_STATUS_CHANGED  # cierre normal
+    assert not requester_rule.requires_reason
+
+
+@pytest.mark.parametrize("from_status", [S.PENDIENTE, S.ASIGNADO, S.EN_PROCESO, S.REABIERTO])
+def test_cierre_excepcional_solo_desde_pendiente_de_confirmacion(from_status: TicketStatus) -> None:
+    with pytest.raises(InvalidTransition):
+        validate_transition(make_ticket(from_status), S.CERRADO, ADMIN, reason="motivo")

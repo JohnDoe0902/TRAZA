@@ -155,7 +155,11 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
         return user.full_name if user else "—"
 
     match event.event_type:
-        case EventType.TICKET_STATUS_CHANGED | EventType.TICKET_REOPENED:
+        case (
+            EventType.TICKET_STATUS_CHANGED
+            | EventType.TICKET_REOPENED
+            | EventType.TICKET_CLOSED_BY_ADMIN
+        ):
             text = f"{STATUS_LABELS.get(event.old_state, '—')} → {STATUS_LABELS[event.new_state]}"
             if details.get("reason"):
                 text += f". Motivo: {details['reason']}"
