@@ -1,0 +1,111 @@
+# Evidencias de copias de seguridad y monitoreo (B-11)
+
+Resultados reales de CP-29 y del monitoreo con Uptime Kuma. Cada resultado indica el comando que lo produjo para que cualquiera pueda repetirlo.
+
+- **Fecha de la medición:** 06/12/2026. Las horas en los nombres de las copias están en UTC.
+- **Base del código:** rama `feature/respaldos-monitoreo` sobre `main` en el commit `24886ee`. Las copias y restauraciones se midieron sobre `84110d6`; el PR #14, que llegó después, solo agrega pruebas y una fila de la especificación.
+- **Entorno:** Windows 11 con Docker Desktop, PostgreSQL 16 en Docker y la base `traza` con los datos del seed
+- **Dominio de prueba:** `DOMAIN=traza.internal`, con el certificado interno de Caddy. En el servidor el certificado es de Let's Encrypt.
+
+## Flujo automático
+
+```text
+backup ─(cada 24 h)─▶ pg_dump ─▶ backups/ (últimas 7) ─▶ restaurar.sh --probar ─▶ base aparte (CP-29)
+   │
+   └─ aviso push ─▶ Uptime Kuma ─(cada 60 s)─▶ https://DOMAIN/health
+                           │
+                           └─ sin aviso en 25 h o /health sin "ok" ─▶ alerta por Telegram al administrador
+```
+
+## 1. Prueba automática
+
+```powershell
+python -m pytest tests/integration/test_backup_restore.py -v
+```
+
+| Prueba | Qué comprueba | Resultado |
+|---|---|---|
+| `test_cp29_la_copia_se_restaura_con_tickets_y_bitacora` | `docker/backup.sh` copia la base `traza`, la copia se restaura en `traza_cp29` y las cinco tablas tienen todas las filas | Aprobada |
+| `test_la_copia_deja_solo_las_ultimas_siete` | Con 8 copias viejas más la nueva quedan 7, se borran las 2 más antiguas y no queda ningún temporal | Aprobada |
+
+La prueba se salta si el servicio `db` de Docker no está encendido, como en CI. Batería completa en esta rama, ya con el PR #14: **702 aprobadas, 0 fallidas** (36,0 s). `ruff check .` y `ruff format --check .` sin observaciones.
+
+## 2. Copia con el servicio del servidor
+
+```bash
+DOMAIN=traza.internal docker compose -f docker-compose.yml -f docker-compose.prod.yml   run --rm --no-deps backup sh /usr/local/bin/backup.sh once
+```
+
+```text
+Copia lista: traza-20261207-023555.dump (52.0K)
+```
+
+## 3. Restauración en una base aparte (CP-29)
+
+```bash
+bash scripts/servidor/restaurar.sh --probar
+```
+
+Con la copia más reciente:
+
+```text
+Tabla                 Copia     Actual
+users                     7          7
+tickets                   9          9
+ticket_events            93         93
+notifications            23         23
+confirmations             4          4
+
+La copia se restauró bien en una base aparte, que ya se borró.
+Las 5 tablas tienen las mismas filas que la base actual.
+```
+
+## 4. Restauración real en una base desechable
+
+Se cargó la copia en la base `traza_copia`, se agregó un usuario de marca (8 usuarios) y se restauró encima con el modo real del script:
+
+```bash
+echo RESTAURAR | DB_NAME=traza_copia bash scripts/servidor/restaurar.sh backups/traza-20261207-023555.dump
+```
+
+```text
+Esto REEMPLAZA la base traza_copia con la copia. Lo que pasó después de la copia se pierde.
+Copia de cómo estaba la base: backups/antes-de-restaurar-20261207-023557.dump
+Base traza_copia restaurada. Revisa /health y entra a la web.
+```
+
+| Medida | Antes | Después |
+|---|---:|---:|
+| Usuarios en `traza_copia` | 8 | 7 |
+| Código de salida | | 0 |
+
+En otra corrida con el contenedor `web` encendido, el script lo apagó durante la carga y lo dejó encendido al terminar.
+
+## 5. Copia dañada
+
+Con los primeros 20 000 bytes de una copia:
+
+```text
+pg_restore: error: could not read from input file: end of file
+No se pudo restaurar: la copia no se pudo cargar. Puede estar dañada o incompleta.
+```
+
+Código de salida 1 y ninguna base de prueba sobrante.
+
+## 6. Rotación y valores no válidos
+
+| Caso | Resultado |
+|---|---|
+| `BACKUP_KEEP=2` con 3 copias guardadas | Quedan las 2 más nuevas: `traza-20261207-023011.dump` y `traza-20261207-023215.dump` |
+| `BACKUP_KEEP=0` | `BACKUP_KEEP y BACKUP_EVERY_HOURS deben ser números mayores que cero` |
+
+## 7. Uptime Kuma
+
+| Comprobación | Resultado |
+|---|---|
+| Panel por Caddy en `https://estado.traza.internal` | 302 con `Strict-Transport-Security` y `X-Frame-Options: DENY` |
+| Kuma consulta `https://traza.internal/health` por el alias de red de Caddy | 200 con `"status":"ok"` |
+| Base de datos de Kuma | SQLite por `UPTIME_KUMA_DB_TYPE`, sin pantalla de elección |
+| Aviso de la copia a un monitor push | Latido `UP` con mensaje `OK` a las 02:30:11 UTC, la misma hora de la copia |
+| `caddy validate` sobre `docker/Caddyfile` | Configuración válida |
+| `shellcheck` sobre `backup.sh`, `restaurar.sh`, `desplegar.sh` y `preparar.sh` | Sin observaciones |

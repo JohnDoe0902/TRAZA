@@ -50,6 +50,11 @@ services:
       # Aquí guarda los certificados. Si se borra los vuelve a pedir
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      default:
+        # Así Uptime Kuma llega a https://DOMAIN sin salir a internet y volver
+        aliases:
+          - ${DOMAIN}
     depends_on:
       web:
         condition: service_healthy
@@ -71,6 +76,39 @@ services:
         && echo "DuckDNS al día" || echo "DuckDNS no respondió";
         sleep 300; done
 
+  # Copia diaria de la base (B-11). Quedan en la carpeta backups/ del servidor
+  backup:
+    image: postgres:16-alpine
+    container_name: traza-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: traza
+      PGPASSWORD: traza
+      PGDATABASE: traza
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+      BACKUP_PUSH_URL: ${BACKUP_PUSH_URL:-}
+    volumes:
+      - ./backups:/backups
+      - ./docker/backup.sh:/usr/local/bin/backup.sh:ro
+    command: ["sh", "/usr/local/bin/backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Vigila /health y la copia diaria. Si algo falla avisa por Telegram (B-11)
+  # Su panel se abre en https://estado.DOMAIN a través de Caddy
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: traza-kuma
+    restart: unless-stopped
+    environment:
+      UPTIME_KUMA_DB_TYPE: sqlite
+    volumes:
+      - kuma-data:/app/data
+
 volumes:
   caddy-data:
   caddy-config:
+  kuma-data:

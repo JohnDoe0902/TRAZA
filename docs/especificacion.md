@@ -409,6 +409,7 @@ En Telegram cada aviso se muestra con un título, la ficha del ticket y un pie (
 | CP-24 | Cuota de la IA | Gemini responde 429 | Clasificado por reglas + `CLASSIFICATION_FALLBACK` |
 | CP-26 | Alta por Telegram | Solicitante vinculado completa `/nueva` y pulsa Registrar dos veces | Un solo ticket `PENDIENTE`; chat sin vincular o técnico: no se registra nada |
 | CP-27 | Plazo en horario hábil | `CRITICA` creado el lunes 17:50 antes de dos feriados, con horario hábil | `SLA_BREACHED` recién el jueves a las 8:05, una sola vez |
+| CP-29 | Restauración de la copia de seguridad | Copia con `pg_dump` restaurada en una base aparte | Usuarios, tickets, bitácora, avisos y confirmaciones completos; solo quedan las últimas 7 copias |
 | CP-32 | Aceptación con escalamiento | Ciclo por la API con dos No seguidos y luego Sí | Escalado una sola vez, A10 al administrador, visible en la bandeja de escalados y cierre solo con el Sí |
 
 Además: una prueba por cada fila de la matriz 7.1, una por cada transición válida y varias inválidas, y dos pruebas de aceptación del ciclo completo (alta → clasificación → asignación → atención → solución → No → retoma → solución → Sí → cerrado): una con el simulador y otra con Telegram.

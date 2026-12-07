@@ -1,10 +1,8 @@
-# Caddy recibe todo el tráfico y saca el certificado HTTPS solo con Let's Encrypt.
+# Caddy recibe todo el tráfico y saca el certificado HTTPS solo con Let's Encrypt
 # DOMAIN sale del .env del servidor. Por ejemplo traza-fisi.duckdns.org
-{$DOMAIN} {
-	encode zstd gzip
 
-	reverse_proxy web:8000
-
+# Encabezados y registro que usan los dos sitios
+(seguridad) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
@@ -17,4 +15,17 @@
 		output stdout
 		format console
 	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:8000
+	import seguridad
+}
+
+# Panel de Uptime Kuma (B-11). DuckDNS resuelve cualquier nombre debajo del subdominio
+estado.{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy uptime-kuma:3001
+	import seguridad
 }
