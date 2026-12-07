@@ -28,10 +28,11 @@ class CommonColumnsMixin:
     )
 
 
-def str_enum(enum_cls: type[StrEnum], column: str) -> Enum:
+def str_enum(enum_cls: type[StrEnum], column: str, min_length: int = 0) -> Enum:
     """Enum guardado como VARCHAR con CHECK (no enum nativo de PostgreSQL).
 
     `column` da nombre al CHECK (`ck_<tabla>_<columna>`), que debe ser único en la tabla.
+    `min_length` reserva espacio para un valor que la base ya acepta y el enum aún no tiene.
     """
     return Enum(
         enum_cls,
@@ -39,7 +40,7 @@ def str_enum(enum_cls: type[StrEnum], column: str) -> Enum:
         native_enum=False,
         create_constraint=True,
         values_callable=lambda members: [m.value for m in members],
-        length=max(len(m.value) for m in enum_cls),
+        length=max(min_length, *(len(m.value) for m in enum_cls)),
     )
 
 
