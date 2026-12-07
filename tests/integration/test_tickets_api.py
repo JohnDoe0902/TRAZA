@@ -187,13 +187,22 @@ def test_cp03_solicitante_pide_ticket_ajeno_403(
 ) -> None:
     owner = make_user(Role.REQUESTER)
     ticket = _create_ticket(db, owner, title="Proyector del aula 105 apagado")
-    intruder = login(make_user(Role.REQUESTER))
+    intruder_user = make_user(Role.REQUESTER)
+    intruder = login(intruder_user)
 
     response = intruder.get(f"/api/tickets/{ticket.public_code}")
 
     assert response.status_code == 403
     assert "Proyector" not in response.text  # nunca datos de otro
     assert ticket.public_code not in response.text
+    # A-2 (RNF-11): el intento queda en la bitácora del ticket, con quién lo hizo
+    denied = db.scalars(
+        select(TicketEvent).where(
+            TicketEvent.ticket_id == ticket.id,
+            TicketEvent.event_type == EventType.ACCESS_DENIED,
+        )
+    ).one()
+    assert denied.actor_id == intruder_user.id
 
 
 def test_cp03_solicitante_ve_su_propio_ticket(

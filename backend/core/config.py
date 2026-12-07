@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     outbox_poll_seconds: int = 5
     outbox_max_attempts: int = 5
     reminder_after_minutes: int = 120
+    # Reaperturas con las que un ticket se escala al administrador (A-3, CP-19)
+    escalate_after_reopens: int = Field(default=2, ge=1)
     sla_critica_minutes: int = 15
     sla_alta_minutes: int = 30
     sla_media_minutes: int = 120

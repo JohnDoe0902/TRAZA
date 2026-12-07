@@ -10,11 +10,16 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import ValidationError
 
 from backend.api.deps import CurrentUser, DbSession, OptionalUser
+from backend.api.page_helpers import (
+    RECOVERABLE_ERRORS,
+    flash,
+    parse_enum,
+    pop_flash,
+    redirect,
+    safe_return_path,
+)
 from backend.core.errors import (
     BusinessRuleViolation,
-    ConcurrencyConflict,
-    InvalidState,
-    InvalidTransition,
     NotAuthenticated,
 )
 from backend.core.permissions import ensure_role
@@ -30,11 +35,12 @@ from backend.models.enums import (
     TicketStatus,
     Urgency,
 )
-from backend.repositories import classification_repository, event_repository, user_repository
+from backend.repositories import classification_repository, user_repository
 from backend.schemas.errors import field_errors_es
 from backend.schemas.ticket import ResolveIn, TicketCreate
 from backend.services import (
     assignment_service,
+    audit_service,
     auth_service,
     classification_service,
     confirmation_service,
@@ -45,9 +51,6 @@ from backend.services.confirmation_service import AnswerOutcome
 
 router = APIRouter(include_in_schema=False)
 
-# Errores de una acción que se muestran como aviso en la misma página (no como página de error).
-RECOVERABLE_ERRORS = (BusinessRuleViolation, ConcurrencyConflict, InvalidState, InvalidTransition)
-
 OUTCOME_MESSAGES = {
     AnswerOutcome.CLOSED: ("success", "Gracias por confirmar. El ticket quedó cerrado."),
     AnswerOutcome.REOPENED: ("warning", "El ticket fue reabierto y se avisó al técnico."),
@@ -55,34 +58,18 @@ OUTCOME_MESSAGES = {
 }
 
 
-def _redirect(url: str) -> RedirectResponse:
-    return RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
-
-
-def _flash(request: Request, kind: str, text: str) -> None:
-    request.session["flash"] = {"kind": kind, "text": text}
-
-
-def _pop_flash(request: Request) -> dict[str, str] | None:
-    return request.session.pop("flash", None)
-
-
-def _parse_enum[E: (TicketStatus, Priority)](enum_cls: type[E], value: str | None) -> E | None:
-    return enum_cls(value) if value in enum_cls.__members__ else None
-
-
 # --- Sesión --------------------------------------------------------------------------------
 
 
 @router.get("/")
 def home() -> RedirectResponse:
-    return _redirect("/tickets")
+    return redirect("/tickets")
 
 
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, user: OptionalUser) -> Response:
     if user is not None:
-        return _redirect("/tickets")
+        return redirect("/tickets")
     return templates.TemplateResponse(request, "login.html", {"email": "", "error": None})
 
 
@@ -104,13 +91,13 @@ def login_submit(
         )
     request.session.clear()
     request.session[SESSION_USER_KEY] = user.id
-    return _redirect("/tickets")
+    return redirect("/tickets")
 
 
 @router.post("/logout")
 def logout(request: Request) -> RedirectResponse:
     request.session.clear()
-    return _redirect("/login")
+    return redirect("/login")
 
 
 # --- Tickets -------------------------------------------------------------------------------
@@ -125,8 +112,8 @@ def tickets_page(
     prioridad: str | None = None,
     revision: str | None = None,
 ) -> Response:
-    status_filter = _parse_enum(TicketStatus, estado)
-    priority_filter = _parse_enum(Priority, prioridad)
+    status_filter = parse_enum(TicketStatus, estado)
+    priority_filter = parse_enum(Priority, prioridad)
     review_filter = True if revision == "1" else None
     tickets = ticket_service.list_tickets_for_user(
         db, user, status=status_filter, priority=priority_filter, review_required=review_filter
@@ -173,14 +160,14 @@ def new_ticket_submit(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
     ticket = ticket_service.create_ticket(db, user, data)
-    _flash(request, "success", f"Registramos tu solicitud {ticket.public_code}.")
-    return _redirect(f"/tickets/{ticket.public_code}")
+    flash(request, "success", f"Registramos tu solicitud {ticket.public_code}.")
+    return redirect(f"/tickets/{ticket.public_code}")
 
 
 @router.get("/tickets/{code}", response_class=HTMLResponse)
 def ticket_detail_page(request: Request, code: str, user: CurrentUser, db: DbSession) -> Response:
     ticket = ticket_service.get_ticket_for_user(db, user, code)
-    events = event_repository.list_for_ticket(db, ticket.id)
+    events = audit_service.events_visible_to(db, user, ticket)
     actions = ticket_service.available_actions(ticket, user)
     user_ids = {e.actor_id for e in events if e.actor_id}
     user_ids |= {e.safe_details_json.get("technician_id") for e in events} - {None}
@@ -201,7 +188,7 @@ def ticket_detail_page(request: Request, code: str, user: CurrentUser, db: DbSes
                 if user.role == Role.ADMIN
                 else None
             ),
-            "flash": _pop_flash(request),
+            "flash": pop_flash(request),
         },
     )
 
@@ -228,10 +215,10 @@ def classification_submit(
             urgency=urgency,
             expected_version=version,
         )
-        _flash(request, "success", "Clasificación validada. La prioridad se recalculó.")
+        flash(request, "success", "Clasificación validada. La prioridad se recalculó.")
     except RECOVERABLE_ERRORS as exc:
-        _flash(request, "danger", exc.message)
-    return _redirect(f"/tickets/{code}")
+        flash(request, "danger", exc.message)
+    return redirect(f"/tickets/{code}")
 
 
 @router.post("/tickets/{code}/asignar")
@@ -243,16 +230,18 @@ def assign_submit(
     technician_id: Annotated[int, Form()],
     reason: Annotated[str, Form()] = "",
     version: Annotated[int | None, Form()] = None,
+    volver: Annotated[str, Form()] = "",
 ) -> RedirectResponse:
     ticket = ticket_service.get_ticket_for_user(db, user, code)
     try:
         assignment_service.assign_ticket(
             db, ticket, user, technician_id, reason=reason, expected_version=version
         )
-        _flash(request, "success", "Técnico asignado.")
+        flash(request, "success", f"Técnico asignado en {ticket.public_code}.")
     except RECOVERABLE_ERRORS as exc:
-        _flash(request, "danger", exc.message)
-    return _redirect(f"/tickets/{code}")
+        flash(request, "danger", f"{ticket.public_code}: {exc.message}")
+    # Desde la bandeja se vuelve a la bandeja con los mismos filtros (A-4)
+    return redirect(safe_return_path(volver, ("/admin",), f"/tickets/{code}"))
 
 
 @router.post("/tickets/{code}/iniciar")
@@ -266,10 +255,10 @@ def start_submit(
     ticket = ticket_service.get_ticket_for_user(db, user, code)
     try:
         ticket_service.start_work(db, ticket, user, expected_version=version)
-        _flash(request, "success", "Atención iniciada.")
+        flash(request, "success", "Atención iniciada.")
     except RECOVERABLE_ERRORS as exc:
-        _flash(request, "danger", exc.message)
-    return _redirect(f"/tickets/{code}")
+        flash(request, "danger", exc.message)
+    return redirect(f"/tickets/{code}")
 
 
 @router.post("/tickets/{code}/resolver")
@@ -287,13 +276,32 @@ def resolve_submit(
         ticket_service.propose_resolution(
             db, ticket, user, data.resolution_text, expected_version=data.version
         )
-        _flash(request, "success", "Solución registrada. Falta la confirmación del solicitante.")
+        flash(request, "success", "Solución registrada. Falta la confirmación del solicitante.")
     except ValidationError as exc:
         message = field_errors_es(exc).get("resolution_text", "Revisa el texto de la solución.")
-        _flash(request, "danger", f"Solución: {message}")
+        flash(request, "danger", f"Solución: {message}")
     except RECOVERABLE_ERRORS as exc:
-        _flash(request, "danger", exc.message)
-    return _redirect(f"/tickets/{code}")
+        flash(request, "danger", exc.message)
+    return redirect(f"/tickets/{code}")
+
+
+@router.post("/tickets/{code}/cerrar")
+def close_submit(
+    request: Request,
+    code: str,
+    user: CurrentUser,
+    db: DbSession,
+    reason: Annotated[str, Form()] = "",
+    version: Annotated[int | None, Form()] = None,
+) -> RedirectResponse:
+    """Cierre excepcional del admin (A-5, D-68)."""
+    ticket = ticket_service.get_ticket_for_user(db, user, code)
+    try:
+        ticket_service.close_by_admin(db, ticket, user, reason, expected_version=version)
+        flash(request, "success", "Ticket cerrado por el administrador.")
+    except RECOVERABLE_ERRORS as exc:
+        flash(request, "danger", exc.message)
+    return redirect(f"/tickets/{code}")
 
 
 @router.post("/tickets/{code}/confirmar")
@@ -308,8 +316,8 @@ def confirm_submit(
     outcome = confirmation_service.register_answer(
         db, ticket=ticket, responder=user, answer=answer, source=ConfirmationSource.WEB
     )
-    _flash(request, *OUTCOME_MESSAGES[outcome])
-    return _redirect(f"/tickets/{code}")
+    flash(request, *OUTCOME_MESSAGES[outcome])
+    return redirect(f"/tickets/{code}")
 
 
 # --- Simulador de WhatsApp (sección 13.4) ----------------------------------------------------
@@ -334,7 +342,7 @@ def simulator_page(
             "recipients": recipients,
             "selected": selected,
             "messages": simulator_service.chat_for(db, selected) if selected else [],
-            "flash": _pop_flash(request),
+            "flash": pop_flash(request),
         },
     )
 
@@ -351,7 +359,7 @@ def simulator_answer(
     try:
         recipient, outcome = simulator_service.answer(db, user, notification_id, answer)
     except BusinessRuleViolation as exc:
-        _flash(request, "danger", exc.message)
-        return _redirect("/simulador")
-    _flash(request, *OUTCOME_MESSAGES[outcome])
-    return _redirect(f"/simulador?usuario={recipient.id}")
+        flash(request, "danger", exc.message)
+        return redirect("/simulador")
+    flash(request, *OUTCOME_MESSAGES[outcome])
+    return redirect(f"/simulador?usuario={recipient.id}")

@@ -55,6 +55,7 @@ class TicketOut(BaseModel):
     updated_at: datetime
     first_response_at: datetime | None
     closed_at: datetime | None
+    escalated_at: datetime | None
 
 
 class VersionIn(BaseModel):
@@ -82,6 +83,14 @@ class ClassificationIn(VersionIn):
     category: Category
     impact: Impact
     urgency: Urgency
+
+
+class CloseIn(VersionIn):
+    """Cierre excepcional del admin; el motivo es obligatorio (lo valida el servicio)."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reason: str = Field(default="", max_length=500)
 
 
 class ConfirmIn(BaseModel):

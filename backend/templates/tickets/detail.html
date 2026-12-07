@@ -45,6 +45,24 @@
     </div>
     {% endif %}
 
+    {% if actions.can_close_exceptionally %}
+    <div class="card shadow-sm border-danger-subtle mb-4">
+      <div class="card-body">
+        <h2 class="h6">Cierre excepcional</h2>
+        <p class="small text-body-secondary">
+          Solo si el solicitante no puede responder. Quedará registrado como cierre del administrador,
+          no como confirmación del solicitante.
+        </p>
+        <form method="post" action="/tickets/{{ ticket.public_code }}/cerrar">
+          <input type="hidden" name="version" value="{{ ticket.version }}">
+          <label for="close-reason" class="form-label small">Motivo <span class="text-danger">*</span></label>
+          <textarea id="close-reason" name="reason" rows="2" maxlength="500" class="form-control form-control-sm mb-2" required></textarea>
+          <button type="submit" class="btn btn-sm btn-outline-danger">Cerrar sin confirmación</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
     {% if actions.can_start or actions.can_resolve %}
     <div class="card shadow-sm mb-4">
       <div class="card-body">
@@ -169,6 +187,10 @@
           {% endif %}
           {% if ticket.reopen_count %}
           <dt class="col-6">Reaperturas</dt><dd class="col-6">{{ ticket.reopen_count }}</dd>
+          {% endif %}
+          {% if ticket.escalated_at %}
+          <dt class="col-6">Escalado</dt>
+          <dd class="col-6"><span class="badge text-bg-danger">Escalado</span> {{ ticket.escalated_at | local_datetime }}</dd>
           {% endif %}
         </dl>
       </div>

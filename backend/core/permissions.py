@@ -31,9 +31,12 @@ def can_view_ticket(user: User, ticket: Ticket) -> bool:
     return ticket.requester_id == user.id
 
 
+VIEW_DENIED_MESSAGE = "No tienes permiso para ver este ticket."
+
+
 def ensure_can_view_ticket(user: User, ticket: Ticket) -> None:
     if not can_view_ticket(user, ticket):
-        raise NotAuthorized("No tienes permiso para ver este ticket.")
+        raise NotAuthorized(VIEW_DENIED_MESSAGE)
 
 
 def ensure_role(user: User, *roles: Role) -> None:

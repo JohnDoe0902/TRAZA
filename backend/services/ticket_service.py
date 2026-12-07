@@ -8,6 +8,7 @@ from enum import StrEnum
 from sqlalchemy.orm import Session
 
 from backend.core.clock import utcnow
+from backend.core.config import get_settings
 from backend.core.errors import (
     BusinessRuleViolation,
     ConcurrencyConflict,
@@ -15,7 +16,12 @@ from backend.core.errors import (
     NotAuthorized,
     NotFound,
 )
-from backend.core.permissions import ensure_can_view_ticket, ticket_scope_for
+from backend.core.permissions import (
+    VIEW_DENIED_MESSAGE,
+    can_view_ticket,
+    ensure_role,
+    ticket_scope_for,
+)
 from backend.models import OutboxJob, Ticket, TicketEvent, User
 from backend.models.enums import EventType, JobType, MessageType, Priority, Role, TicketStatus
 from backend.repositories import outbox_repository, ticket_repository, user_repository
@@ -80,6 +86,25 @@ TRANSITIONS: dict[tuple[TicketStatus, TicketStatus], TransitionRule] = {
     (_S.REABIERTO, _S.ASIGNADO): TransitionRule(frozenset({_K.ADMIN}), requires_reason=True),
 }
 
+# Segunda regla para una transición que ya está en la tabla, con otro actor y otro evento.
+# Cierre excepcional del admin (sección 8.2, D-68): motivo obligatorio y TICKET_CLOSED_BY_ADMIN,
+# nunca CONFIRMATION_ACCEPTED. El cierre normal sigue siendo solo del solicitante (regla 1).
+EXCEPTIONAL_RULES: dict[tuple[TicketStatus, TicketStatus], TransitionRule] = {
+    (_S.PENDIENTE_CONFIRMACION, _S.CERRADO): TransitionRule(
+        frozenset({_K.ADMIN}),
+        requires_reason=True,
+        status_event=EventType.TICKET_CLOSED_BY_ADMIN,
+    ),
+}
+
+
+def _rule_for(ticket: Ticket, to_status: TicketStatus, actor: User | None) -> TransitionRule | None:
+    """Regla que aplica a este actor; None si el actor no tiene ninguna para esta transición."""
+    pair = (ticket.status, to_status)
+    kinds = actor_kinds(ticket, actor)
+    candidates = (TRANSITIONS.get(pair), EXCEPTIONAL_RULES.get(pair))
+    return next((rule for rule in candidates if rule and rule.allowed & kinds), None)
+
 
 def actor_kinds(ticket: Ticket, actor: User | None) -> frozenset[ActorKind]:
     if actor is None:
@@ -105,10 +130,10 @@ def validate_transition(
 
     Orden: transición inexistente → 409; actor sin permiso → 403; versión vieja → 409.
     """
-    rule = TRANSITIONS.get((ticket.status, to_status))
-    if rule is None:
+    if (ticket.status, to_status) not in TRANSITIONS:
         raise InvalidTransition(f"No se puede pasar de {ticket.status.value} a {to_status.value}.")
-    if not rule.allowed & actor_kinds(ticket, actor):
+    rule = _rule_for(ticket, to_status, actor)
+    if rule is None:
         raise NotAuthorized("No tienes permiso para realizar este cambio de estado.")
     if rule.requires_reason and not (reason and reason.strip()):
         raise BusinessRuleViolation("Este cambio requiere un motivo.")
@@ -123,8 +148,7 @@ def validate_transition(
 
 def is_transition_allowed(ticket: Ticket, to_status: TicketStatus, actor: User | None) -> bool:
     """Para decidir qué acciones mostrar; no valida motivo ni versión."""
-    rule = TRANSITIONS.get((ticket.status, to_status))
-    return rule is not None and bool(rule.allowed & actor_kinds(ticket, actor))
+    return _rule_for(ticket, to_status, actor) is not None
 
 
 def transition(
@@ -164,7 +188,7 @@ def transition(
         details["reason"] = reason
     if to_status == TicketStatus.REABIERTO:
         details["reopen_number"] = ticket.reopen_count
-    return audit_service.record_event(
+    event = audit_service.record_event(
         db,
         ticket=ticket,
         event_type=rule.status_event,
@@ -174,6 +198,31 @@ def transition(
         correlation_id=correlation_id,
         details=details,
     )
+    if to_status == TicketStatus.REABIERTO:
+        _escalate_if_needed(db, ticket, correlation_id)
+    return event
+
+
+def _escalate_if_needed(db: Session, ticket: Ticket, correlation_id: uuid.UUID) -> None:
+    """Escala el ticket al alcanzar ESCALATE_AFTER_REOPENS reaperturas (A-3, CP-19, D-65).
+
+    Escalar no es un estado nuevo: el ticket sigue en REABIERTO y queda marcado con
+    `escalated_at` y el evento TICKET_ESCALATED, una sola vez por ticket. Va en la misma
+    transacción que la reapertura (regla 3).
+    """
+    threshold = get_settings().escalate_after_reopens
+    if ticket.escalated_at is not None or ticket.reopen_count < threshold:
+        return
+    ticket.escalated_at = utcnow()
+    audit_service.record_event(
+        db,
+        ticket=ticket,
+        event_type=EventType.TICKET_ESCALATED,
+        actor=None,
+        correlation_id=correlation_id,
+        details={"reopen_count": ticket.reopen_count, "threshold": threshold},
+    )
+    # A-3b: aquí se avisará a los administradores con alert_service.alert_admins (B-1).
 
 
 # --- Alta y consulta -------------------------------------------------------------------------
@@ -249,12 +298,29 @@ def list_tickets_for_user(
 
 
 def get_ticket_for_user(db: Session, user: User, public_code: str) -> Ticket:
-    """Detalle de un ticket con permiso por objeto: acceso indebido → 403."""
+    """Detalle de un ticket con permiso por objeto: acceso indebido → 403 y ACCESS_DENIED.
+
+    Todas las rutas que reciben un código de ticket (API y web) pasan por aquí, así que el
+    intento queda registrado venga de donde venga (A-2). Un código inexistente da 404 sin
+    evento: no hay ticket en cuya bitácora anotarlo.
+    """
     ticket = ticket_repository.get_by_code(db, public_code.upper())
     if ticket is None:
         raise NotFound(f"No existe el ticket {public_code}.")
-    ensure_can_view_ticket(user, ticket)
+    if not can_view_ticket(user, ticket):
+        audit_service.record_access_denied(db, ticket=ticket, user=user)
+        # Se responde sin volver a leer `user` ni `ticket`: si el registro falló, la sesión se
+        # revirtió y esos objetos quedaron vencidos.
+        raise NotAuthorized(VIEW_DENIED_MESSAGE)
     return ticket
+
+
+def admin_inbox(
+    db: Session, admin: User, filters: ticket_repository.InboxFilters
+) -> Sequence[Ticket]:
+    """Bandeja del administrador (A-4): todos los tickets, lo urgente primero."""
+    ensure_role(admin, Role.ADMIN)
+    return ticket_repository.list_for_inbox(db, filters)
 
 
 # --- Atención técnica ------------------------------------------------------------------------
@@ -271,6 +337,34 @@ def start_work(
             TicketStatus.EN_PROCESO,
             technician,
             correlation_id=uuid.uuid4(),
+            expected_version=expected_version,
+        )
+    return ticket
+
+
+def close_by_admin(
+    db: Session,
+    ticket: Ticket,
+    admin: User,
+    reason: str | None,
+    *,
+    expected_version: int | None = None,
+) -> Ticket:
+    """Cierre excepcional del administrador (sección 8.2, A-5, D-68).
+
+    Solo desde PENDIENTE_CONFIRMACION y con motivo. Registra TICKET_CLOSED_BY_ADMIN con el
+    motivo, nunca CONFIRMATION_ACCEPTED ni una fila en `confirmations`: queda claro que no
+    lo confirmó el solicitante. Una respuesta tardía del solicitante se ignora.
+    """
+    ensure_role(admin, Role.ADMIN)
+    with atomic(db):
+        transition(
+            db,
+            ticket,
+            TicketStatus.CERRADO,
+            admin,
+            correlation_id=uuid.uuid4(),
+            reason=(reason or "").strip() or None,
             expected_version=expected_version,
         )
     return ticket
@@ -353,16 +447,20 @@ class TicketActions:
     can_resolve: bool
     can_confirm: bool
     can_validate_classification: bool
+    can_close_exceptionally: bool
 
 
 def available_actions(ticket: Ticket, user: User) -> TicketActions:
     """Qué botones mostrar; la validación real la vuelve a hacer cada operación."""
+    can_close = is_transition_allowed(ticket, TicketStatus.CERRADO, user)
     return TicketActions(
         can_assign=user.role == Role.ADMIN
         and is_transition_allowed(ticket, TicketStatus.ASIGNADO, user),
         can_start=is_transition_allowed(ticket, TicketStatus.EN_PROCESO, user),
         can_resolve=is_transition_allowed(ticket, TicketStatus.PENDIENTE_CONFIRMACION, user),
-        can_confirm=is_transition_allowed(ticket, TicketStatus.CERRADO, user),
+        # Responder Sí/No es del solicitante; el admin solo tiene el cierre excepcional
+        can_confirm=user.role == Role.REQUESTER and can_close,
         can_validate_classification=user.role == Role.ADMIN
         and ticket.status != TicketStatus.CERRADO,
+        can_close_exceptionally=user.role == Role.ADMIN and can_close,
     )

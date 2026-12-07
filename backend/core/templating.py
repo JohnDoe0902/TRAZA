@@ -161,7 +161,11 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
         return user.full_name if user else "—"
 
     match event.event_type:
-        case EventType.TICKET_STATUS_CHANGED | EventType.TICKET_REOPENED:
+        case (
+            EventType.TICKET_STATUS_CHANGED
+            | EventType.TICKET_REOPENED
+            | EventType.TICKET_CLOSED_BY_ADMIN
+        ):
             text = f"{STATUS_LABELS.get(event.old_state, '—')} → {STATUS_LABELS[event.new_state]}"
             if details.get("reason"):
                 text += f". Motivo: {details['reason']}"
@@ -177,6 +181,11 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
             if details.get("review_required"):
                 text += ". Requiere revisión humana"
             return text
+        case EventType.TICKET_ESCALATED:
+            return (
+                f"Se reabrió {details.get('reopen_count')} veces: "
+                "queda marcado para seguimiento del administrador"
+            )
         case EventType.CLASSIFICATION_FALLBACK:
             return FALLBACK_REASONS.get(details.get("reason"), str(details.get("reason")))
         case EventType.CLASSIFICATION_VALIDATED:
@@ -199,6 +208,9 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
             return f"Intento {details.get('attempt')}: {details.get('error_code')}"
         case EventType.ADMIN_ALERT:
             return ALERT_REASONS.get(details.get("reason"), str(details.get("reason")))
+        case EventType.ACCESS_DENIED:
+            role = ROLE_LABELS.get(details.get("actor_role"), "usuario").lower()
+            return f"Un {role} intentó ver este ticket sin permiso (respuesta 403)"
         case _:
             return ""
 
