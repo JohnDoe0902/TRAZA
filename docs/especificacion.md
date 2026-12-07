@@ -259,7 +259,7 @@ Todas las tablas con `id` entero autoincremental, `created_at timestamptz defaul
 
 **`assignments`**: `id`, `ticket_id`, `technician_id`, `assigned_by` (nulo si fue el sistema), `reason`, `assigned_at`, `released_at` (nulo).
 
-**`ticket_events`** (solo inserción): `id`, `ticket_id`, `event_type`, `actor_type` (`USER` | `SYSTEM` | `INTEGRATION`), `actor_id` (nulo), `old_state`, `new_state` (nulos), `safe_details_json` (jsonb), `correlation_id` (uuid), `created_at`. Índice `(ticket_id, created_at)`.
+**`ticket_events`** (solo inserción): `id`, `ticket_id`, `event_type`, `actor_type` (`USER` | `SYSTEM` | `INTEGRATION`), `actor_id` (nulo), `old_state`, `new_state` (nulos), `safe_details_json` (jsonb), `correlation_id` (uuid), `created_at`. Índices `(ticket_id, created_at)` y `(event_type, created_at)`.
 
 **`notifications`**: `id`, `ticket_id`, `channel` (`TELEGRAM` | `SIMULATED` | `WHATSAPP`), `recipient_user_id`, `message_type` (A1–A10), `body`, `provider_message_id` (nulo), `status` (`PENDING` | `SENT` | `DELIVERED` | `READ` | `FAILED` | `RETRYING` | `SIMULATED`), `attempt_count`, `last_error_code` (nulo), `idempotency_key` (único), `created_at`, `sent_at`, `delivered_at`.
 
@@ -270,6 +270,12 @@ Todas las tablas con `id` entero autoincremental, `created_at timestamptz defaul
 **`rooms`**: `id`, `unit_id` → units, `code`, `name`, `created_at`. Restricción única `(unit_id, code)`. Su código va en el QR del aula.
 
 **`attachments`**: `id`, `ticket_id` → tickets, `author_id` → users, `file_name` (nombre original), `content_type`, `size_bytes` (> 0), `storage_path` (único), `created_at`. El archivo se guarda en el disco del servidor, no en la base.
+
+**`priority_rules`**: `id`, `unit_id` → units, `impact`, `urgency`, `priority`, `created_at`. Restricción única `(unit_id, impact, urgency)`. La 0006 carga la matriz 7.1 para la FISI (D-94).
+
+**`sla_policies`**: `id`, `unit_id` → units, `priority`, `minutes` (> 0), `created_at`. Restricción única `(unit_id, priority)`. La 0006 carga los plazos `SLA_*_MINUTES` para la FISI.
+
+**`rule_changes`** (solo inserción): `id`, `unit_id` → units, `version` (> 0), `changed_by` → users (nulo si fue el sistema), `before_json` (nulo), `after_json`, `correlation_id`, `created_at`. Restricción única `(unit_id, version)`. La versión vigente de una facultad es la mayor.
 
 **`worker_heartbeats`**: `worker_id` (clave: equipo y pid), `started_at`, `last_seen_at`. Cada worker actualiza su fila en cada ciclo; `/health` la usa para saber si la cola avanza.
 
