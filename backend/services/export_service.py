@@ -1,4 +1,4 @@
-"""Exportación de tickets a CSV para el administrador (RF-22, A-5, D-67).
+"""Exportación de tickets a CSV para el administrador (RF-22, A-5, D-68).
 
 Sin datos personales innecesarios: no incluye nombre, correo ni teléfono del solicitante, ni
 la descripción (donde el solicitante puede haber escrito datos propios). Las fechas van en la

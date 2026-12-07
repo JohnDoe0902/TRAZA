@@ -87,7 +87,7 @@ TRANSITIONS: dict[tuple[TicketStatus, TicketStatus], TransitionRule] = {
 }
 
 # Segunda regla para una transición que ya está en la tabla, con otro actor y otro evento.
-# Cierre excepcional del admin (sección 8.2, D-67): motivo obligatorio y TICKET_CLOSED_BY_ADMIN,
+# Cierre excepcional del admin (sección 8.2, D-68): motivo obligatorio y TICKET_CLOSED_BY_ADMIN,
 # nunca CONFIRMATION_ACCEPTED. El cierre normal sigue siendo solo del solicitante (regla 1).
 EXCEPTIONAL_RULES: dict[tuple[TicketStatus, TicketStatus], TransitionRule] = {
     (_S.PENDIENTE_CONFIRMACION, _S.CERRADO): TransitionRule(
@@ -204,7 +204,7 @@ def transition(
 
 
 def _escalate_if_needed(db: Session, ticket: Ticket, correlation_id: uuid.UUID) -> None:
-    """Escala el ticket al alcanzar ESCALATE_AFTER_REOPENS reaperturas (A-3, CP-19, D-64).
+    """Escala el ticket al alcanzar ESCALATE_AFTER_REOPENS reaperturas (A-3, CP-19, D-65).
 
     Escalar no es un estado nuevo: el ticket sigue en REABIERTO y queda marcado con
     `escalated_at` y el evento TICKET_ESCALATED, una sola vez por ticket. Va en la misma
@@ -348,7 +348,7 @@ def close_by_admin(
     *,
     expected_version: int | None = None,
 ) -> Ticket:
-    """Cierre excepcional del administrador (sección 8.2, A-5, D-67).
+    """Cierre excepcional del administrador (sección 8.2, A-5, D-68).
 
     Solo desde PENDIENTE_CONFIRMACION y con motivo. Registra TICKET_CLOSED_BY_ADMIN con el
     motivo, nunca CONFIRMATION_ACCEPTED ni una fila en `confirmations`: queda claro que no

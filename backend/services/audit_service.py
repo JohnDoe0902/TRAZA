@@ -16,7 +16,7 @@ from backend.services.uow import atomic
 logger = logging.getLogger("traza.audit")
 
 # Eventos que solo ve el administrador en la bitácora. Un intento de acceso indebido lleva
-# el nombre de quien lo intentó, y el dueño del ticket no necesita verlo (D-63).
+# el nombre de quien lo intentó, y el dueño del ticket no necesita verlo (D-64).
 ADMIN_ONLY_EVENTS = frozenset({EventType.ACCESS_DENIED})
 
 

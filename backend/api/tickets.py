@@ -109,7 +109,7 @@ def resolve_ticket(code: str, payload: ResolveIn, user: CurrentUser, db: DbSessi
 
 @router.post("/{code}/close", response_model=TicketOut)
 def close_ticket(code: str, payload: CloseIn, user: CurrentUser, db: DbSession) -> TicketOut:
-    """Cierre excepcional del admin con motivo obligatorio (sección 8.2, D-67)."""
+    """Cierre excepcional del admin con motivo obligatorio (sección 8.2, D-68)."""
     ticket = ticket_service.get_ticket_for_user(db, user, code)
     ticket_service.close_by_admin(
         db, ticket, user, payload.reason, expected_version=payload.version

@@ -294,7 +294,7 @@ def close_submit(
     reason: Annotated[str, Form()] = "",
     version: Annotated[int | None, Form()] = None,
 ) -> RedirectResponse:
-    """Cierre excepcional del admin (A-5, D-67)."""
+    """Cierre excepcional del admin (A-5, D-68)."""
     ticket = ticket_service.get_ticket_for_user(db, user, code)
     try:
         ticket_service.close_by_admin(db, ticket, user, reason, expected_version=version)

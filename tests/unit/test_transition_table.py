@@ -45,7 +45,7 @@ VALID = [
     (S.ASIGNADO, S.EN_PROCESO, TECHNICIAN, None),
     (S.EN_PROCESO, S.PENDIENTE_CONFIRMACION, TECHNICIAN, None),
     (S.PENDIENTE_CONFIRMACION, S.CERRADO, REQUESTER, None),
-    (S.PENDIENTE_CONFIRMACION, S.CERRADO, ADMIN, "Cierre excepcional"),  # D-67
+    (S.PENDIENTE_CONFIRMACION, S.CERRADO, ADMIN, "Cierre excepcional"),  # D-68
     (S.PENDIENTE_CONFIRMACION, S.REABIERTO, REQUESTER, None),
     (S.REABIERTO, S.EN_PROCESO, TECHNICIAN, None),
     (S.REABIERTO, S.ASIGNADO, ADMIN, "Reasignación tras reapertura"),
@@ -135,7 +135,7 @@ def test_proponer_solucion_exige_texto() -> None:
         )
 
 
-# --- Cierre excepcional del administrador (A-5, D-67) -------------------------------------------
+# --- Cierre excepcional del administrador (A-5, D-68) -------------------------------------------
 
 
 def test_cierre_excepcional_exige_motivo() -> None:

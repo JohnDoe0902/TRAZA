@@ -1,4 +1,4 @@
-"""Datos de demostración: unos 40 tickets en estados variados (tarea A-6, D-66).
+"""Datos de demostración: unos 40 tickets en estados variados (tarea A-6, D-67).
 
 Uso: python -m backend.scripts.seed --demo
 
