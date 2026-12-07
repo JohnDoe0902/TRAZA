@@ -16,6 +16,7 @@ from backend.integrations.telegram_format import format_message
 from backend.models import Notification, Ticket, User
 from backend.models.enums import (
     AlertReason,
+    ConfirmationAnswer,
     EventType,
     JobType,
     MessageType,
@@ -23,12 +24,20 @@ from backend.models.enums import (
     Priority,
     Role,
 )
-from backend.services import alert_service, assignment_service, outbox_service, sla_service
+from backend.services import (
+    alert_service,
+    assignment_service,
+    outbox_service,
+    sla_service,
+    ticket_service,
+)
 from backend.services.uow import atomic
 from backend.workers.process_outbox import process_batch
 from tests.helpers import (
+    RESOLUTION_TEXT,
     Actors,
     FailingNotifier,
+    answer,
     assigned_ticket,
     events_of,
     fake_providers,
@@ -166,6 +175,21 @@ def test_envio_fallido_avisa_con_a6_y_no_repite_con_a10(
     assert [n.message_type for n in notifications_of(db, ticket)].count(MessageType.A6) >= 1
     # Puede haber un A10 por plazo vencido pero ninguno por el envío caído
     assert all("agotó sus reintentos" not in n.body for n in alerts_a10(db, ticket))
+
+
+def test_cp19_escalar_avisa_al_admin_una_sola_vez(db: Session, actors: Actors, admin: User) -> None:
+    ticket = pending_confirmation_ticket(db, actors)
+    for _ in range(3):
+        # Cada vuelta es una reapertura. La segunda escala y la tercera ya no avisa de nuevo
+        answer(db, ticket, actors.requester, ConfirmationAnswer.NO)
+        ticket_service.start_work(db, ticket, actors.technician)
+        ticket_service.propose_resolution(db, ticket, actors.technician, RESOLUTION_TEXT)
+
+    (a10,) = alerts_a10(db, ticket)
+    assert a10.recipient_user_id == admin.id
+    assert "se reabrió por segunda vez" in a10.body
+    (alert,) = events_of(db, ticket, EventType.ADMIN_ALERT)
+    assert alert.safe_details_json["reason"] == "ticket_escalated"
 
 
 # --- Cómo se ve ---------------------------------------------------------------------------------
