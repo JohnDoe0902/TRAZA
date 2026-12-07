@@ -2,8 +2,14 @@
 
 import pytest
 
-from backend.models.enums import MessageType
-from backend.services.message_service import MessageContext, compose, first_name
+from backend.models.enums import AlertReason, MessageType
+from backend.services.message_service import (
+    ALERT_REASON_TEXTS,
+    PURPOSES,
+    MessageContext,
+    compose,
+    first_name,
+)
 
 
 @pytest.mark.parametrize("message_type", list(MessageType))
@@ -32,3 +38,19 @@ def test_a6_incluye_el_intento() -> None:
 def test_nombre_de_pila() -> None:
     assert first_name("Elena Quispe Rojas") == "Elena"
     assert first_name("") == ""
+
+
+@pytest.mark.parametrize("reason", list(AlertReason))
+def test_a10_dice_el_motivo_de_cada_alerta(reason: AlertReason) -> None:
+    text = compose(MessageType.A10, MessageContext(code="TRZ-0007", reason=reason))
+    assert text == f"Alerta: TRZ-0007 necesita revisión. Motivo: {ALERT_REASON_TEXTS[reason]}."
+
+
+def test_a10_sin_motivo_usa_el_generico() -> None:
+    text = compose(MessageType.A10, MessageContext(code="TRZ-0007"))
+    assert text.endswith("Motivo: revísalo en el panel de TRAZA.")
+
+
+@pytest.mark.parametrize("message_type", list(MessageType))
+def test_todo_aviso_tiene_proposito(message_type: MessageType) -> None:
+    assert PURPOSES[message_type]

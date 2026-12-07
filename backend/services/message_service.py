@@ -10,7 +10,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from backend.integrations.base import ComposeRequest
-from backend.models.enums import MessageType, TicketStatus
+from backend.models.enums import AlertReason, MessageType, TicketStatus
 
 TEMPLATES: dict[MessageType, str] = {
     MessageType.A1: (
@@ -42,16 +42,31 @@ TEMPLATES: dict[MessageType, str] = {
     MessageType.A9: (
         "Recordatorio: {codigo} superó su plazo de primera atención. Revísalo en tu bandeja."
     ),
+    MessageType.A10: "Alerta: {codigo} necesita revisión. Motivo: {motivo}.",
 }
+
+# Texto del motivo dentro del A10. Sin motivo conocido va el genérico
+ALERT_REASON_TEXTS: dict[AlertReason, str] = {
+    AlertReason.SLA_BREACHED: "venció su plazo de primera atención",
+    AlertReason.CONFIRMATION_PENDING: "el solicitante aún no confirma la solución",
+    AlertReason.NO_ACTIVE_TECHNICIANS: "no hay técnicos activos para asignarlo",
+    AlertReason.JOB_FAILED: "un trabajo automático agotó sus reintentos",
+    AlertReason.TICKET_ESCALATED: "se reabrió por segunda vez y pasó al administrador",
+}
+GENERIC_REASON = "revísalo en el panel de TRAZA"
+
+# Su texto lleva el motivo y un redactor externo no lo conoce. Se envían tal cual
+TEMPLATE_ONLY: frozenset[MessageType] = frozenset({MessageType.A10})
 
 
 @dataclass(frozen=True)
 class MessageContext:
-    """Solo datos verificados: código, nombre de pila y número de intento."""
+    """Solo datos verificados: código, nombre de pila, número de intento y motivo."""
 
     code: str
     first_name: str = ""
     attempt: int | None = None
+    reason: AlertReason | None = None
 
 
 def first_name(full_name: str) -> str:
@@ -60,7 +75,10 @@ def first_name(full_name: str) -> str:
 
 def compose(message_type: MessageType, context: MessageContext) -> str:
     text = TEMPLATES[message_type].format(
-        codigo=context.code, nombre=context.first_name, n=context.attempt or 1
+        codigo=context.code,
+        nombre=context.first_name,
+        n=context.attempt or 1,
+        motivo=ALERT_REASON_TEXTS.get(context.reason, GENERIC_REASON),
     )
     # Sin nombre de pila, "Hola, ." queda feo: se simplifica a "Hola.".
     return text.replace("Hola, . ", "Hola. ")
@@ -78,6 +96,7 @@ PURPOSES: dict[MessageType, str] = {
     MessageType.A7: "Recordar al solicitante que confirme si se resolvió su solicitud.",
     MessageType.A8: "Avisar al técnico que el solicitante indicó que el problema continúa.",
     MessageType.A9: "Recordar al técnico que el ticket superó su plazo de primera atención.",
+    MessageType.A10: "Avisar al administrador que un ticket necesita su revisión.",
 }
 
 STATUS_LABELS_FOR_MESSAGES: dict[TicketStatus, str] = {

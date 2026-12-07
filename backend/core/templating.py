@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from backend.core.config import get_settings
 from backend.models import TicketEvent, User
 from backend.models.enums import (
+    AlertReason,
     Category,
     EventType,
     Impact,
@@ -100,6 +101,8 @@ MESSAGE_TYPE_LABELS = {
     MessageType.A6: "Falla de envío",
     MessageType.A7: "Recordatorio",
     MessageType.A8: "Aviso al técnico",
+    MessageType.A9: "Plazo vencido al técnico",
+    MessageType.A10: "Alerta al administrador",
 }
 NOTIFICATION_STATUS_LABELS = {
     NotificationStatus.PENDING: "En cola",
@@ -117,8 +120,11 @@ SOURCE_LABELS = {
     "TELEGRAM": "Telegram",
 }
 ALERT_REASONS = {
-    "sin_tecnicos_activos": "no hay técnicos activos para asignar",
-    "job_failed": "un trabajo automático agotó sus reintentos",
+    AlertReason.SLA_BREACHED: "venció el plazo de primera atención",
+    AlertReason.CONFIRMATION_PENDING: "el solicitante aún no confirma la solución",
+    AlertReason.NO_ACTIVE_TECHNICIANS: "no hay técnicos activos para asignar",
+    AlertReason.JOB_FAILED: "un trabajo automático agotó sus reintentos",
+    AlertReason.TICKET_ESCALATED: "segunda reapertura del ticket",
 }
 FALLBACK_REASONS = {
     "timeout": "el proveedor no respondió a tiempo",
