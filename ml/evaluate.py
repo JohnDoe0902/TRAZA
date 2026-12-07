@@ -1,14 +1,22 @@
-"""Mide el clasificador contra el dataset etiquetado y escribe la evidencia (C-8, C-9).
+"""Evaluación controlada del clasificador contra el dataset etiquetado (C-8, C-9).
 
-Uso: python -m ml.evaluate [--limite 60] [--pausa 5] [--ejemplos 5]
+Uso:
+    python -m ml.evaluate                                   # solo reglas, sin gastar nada
+    python -m ml.evaluate --gemini --limite 100             # además, Gemini real
+    python -m ml.evaluate --gemini --limite 100 --con-ejemplos --max-solicitudes 200
 
-Las reglas siempre se miden. Gemini solo si hay GEMINI_API_KEY: llama a la API real y consume
-cuota, por eso nunca se ejecuta en pytest. Un error de Gemini no se reemplaza por reglas: se
-cuenta, y la comparación usa solo las solicitudes que Gemini sí respondió.
+Gemini real solo se usa con --gemini y nunca pasa de --max-solicitudes ni de --max-tokens. Un
+error suyo no se reemplaza por reglas: se cuenta (en producción habría sido un respaldo) y las
+comparaciones usan solo las solicitudes que todos respondieron.
+
+Deja el informe en docs/evidencias/modelo_v2.md y los datos en ml/results/: evaluacion.json (lo
+lee el panel), metricas.csv y predicciones.csv. Una corrida sin Gemini no pisa una que sí lo tenía.
 """
 
 import argparse
 import csv
+import hashlib
+import json
 import sys
 import time
 from collections import Counter
@@ -23,17 +31,22 @@ from backend.core.config import get_settings
 from backend.integrations import factory
 from backend.integrations.base import ClassificationExample, ClassificationProvider, TicketText
 from backend.integrations.gemini_provider import GeminiProvider
-from backend.models.enums import Category, Impact, Urgency
+from backend.models.enums import Category, Impact, Priority, Urgency
 from backend.services.priority_rules import compute_priority
+from ml import metrics
 
 DATASET = Path("ml/data/tickets_v2.csv")
+EXAMPLES = Path("ml/data/ejemplos_v1.csv")
+RESULTS = Path("ml/results")
 REPORT = Path("docs/evidencias/modelo_v2.md")
 RULES = "Reglas"
+GEMINI = "Gemini"
+GEMINI_WITH_EXAMPLES = "Gemini con ejemplos"
 FIELDS = {
-    "category": "Categoría",
-    "impact": "Impacto",
-    "urgency": "Urgencia",
-    "priority": "Prioridad (matriz)",
+    "category": ("Categoría", [label.value for label in Category]),
+    "priority": ("Prioridad (matriz)", [label.value for label in Priority]),
+    "impact": ("Impacto", [label.value for label in Impact]),
+    "urgency": ("Urgencia", [label.value for label in Urgency]),
 }
 
 
@@ -48,8 +61,15 @@ class Run:
     """Lo que respondió un clasificador, por posición de la solicitud evaluada."""
 
     predictions: dict[int, dict[str, str]] = field(default_factory=dict)
-    errors: Counter[str] = field(default_factory=Counter)
-    stopped: bool = False
+    failed: dict[int, str] = field(default_factory=dict)
+    latencies: dict[int, float] = field(default_factory=dict)  # milisegundos
+    requests: int = 0
+    tokens: int = 0
+    stopped: str | None = None
+
+    @property
+    def errors(self) -> Counter[str]:
+        return Counter(self.failed.values())
 
 
 def make_labels(category: Category, impact: Impact, urgency: Urgency) -> dict[str, str]:
@@ -82,13 +102,17 @@ def spread(rows: Sequence[Row]) -> list[Row]:
     return [row for turn in zip_longest(*groups.values()) for row in turn if row is not None]
 
 
-def as_example(row: Row) -> ClassificationExample:
-    return ClassificationExample(
-        title=row.text.title,
-        description=row.text.description,
-        category=Category(row.labels["category"]),
-        impact=Impact(row.labels["impact"]),
-        urgency=Urgency(row.labels["urgency"]),
+def load_examples(path: Path) -> tuple[ClassificationExample, ...]:
+    """Ejemplos para el pedido. Van en su propio archivo, fuera de lo que se evalúa."""
+    return tuple(
+        ClassificationExample(
+            title=row.text.title,
+            description=row.text.description,
+            category=Category(row.labels["category"]),
+            impact=Impact(row.labels["impact"]),
+            urgency=Urgency(row.labels["urgency"]),
+        )
+        for row in load_rows(path)
     )
 
 
@@ -98,22 +122,38 @@ def run(
     *,
     pause: float = 0.0,
     max_errors: int = 5,
+    max_requests: int | None = None,
+    max_tokens: int | None = None,
     examples: tuple[ClassificationExample, ...] = (),
     sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.perf_counter,
 ) -> Run:
-    """Clasifica cada solicitud. Varios errores seguidos suelen ser cuota agotada: se detiene."""
+    """Clasifica cada solicitud hasta terminar, agotar un límite o fallar varias veces seguidas."""
     result = Run()
     streak = 0
     for index, row in enumerate(rows):
+        if max_requests is not None and result.requests >= max_requests:
+            result.stopped = "límite de solicitudes"
+            break
+        if max_tokens is not None and result.tokens >= max_tokens:
+            result.stopped = "límite de tokens"
+            break
         if index and pause:
             sleep(pause)
+        started = clock()
         try:
             output = provider.classify(replace(row.text, examples=examples))
         except Exception as exc:  # se cuenta el tipo, sin el detalle del proveedor
-            result.errors[type(exc).__name__] += 1
+            output = None
+            result.failed[index] = type(exc).__name__
+        result.latencies[index] = (clock() - started) * 1000
+        usage = getattr(provider, "last_usage", None) or {}
+        result.requests += usage.get("requests", 1)
+        result.tokens += usage.get("total_tokens", 0)
+        if output is None:
             streak += 1
             if streak >= max_errors:
-                result.stopped = True
+                result.stopped = "errores seguidos"
                 break
             continue
         streak = 0
@@ -121,143 +161,262 @@ def run(
     return result
 
 
-def accuracy(pairs: Sequence[tuple[str, str]]) -> float:
-    return sum(expected == got for expected, got in pairs) / len(pairs)
-
-
-def macro_f1(pairs: Sequence[tuple[str, str]]) -> float:
-    """Promedio simple del F1 de cada clase, para que las pocas pesen igual que las muchas."""
-    labels = {label for pair in pairs for label in pair}
-    scores = []
-    for label in labels:
-        hits = sum(expected == label == got for expected, got in pairs)
-        total = sum(expected == label for expected, _ in pairs)
-        predicted = sum(got == label for _, got in pairs)
-        scores.append(2 * hits / (total + predicted))
-    return sum(scores) / len(scores)
-
-
-def confusion(pairs: Sequence[tuple[str, str]]) -> list[str]:
-    names = [category.value for category in Category]
-    counts = Counter(pairs)
-    lines = [
-        "| Real \\ Predicha | " + " | ".join(names) + " |",
-        "|---" * (len(names) + 1) + "|",
-    ]
-    for expected in names:
-        cells = " | ".join(str(counts[(expected, got)]) for got in names)
-        lines.append(f"| {expected} | {cells} |")
-    return lines
-
-
-def report(
-    rows: Sequence[Row],
-    runs: dict[str, Run],
-    *,
-    dataset: Path,
-    model: str | None = None,
-    examples: int = 0,
-    note: str | None = None,
-) -> str:
-    answered = {name: result for name, result in runs.items() if result.predictions}
+def evaluate(rows: Sequence[Row], runs: dict[str, Run]) -> dict[str, object]:
+    """Todas las cifras del informe salen de aquí."""
+    answered = [result for result in runs.values() if result.predictions]
     common = set(range(len(rows)))
-    for result in answered.values():
+    for result in answered:
         common &= result.predictions.keys()
-    indexes = sorted(common)
+    indexes = sorted(common) if answered else []
 
-    def pairs(name: str, key: str) -> list[tuple[str, str]]:
-        return [(rows[i].labels[key], answered[name].predictions[i][key]) for i in indexes]
+    variants = {}
+    for name, result in runs.items():
+        attempted = len(result.latencies)
+        times = list(result.latencies.values())
+        variant: dict[str, object] = {
+            "attempted": attempted,
+            "answered": len(result.predictions),
+            "errors": dict(result.errors),
+            "error_rate": len(result.failed) / attempted if attempted else None,
+            "stopped": result.stopped,
+            "requests": result.requests,
+            "tokens": result.tokens,
+            "latency_ms": {
+                "mean": sum(times) / len(times),
+                "p50": metrics.percentile(times, 0.5),
+                "p95": metrics.percentile(times, 0.95),
+            }
+            if times
+            else None,
+            "fields": {},
+        }
+        if result.predictions and indexes:
+            for key, (_, labels) in FIELDS.items():
+                pairs = [(rows[i].labels[key], result.predictions[i][key]) for i in indexes]
+                variant["fields"][key] = metrics.summary(pairs) | {
+                    "labels": labels,
+                    "confusion": metrics.confusion(pairs, labels),
+                }
+        variants[name] = variant
+    return {"evaluated": len(rows), "compared": len(indexes), "variants": variants}
 
-    today = datetime.now(ZoneInfo("America/Lima")).strftime("%d/%m/%Y %H:%M")
+
+def _percent(value: float | None) -> str:
+    return "—" if value is None else f"{value:.1%}"
+
+
+def _table(header: Sequence[str], rows: Sequence[Sequence[object]]) -> list[str]:
+    lines = ["| " + " | ".join(header) + " |", "|---" * len(header) + "|"]
+    return lines + ["| " + " | ".join(str(cell) for cell in row) + " |" for row in rows]
+
+
+def report(results: dict[str, object]) -> str:
+    variants: dict = results["variants"]
+    scored = {name: v for name, v in variants.items() if v["fields"]}
     lines = [
         "# Evaluación del clasificador (C-8)",
         "",
-        f"Generado por `python -m ml.evaluate` el {today} (hora de Lima).",
+        f"Generado por `python -m ml.evaluate` el {results['generated_at']} (hora de Lima). "
+        "Es una evaluación controlada: no son cifras de uso del sistema.",
         "",
-        f"- Datos: `{dataset.as_posix()}`, {len(rows)} solicitudes evaluadas.",
+        f"- Datos: `{results['dataset']}` (sha256 `{results['dataset_sha256'][:12]}`), "
+        f"{results['evaluated']} solicitudes evaluadas y {results['compared']} comparadas.",
         "- Las solicitudes son sintéticas y sus etiquetas se redactaron con ayuda de IA. "
         "Falta que el equipo las revise: hasta entonces las cifras son preliminares.",
     ]
-    if model:
-        lines.append(f"- Modelo de Gemini: `{model}`.")
-    if examples:
-        lines.append(f"- Ejemplos enviados a Gemini: {examples}, fuera de las evaluadas.")
-    if note:
-        lines.append(f"- {note}")
-    for name, result in runs.items():
-        if name == RULES:
-            continue
-        detail = f"- {name}: respondió {len(result.predictions)} de {len(rows)}"
-        if result.errors:
-            kinds = ", ".join(f"{kind} ×{count}" for kind, count in result.errors.most_common())
-            detail += f"; errores: {kinds}"
-        if result.stopped:
-            detail += "; se detuvo por errores seguidos"
-        lines.append(detail + ".")
+    if results.get("model"):
+        lines.append(f"- Modelo de Gemini: `{results['model']}`.")
+    if results.get("examples"):
+        lines.append(
+            f"- Ejemplos en el pedido: {results['examples']}, de un archivo aparte del evaluado."
+        )
+    if results.get("note"):
+        lines.append(f"- {results['note']}")
 
-    if not indexes:
+    lines += ["", "## Ejecución", ""]
+    rows = []
+    for name, v in variants.items():
+        latency = v["latency_ms"]
+        errors = ", ".join(f"{kind} ×{count}" for kind, count in v["errors"].items())
+        rows.append(
+            (
+                name,
+                f"{v['answered']} de {v['attempted']}",
+                _percent(v["error_rate"]) + (f" ({errors})" if errors else ""),
+                f"{latency['mean']:.0f} / {latency['p95']:.0f}" if latency else "—",
+                v["requests"] if name != RULES else "—",
+                v["tokens"] or "—",
+                v["stopped"] or "no",
+            )
+        )
+    header = (
+        "Clasificador",
+        "Respondidas",
+        "Errores (serían respaldo)",
+        "Latencia media / P95 (ms)",
+        "Solicitudes",
+        "Tokens",
+        "Se detuvo",
+    )
+    lines += _table(header, rows)
+
+    if not scored or not results["compared"]:
         return "\n".join([*lines, "", "No hay solicitudes comunes para comparar."]) + "\n"
 
-    lines += ["", f"## Resultados sobre {len(indexes)} solicitudes", ""]
-    header = "| Campo | " + " | ".join(f"{n}: exactitud | {n}: F1 macro" for n in answered) + " |"
-    lines += [header, "|---" * (1 + 2 * len(answered)) + "|"]
-    for key, label in FIELDS.items():
-        cells = " | ".join(
-            f"{accuracy(pairs(name, key)):.1%} | {macro_f1(pairs(name, key)):.3f}"
-            for name in answered
+    lines += ["", f"## Resultados sobre {results['compared']} solicitudes", ""]
+    header = (
+        "Campo",
+        "Clasificador",
+        "Exactitud",
+        "Precisión macro",
+        "Recall macro",
+        "F1 macro",
+        "F1 ponderado",
+    )
+    rows = [
+        (
+            label,
+            name,
+            _percent(v["fields"][key]["accuracy"]),
+            f"{v['fields'][key]['macro']['precision']:.3f}",
+            f"{v['fields'][key]['macro']['recall']:.3f}",
+            f"{v['fields'][key]['macro']['f1']:.3f}",
+            f"{v['fields'][key]['weighted']['f1']:.3f}",
         )
-        lines.append(f"| {label} | {cells} |")
-    for name in answered:
-        lines += ["", f"## Matriz de confusión de categoría: {name}", ""]
-        lines += confusion(pairs(name, "category"))
+        for key, (label, _) in FIELDS.items()
+        for name, v in scored.items()
+    ]
+    lines += _table(header, rows)
+
+    for key in ("category", "priority"):
+        label, labels = FIELDS[key]
+        for name, v in scored.items():
+            data = v["fields"][key]
+            lines += ["", f"## {label} por clase: {name}", ""]
+            lines += _table(
+                ("Clase", "Precisión", "Recall", "F1", "Casos"),
+                [
+                    (
+                        c,
+                        f"{s['precision']:.3f}",
+                        f"{s['recall']:.3f}",
+                        f"{s['f1']:.3f}",
+                        s["support"],
+                    )
+                    for c, s in data["classes"].items()
+                ],
+            )
+            lines += ["", f"Matriz de confusión ({label.lower()}, filas = real):", ""]
+            lines += _table(
+                ("Real \\ Predicha", *labels),
+                [(c, *data["confusion"][i]) for i, c in enumerate(labels)],
+            )
     return "\n".join(lines) + "\n"
+
+
+def export(results: dict, rows: Sequence[Row], runs: dict[str, Run], folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "evaluacion.json").write_text(
+        json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    with (folder / "metricas.csv").open("w", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(("clasificador", "campo", "clase", "precision", "recall", "f1", "casos"))
+        for name, variant in results["variants"].items():
+            for key, data in variant["fields"].items():
+                for label, s in data["classes"].items():
+                    values = (f"{s[k]:.4f}" for k in ("precision", "recall", "f1"))
+                    writer.writerow((name, key, label, *values, s["support"]))
+                for average in ("macro", "weighted"):
+                    values = (f"{data[average][k]:.4f}" for k in ("precision", "recall", "f1"))
+                    writer.writerow((name, key, average, *values, results["compared"]))
+    with (folder / "predicciones.csv").open("w", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(
+            ("clasificador", "fila", "titulo", "error", "latencia_ms")
+            + tuple(f"{key}_real" for key in FIELDS)
+            + tuple(f"{key}_predicha" for key in FIELDS)
+        )
+        for name, result in runs.items():
+            for index, latency in result.latencies.items():
+                predicted = result.predictions.get(index, {})
+                writer.writerow(
+                    (name, index + 1, rows[index].text.title, result.failed.get(index, ""))
+                    + (f"{latency:.1f}",)
+                    + tuple(rows[index].labels[key] for key in FIELDS)
+                    + tuple(predicted.get(key, "") for key in FIELDS)
+                )
+
+
+def _has_gemini(folder: Path) -> bool:
+    path = folder / "evaluacion.json"
+    if not path.exists():
+        return False
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return bool(saved["variants"].get(GEMINI, {}).get("answered"))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Evalúa el clasificador con el dataset.")
     parser.add_argument("--datos", type=Path, default=DATASET)
     parser.add_argument("--salida", type=Path, default=REPORT)
-    parser.add_argument("--limite", type=int, help="evalúa solo las primeras N (cuida la cuota)")
-    parser.add_argument("--pausa", type=float, default=5.0, help="segundos entre pedidos a Gemini")
-    parser.add_argument("--ejemplos", type=int, default=0, help="compara además con N ejemplos")
+    parser.add_argument("--resultados", type=Path, default=RESULTS)
+    parser.add_argument("--limite", type=int, help="evalúa solo las primeras N solicitudes")
+    parser.add_argument("--gemini", action="store_true", help="llama a la API real de Gemini")
+    parser.add_argument("--con-ejemplos", action="store_true", help="mide además con ejemplos")
+    parser.add_argument("--max-solicitudes", type=int, default=100, help="tope de pedidos")
+    parser.add_argument("--max-tokens", type=int, help="tope de tokens")
+    parser.add_argument("--pausa", type=float, default=5.0, help="segundos entre pedidos")
     parser.add_argument("--max-errores", type=int, default=5, help="errores seguidos para parar")
-    parser.add_argument("--solo-reglas", action="store_true")
     args = parser.parse_args(argv)
 
-    ordered = spread(load_rows(args.datos))
-    examples = tuple(as_example(row) for row in ordered[: args.ejemplos])
-    rows = ordered[args.ejemplos :][: args.limite]
-
+    rows = spread(load_rows(args.datos))[: args.limite]
     runs = {RULES: run(factory.get_fallback_classifier(), rows)}
     model = note = None
-    settings = get_settings()
-    key = settings.gemini_api_key
-    if args.solo_reglas:
-        note = "Gemini: no se midió en esta corrida (`--solo-reglas`)."
-    elif key is None or not key.get_secret_value():
-        note = "Gemini: **pendiente**, falta `GEMINI_API_KEY`."
+    examples: tuple[ClassificationExample, ...] = ()
+    if not args.gemini:
+        note = "Gemini: no se midió en esta corrida (falta pedirlo con `--gemini`)."
     else:
-        provider = GeminiProvider(factory.gemini_client(settings), settings.gemini_model or "")
-        options = {"pause": args.pausa, "max_errors": args.max_errores}
-        print(f"Consultando Gemini: {len(rows)} solicitudes...")
-        runs["Gemini"] = run(provider, rows, **options)
-        if examples:
-            print(f"Consultando Gemini con {len(examples)} ejemplos...")
-            runs["Gemini con ejemplos"] = run(provider, rows, examples=examples, **options)
-        model = provider.model_version
+        settings = get_settings()
+        key = settings.gemini_api_key
+        if key is None or not key.get_secret_value():
+            note = "Gemini: **pendiente**, falta `GEMINI_API_KEY`."
+        else:
+            provider = GeminiProvider(factory.gemini_client(settings), settings.gemini_model or "")
+            budget = args.max_solicitudes
+            options = {
+                "pause": args.pausa,
+                "max_errors": args.max_errores,
+                "max_tokens": args.max_tokens,
+            }
+            print(f"Consultando Gemini (hasta {budget} solicitudes)...", flush=True)
+            runs[GEMINI] = run(provider, rows, max_requests=budget, **options)
+            if args.con_ejemplos:
+                examples = load_examples(EXAMPLES)
+                left = max(budget - runs[GEMINI].requests, 0)
+                runs[GEMINI_WITH_EXAMPLES] = run(
+                    provider, rows, max_requests=left, examples=examples, **options
+                )
+            model = provider.model_version
 
-    text = report(
-        rows,
-        runs,
-        dataset=args.datos,
-        model=model,
-        examples=len(examples) if "Gemini con ejemplos" in runs else 0,
-        note=note,
-    )
+    now = datetime.now(ZoneInfo("America/Lima")).strftime("%d/%m/%Y %H:%M")
+    results = evaluate(rows, runs) | {
+        "generated_at": now,
+        "dataset": args.datos.as_posix(),
+        "dataset_sha256": hashlib.sha256(args.datos.read_bytes()).hexdigest(),
+        "model": model,
+        "examples": len(examples),
+        "note": note,
+    }
+    text = report(results)
+    print(text)
+    if GEMINI not in runs and _has_gemini(args.resultados):
+        print("Ya hay una evaluación con Gemini guardada: esta corrida no la reemplaza.")
+        return 0
     args.salida.parent.mkdir(parents=True, exist_ok=True)
     args.salida.write_text(text, encoding="utf-8")
-    print(text)
-    print(f"Guardado en {args.salida}")
+    export(results, rows, runs, args.resultados)
+    print(f"Guardado en {args.salida} y {args.resultados}")
     return 0
 
 
