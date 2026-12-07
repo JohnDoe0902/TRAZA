@@ -1,3 +1,26 @@
+# TRAZA completo en Docker.
+#   docker compose up -d --build   base + migraciones + web + worker (y el bot si COMPOSE_PROFILES=telegram)
+#   docker compose up -d db        solo la base, como la usan iniciar_demo.cmd y las pruebas
+# Las claves salen del .env del proyecto y nunca se copian a la imagen.
+
+x-app: &app
+  build: .
+  image: traza-app
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # Dentro de Docker la base no está en localhost sino en el servicio db
+    DATABASE_URL: postgresql+psycopg://traza:traza@db:5432/traza
+  # Pasa las señales de docker stop al proceso para que cierre limpio
+  init: true
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+
 services:
   db:
     image: postgres:16
@@ -17,6 +40,47 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  # Corre una vez en cada arranque. El seed no hace nada si ya hay usuarios
+  migrate:
+    <<: *app
+    container_name: traza-migrate
+    command: ["sh", "-c", "alembic upgrade head && python -m backend.scripts.seed"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    container_name: traza-web
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    healthcheck:
+      # /health responde 503 si la base cae y entonces el contenedor queda unhealthy
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Su latido se ve en /health de la web
+  worker:
+    <<: *app
+    container_name: traza-worker
+    command: ["python", "-m", "backend.workers.process_outbox"]
+
+  # Solo con COMPOSE_PROFILES=telegram en el .env. Un bot por token o Telegram responde 409
+  bot:
+    <<: *app
+    container_name: traza-bot
+    command: ["python", "-m", "backend.workers.telegram_bot"]
+    profiles: ["telegram"]
 
 volumes:
   traza-db-data:

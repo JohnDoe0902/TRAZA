@@ -85,6 +85,16 @@ Doble clic en **`detener_demo.cmd`**. Cierra la web, el worker y el bot; la base
 powershell -ExecutionPolicy Bypass -File scripts\detener_demo.ps1 -TambienBase
 ```
 
+## Otra forma: todo en Docker
+
+En una PC con Docker y sin Python basta el `.env` y este comando en la carpeta del proyecto. Con `COMPOSE_PROFILES=telegram` en el `.env` también arranca el bot.
+
+```powershell
+docker compose up -d --build
+```
+
+La web queda en http://localhost:8000. Para apagarla: `docker compose stop web worker bot`. No la uses junto con `iniciar_demo.cmd`; el script avisa si TRAZA ya corre en Docker.
+
 ## Si no hay internet en el aula
 
 En el `.env`, cambiar `NOTIFICATION_PROVIDER=telegram` por `NOTIFICATION_PROVIDER=simulated` y volver a arrancar. Los avisos y los botones Sí / No se ven en la página **Simulador** de la web, sin Telegram.
