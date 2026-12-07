@@ -96,6 +96,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # Espera a las migraciones. Sin esto la primera copia del servidor salió vacía
+      migrate:
+        condition: service_completed_successfully
 
   # Vigila /health y la copia diaria. Si algo falla avisa por Telegram (B-11)
   # Su panel se abre en https://estado.DOMAIN a través de Caddy

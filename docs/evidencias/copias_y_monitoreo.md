@@ -157,4 +157,19 @@ Las 5 tablas tienen las mismas filas que la base actual.
 
 Código de salida 0.
 
-La primera copia `traza-20261207-071238.dump` pesa 832 bytes y no tiene datos. `pg_restore --list` no muestra ninguna tabla con datos y en la copia de las 08:03 muestra 10. El servicio `backup` la hizo a las 07:12:38 cuando `migrate` todavía corría entre las 07:12:37 y las 07:12:45. Solo pasa la primera vez porque la base aún estaba vacía. La rotación la borra sola cuando haya 7 copias más nuevas.
+La primera copia `traza-20261207-071238.dump` pesa 832 bytes y no tiene datos. `pg_restore --list` no muestra ninguna tabla con datos y en la copia de las 08:03 muestra 10. El servicio `backup` la hizo a las 07:12:38 cuando `migrate` todavía corría entre las 07:12:37 y las 07:12:45. Ya se corrigió en el compose porque ahora `backup` espera a que `migrate` termine (sección 9). Esa copia vacía la borra sola la rotación cuando haya 7 copias más nuevas.
+
+## 9. La primera copia espera a las migraciones
+
+- **Fecha de la medición:** 07/12/2026. Las horas están en UTC.
+- **Base del código:** rama `feature/servidor-azure` sobre `main` en el commit `2a556e8`
+- **Entorno:** la laptop con una base nueva y vacía en un proyecto de Docker aparte. Se levantan `migrate` y `backup` a la vez como en un despliegue. La versión anterior del compose sale del commit `2a556e8`
+
+| | Antes del arreglo | Con el arreglo |
+|---|---|---|
+| `migrate` corre | de 08:36:33 a 08:36:36 | de 08:36:45 a 08:36:47 |
+| `backup` arranca | 08:36:33 junto con `migrate` | 08:36:47 cuando `migrate` ya terminó |
+| Copia | `traza-20261207-083633.dump` de 832 bytes | `traza-20261207-083647.dump` de 43 970 bytes |
+| Tablas con datos según `pg_restore --list` | 0 | 10 |
+
+La copia de antes pesa lo mismo que la primera del servidor. La prueba `test_la_primera_copia_espera_a_las_migraciones` revisa que el compose del servidor mantenga esa espera.

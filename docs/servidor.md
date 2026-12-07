@@ -109,7 +109,7 @@ Para probar entra a `https://DOMAIN` con `admin@traza.test` y tu `SEED_PASSWORD`
 
 ## 6. Copias de seguridad
 
-El servicio `backup` hace una copia de la base con `pg_dump` al arrancar y luego una cada 24 horas. Guarda las últimas 7 en la carpeta `backups/` del servidor, que no entra al repositorio ni a la imagen porque tiene datos reales.
+El servicio `backup` hace una copia de la base con `pg_dump` al arrancar y luego una cada 24 horas. Arranca después de las migraciones así que la primera copia ya trae datos. Guarda las últimas 7 en la carpeta `backups/` del servidor, que no entra al repositorio ni a la imagen porque tiene datos reales.
 
 Para comprobar que las copias sirven (CP-29):
 
@@ -134,8 +134,8 @@ Las 5 tablas tienen las mismas filas que la base actual.
 Otros usos:
 
 ```bash
-# Copia a mano, por ejemplo antes de actualizar
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm backup sh /usr/local/bin/backup.sh once
+# Copia a mano, por ejemplo antes de actualizar. Con --no-deps no vuelven a correr las migraciones
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps backup sh /usr/local/bin/backup.sh once
 
 # Volver a una copia. Reemplaza la base real
 bash scripts/servidor/restaurar.sh backups/traza-AAAAMMDD-HHMMSS.dump
