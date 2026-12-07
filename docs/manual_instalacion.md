@@ -45,6 +45,7 @@ Esto es lo que usa hoy el servidor de TRAZA en Azure (D-72):
 - Acceso al repositorio `JohnDoe0902/TRAZA` en GitHub
 - Un bot de Telegram creado con @BotFather. Cada PC o servidor usa su propio bot porque un token solo acepta un lector a la vez
 - Para el servidor una cuenta de DuckDNS y una nube con Ubuntu. Nosotros usamos Azure for Students
+- Una clave de Gemini para que la IA clasifique las solicitudes. Se crea en Google AI Studio y TRAZA usa su plan gratuito
 - Una clave de OpenAI solo si eliges ese proveedor
 
 ## 2. El archivo `.env`
@@ -58,7 +59,7 @@ copy .env.example .env        # PowerShell o cmd
 
 - El `.env` nunca se sube a git. Ya está en `.gitignore`
 - `.env.example` sí está en git así que nunca lleva valores reales
-- Los tokens no se pegan en chats ni aparecen en capturas
+- Los tokens y las claves no se pegan en chats ni aparecen en capturas
 
 Para generar `SECRET_KEY`:
 
@@ -82,14 +83,17 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 | Variable | Para qué | Por defecto |
 |---|---|---|
-| `CLASSIFIER_PROVIDER` | `mock`, `rules` u `openai`. El servidor usa `rules` | `mock` |
+| `CLASSIFIER_PROVIDER` | `mock`, `rules`, `gemini` u `openai`. `gemini` es la IA del proyecto y `rules` clasifica sin llamar a ninguna API | `mock` |
 | `MESSAGE_COMPOSER` | `templates` u `openai` | `templates` |
 | `NOTIFICATION_PROVIDER` | `simulated` o `telegram`. `whatsapp` todavía no funciona | `simulated` |
+| `GEMINI_API_KEY` | Clave de Google AI Studio. Solo si `CLASSIFIER_PROVIDER=gemini`. Si falta el worker no arranca y dice por qué | Vacía |
+| `GEMINI_MODEL` | Modelo de Gemini que clasifica | `gemini-3.5-flash-lite` |
+| `GEMINI_TIMEOUT_SECONDS` | Segundos máximos de espera a Gemini | `10` |
 | `OPENAI_API_KEY` y `OPENAI_MODEL` | Solo si algún proveedor es `openai`. Si faltan el proceso no arranca y dice por qué | Vacías |
 | `OPENAI_TIMEOUT_SECONDS` | Segundos máximos de espera a OpenAI | `10` |
 | `WHATSAPP_*` | Quedan para una versión futura. Hoy no se usan | Vacías |
 
-El proveedor de Gemini (tarea C-2) agregará `gemini` a estas opciones y sus variables `GEMINI_*` de la sección 20 de la especificación.
+Gemini solo clasifica. `MESSAGE_COMPOSER` no tiene la opción `gemini` así que los mensajes se redactan con `templates`. Si Gemini no responde a tiempo o se acaba la cuota TRAZA clasifica con las reglas y deja `CLASSIFICATION_FALLBACK` en la bitácora (regla 6 y D-73).
 
 ### Telegram
 
@@ -306,12 +310,26 @@ bash scripts/servidor/desplegar.sh --sin-pull
 
 Todas las sesiones abiertas se cierran y cada usuario vuelve a iniciar sesión. No se pierde ningún dato porque esa clave solo firma la cookie de sesión.
 
+### Clave de Gemini
+
+1. En Google AI Studio crea una clave nueva y borra la vieja.
+2. Cambia `GEMINI_API_KEY` en el `.env` y corre `desplegar.sh --sin-pull`. Solo la usa el worker para clasificar.
+3. Prueba la clave con los 5 textos del seed:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml exec worker python -m backend.scripts.try_classifier
+   ```
+
+   Tiene que decir `Proveedor: gemini` y cada texto tiene que salir con `(gemini`. Si un texto dice `falló` la clave no sirve o se acabó la cuota. La prueba gasta unas 5 consultas de la cuota.
+
+Si la clave deja de servir TRAZA no se cae. Clasifica con las reglas y registra `CLASSIFICATION_FALLBACK` con el motivo `provider_error` (regla 6). Si la variable queda vacía con `CLASSIFIER_PROVIDER=gemini` el worker no arranca y su registro dice qué falta.
+
 ### Clave de OpenAI
 
 1. Crea una clave nueva en la consola de OpenAI y borra la vieja.
 2. Cambia `OPENAI_API_KEY` en el `.env` y corre `desplegar.sh --sin-pull`. La usa el worker para clasificar y redactar.
 
-Si la clave deja de servir TRAZA no se cae. Clasifica con las reglas, registra `CLASSIFICATION_FALLBACK` y redacta con las plantillas fijas (regla 6). Si la variable queda vacía con un proveedor `openai` el worker no arranca y su registro dice qué falta. La clave de Gemini se cambiará igual cuando se una su proveedor.
+Si la clave deja de servir TRAZA no se cae. Clasifica con las reglas, registra `CLASSIFICATION_FALLBACK` y redacta con las plantillas fijas (regla 6). Si la variable queda vacía con un proveedor `openai` el worker no arranca y su registro dice qué falta.
 
 ### Contraseña de Uptime Kuma
 
@@ -340,6 +358,8 @@ En el panel de Kuma entra a **Configuración → Seguridad** y cámbiala ahí. K
 |---|---|
 | `docker compose` da error al leer el compose | Tu Docker Compose es anterior a 2.24. Actualiza Docker Desktop o el plugin de Compose |
 | `Elegiste Telegram, pero falta TELEGRAM_BOT_TOKEN en el .env` | Pon el token del bot o usa `NOTIFICATION_PROVIDER=simulated` |
+| `Elegiste Gemini, pero faltan GEMINI_API_KEY o GEMINI_MODEL` | Complétalas o usa `CLASSIFIER_PROVIDER=rules` |
+| Elegiste Gemini pero las solicitudes salen clasificadas por reglas | La clave no sirve, se acabó la cuota o Gemini tardó más de `GEMINI_TIMEOUT_SECONDS`. El motivo está en el evento `CLASSIFICATION_FALLBACK` de la bitácora. Prueba la clave como dice la sección 5 |
 | `Elegiste OpenAI, pero faltan OPENAI_API_KEY u OPENAI_MODEL` | Complétalas o vuelve a `rules` y `templates` |
 | El bot no responde y su registro muestra 409 | Otro proceso usa el mismo token. Por ejemplo el bot de tu laptop mientras corre el del servidor. Cierra uno |
 | `docker compose up -d db` falla porque el puerto 5432 está ocupado | Otra base PostgreSQL usa ese puerto. Apágala mientras usas TRAZA |
