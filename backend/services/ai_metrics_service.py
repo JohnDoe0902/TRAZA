@@ -34,6 +34,8 @@ class AIMetrics:
     classifications: int
     fallbacks: int
     fallback_rate: float | None
+    # Respondió algo válido / todas las llamadas (respuestas + respaldos)
+    success_rate: float | None
     fallbacks_by_reason: dict[str, int]
     quota_errors: int
     # De las llamadas con medición
@@ -74,6 +76,7 @@ def metrics(db: Session, where: repository.Where = ()) -> AIMetrics:
         classifications=answered,
         fallbacks=failed,
         fallback_rate=round(failed / (answered + failed), 4) if answered + failed else None,
+        success_rate=round(answered / (answered + failed), 4) if answered + failed else None,
         fallbacks_by_reason={reason: total for reason, total, _ in fallbacks},
         quota_errors=sum(quota for _, _, quota in fallbacks),
         measured_calls=sum(row[1] for row in calls),

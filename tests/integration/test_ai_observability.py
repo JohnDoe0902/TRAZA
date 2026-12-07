@@ -83,6 +83,7 @@ def test_las_cifras_juntan_exitos_fallos_latencia_y_tokens(db: Session, actors: 
 
     assert (result.classifications, result.fallbacks, result.measured_calls) == (2, 3, 5)
     assert result.fallback_rate == 0.6
+    assert result.success_rate == 0.4
     assert result.fallbacks_by_reason == {
         "invalid_output": 1,
         "provider_error": 1,
@@ -104,6 +105,7 @@ def test_sin_llamadas_no_hay_latencias_ni_tasas_inventadas(db: Session) -> None:
     result = ai_metrics_service.metrics(db)
 
     assert result.fallback_rate is None and result.latency_p95_ms is None
+    assert result.success_rate is None
     assert (result.requests, result.total_tokens, result.recent_errors) == (0, 0, ())
     assert ai_metrics_service.comparison(db) == []
 

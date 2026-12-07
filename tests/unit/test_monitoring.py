@@ -103,3 +103,81 @@ def test_el_error_de_la_web_sale_sin_lo_que_envio_el_usuario(sentry: Captured) -
     sent = json.dumps(event, default=str)
     for personal in PERSONAL:
         assert personal not in sent
+
+
+SECRETS = {
+    "GEMINI_API_KEY": "AIzaClaveGeminiDePrueba123",
+    "SECRET_KEY": "clave-de-sesion-de-prueba-larga",
+    "TELEGRAM_BOT_TOKEN": "123456:TokenDeTelegramDePrueba",
+    "DATABASE_URL": "postgresql+psycopg://traza:ContraseñaDeBase@localhost/traza",
+}
+TICKET_TEXT = "Mi jefa Rosa Mamani me pidió la clave del sistema contable"
+
+
+def sent_without_source(event: dict) -> str:
+    """El evento tal como sale, sin el código fuente (trae los literales de la prueba)."""
+    for exception in (event.get("exception") or {}).get("values") or []:
+        for frame in (exception.get("stacktrace") or {}).get("frames") or []:
+            for key in ("pre_context", "context_line", "post_context"):
+                frame.pop(key, None)
+    return json.dumps(event, default=str)
+
+
+def test_c10_no_viajan_claves_del_entorno_ni_en_variables_ni_en_mensajes(
+    sentry: Captured, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, value in SECRETS.items():
+        monkeypatch.setenv(name, value)
+    try:
+        key = SECRETS["GEMINI_API_KEY"]
+        url = f"https://api.telegram.org/bot{SECRETS['TELEGRAM_BOT_TOKEN']}/getUpdates"
+        raise ConnectionError(f"{url} rechazó {key} con {SECRETS['DATABASE_URL']}")
+    except ConnectionError as exc:
+        monitoring.report_error(exc)
+
+    sent = sent_without_source(sentry.events[0])
+    for value in SECRETS.values():
+        assert value not in sent
+
+
+def test_c10_una_excepcion_encadenada_tampoco_lleva_el_texto_del_ticket(sentry: Captured) -> None:
+    try:
+        try:
+            raise ValueError(TICKET_TEXT)
+        except ValueError as inner:
+            raise RuntimeError(f"Falló la clasificación de: {TICKET_TEXT}") from inner
+    except RuntimeError as exc:
+        monitoring.report_error(exc)
+
+    event = sentry.events[0]
+    values = event["exception"]["values"]
+    assert {value["type"] for value in values} == {"ValueError", "RuntimeError"}
+    assert all("value" not in value for value in values)
+    sent = sent_without_source(event)
+    assert "Rosa Mamani" not in sent and "sistema contable" not in sent
+
+
+def test_c10_un_log_de_error_no_envia_su_mensaje_ni_sus_argumentos(sentry: Captured) -> None:
+    import logging
+
+    logging.getLogger("traza.prueba").error("No se pudo avisar: %s", TICKET_TEXT)
+    sentry_sdk.flush()
+
+    for event in sentry.events:
+        sent = json.dumps(event, default=str)
+        assert "Rosa Mamani" not in sent and "No se pudo avisar" not in sent
+
+
+def test_c10_sentry_no_lleva_usuario_extra_ni_rastro(sentry: Captured) -> None:
+    sentry_sdk.set_user({"email": "elena.quispe@unmsm.edu.pe", "id": "7"})
+    sentry_sdk.set_extra("ticket", TICKET_TEXT)
+    sentry_sdk.add_breadcrumb(message=TICKET_TEXT)
+    try:
+        raise KeyError("x")
+    except KeyError as exc:
+        monitoring.report_error(exc)
+
+    event = sentry.events[0]
+    assert not {"user", "extra", "breadcrumbs"} & event.keys()
+    sent = sent_without_source(event)
+    assert "elena.quispe" not in sent and "Rosa Mamani" not in sent
