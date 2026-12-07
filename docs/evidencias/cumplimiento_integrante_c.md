@@ -1,0 +1,47 @@
+# Cumplimiento del integrante C (Fabrizio · IA y monitoreo)
+
+Matriz de trazabilidad de las tareas C-1 a C-10 de la hoja de ruta V2 (`TRAZA_vFinal.md`, secciones 11.2, 12.4 y 13.3), verificada el 07/12/2026 sobre la rama `feature/ia-calidad-fabrizio` (sale de `main` en `d854e1c`, que ya incluye los PR #18, #20 y #21).
+
+Una tarea cuenta como **Cumplida** solo si su código está en `main` o en esta rama, tiene pruebas automáticas que pasan y la evidencia que pide la hoja de ruta existe. **Parcial** = hecho lo que no depende de otros, con algo pendiente. **Bloqueada** = no se puede hacer sin un trabajo de otro integrante.
+
+## Matriz
+
+| Tarea | Requisito | Funcionalidad implementada | Archivos | Pruebas | Evidencia | Estado | Pendiente |
+|---|---|---|---|---|---|---|---|
+| C-1 | RF-05, RF-21 · configuración de Gemini | `CLASSIFIER_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_SECONDS`; sin clave el worker no arranca | `core/config.py`, `integrations/factory.py`, `.env.example` | `test_gemini_sin_credenciales_no_arranca`, `test_gemini_con_credenciales_crea_el_adaptador_sin_llamar_a_la_red` | PR #18 | Cumplida | — |
+| C-2 | RF-21, RN-05, RN-14, CP-06, CP-24 | `GeminiProvider` con esquema y modo JSON de respaldo; timeout, 429, 5xx y salida inválida pasan a reglas con `CLASSIFICATION_FALLBACK` | `integrations/gemini_provider.py`, `services/classification_service.py` | `test_cp06_gemini_no_responde_a_tiempo`, `test_cp24_cuota_de_gemini_agotada`, `test_rn05_*`, `test_rn14_no_se_envian_correos_ni_telefonos` | `ia_v1.md` (5 textos del seed con Gemini real) | Cumplida | — |
+| C-3 | RF-12 (opcional) | `MESSAGE_COMPOSER=gemini` con el validador de mensajes; si falla, plantilla | `integrations/gemini_provider.py` (`GeminiComposer`), `services/message_service.py` | `test_composer.py`, `test_redactor_gemini_usa_su_adaptador_y_exige_la_clave` | PR #20 | Cumplida | — |
+| C-4 | CP-17 | `GET /api/dashboard/metrics` (solo ADMIN) con todas las cifras de la hoja de ruta, calculadas con consultas | `services/dashboard_service.py`, `repositories/dashboard_repository.py`, `api/dashboard.py` | `test_cp17_metricas_iguales_a_consulta_directa`, `test_dashboard.py` | `dashboard_monitoreo.md` | Cumplida | — |
+| C-5 | Panel | `/monitoreo` con tarjetas, Chart.js, alertas y actualización cada 30 s sin recargar | `templates/monitoreo*.html`, `static/js/monitoreo.js` | `test_dashboard.py`, `test_dashboard_filters.py`, `test_pages.py` | `dashboard_monitoreo.md` | Cumplida | — |
+| C-6 | RNF-02, RNF-05, CP-22 | Logs JSON con `ticket_code` y `correlation_id`, sin claves ni textos; prueba de seguridad → revisión | `core/logging.py` | `test_logging.py`, `test_worker_logs.py`, `test_cp22_seguridad_pide_revision_y_no_autoasigna` | `ia_v1.md` | Cumplida | — |
+| C-7 | CP-31 · reglas editables por facultad | **No implementada**: necesita las tablas `units` y `priority_rules` | — | — | — | Bloqueada | Migración 0005 (Omar, A-7). No existe en ninguna rama del repositorio (revisado el 07/12) |
+| C-8 | Evaluación del clasificador | Dataset de 200, auditoría, evaluación reanudable con exactitud, precisión, recall, F1 macro y ponderado, matrices, errores por tipo, latencias P50/P95/P99 y tokens | `ml/data/tickets_v2.csv`, `ml/evaluate.py`, `ml/metrics.py`, `ml/audit_dataset.py` | `test_evaluate.py` (17), `test_audit_dataset.py` (4) | `modelo_v2.md` (Gemini 89,6 % de categoría frente a 52,8 % de reglas en 193 casos), `modelo_v2_validacion.md`, `evaluacion_gemini.md`, `auditoria_dataset.md` | Parcial | La hoja de ruta pide etiquetas «revisadas por el equipo»: falta esa revisión (41 casos en `ml/data/revision_humana.csv`). Gemini real ya se midió en los 200 casos |
+| C-9 | Ejemplos del administrador | Hasta 5 correcciones (`CLASSIFICATION_VALIDATED`) recientes como ejemplos, sin datos personales; medido con ejemplos fuera de lo evaluado | `services/classification_service.py`, `integrations/gemini_provider.py`, `ml/data/ejemplos_v1.csv` | `test_gemini_examples.py` (3), `test_c9_los_ejemplos_no_estan_entre_lo_que_se_evalua`, `test_c9_las_instrucciones_v2_solo_cambian_las_categorias` | `modelo_v2_validacion.md` | Cumplida | — (medida: no mejora de forma medible; ver D-87) |
+| C-10 | RNF-02 · Sentry y panel por facultad | Sentry en web, worker y bot sin datos personales; panel con uso, respaldos, cuota, tasa de éxito y latencias de Gemini | `core/monitoring.py`, `main.py`, `workers/*.py`, `services/ai_metrics_service.py` | `test_monitoring.py` (8), `test_ai_observability.py` (6), `test_c10_uso_respaldo_y_cuota_de_gemini`, `test_c10_un_trabajo_que_falla_se_avisa_a_sentry` | `observabilidad_ia.md` | Parcial | Filtro por facultad (migración 0005). Comprobación con un proyecto real de Sentry: no hay `SENTRY_DSN` en el entorno local |
+
+## Criterio del porcentaje
+
+Cada tarea vale lo mismo (1/10). Cumplida = 1; Parcial = 0,5; Bloqueada o no iniciada = 0. No se cuenta como cumplido nada que dependa de una revisión humana o de un trabajo ajeno aún no hecho.
+
+| Tarea | Estado | Puntos |
+|---|---|---|
+| C-1 a C-6 | Cumplidas | 6 |
+| C-7 | Bloqueada | 0 |
+| C-8 | Parcial | 0,5 |
+| C-9 | Cumplida | 1 |
+| C-10 | Parcial | 0,5 |
+| **Total** | | **8 de 10 = 80 %** |
+
+Sin contar lo que depende de otros (C-7 y el filtro por facultad) ni de la revisión humana, lo que dependía solo del integrante C está hecho. Si Omar sube la 0005 y el equipo revisa las etiquetas, el máximo alcanzable es 100 %.
+
+## Alcance de C-7
+
+La hoja de ruta (12.4) pide tres cosas: `rules_service` que lea la matriz y los plazos de cada facultad (con la FISI por defecto), la pantalla `/admin/reglas` con validación y registro de cambios, y que `compute_priority` use `rules_service.priority_for` con una versión de reglas que cambia en cada edición. Las tres guardan datos por facultad en tablas que crea la migración 0005. Implementarlas antes, con tablas propias, chocaría con esa migración y con la base compartida, así que no se hizo. Cuando Omar suba la 0005, C-7 y el filtro por facultad de C-10 se pueden hacer sin tocar lo demás: el panel ya recibe sus filtros como una lista de condiciones (`ticket_conditions`).
+
+## Otras verificaciones de esta entrega
+| Tema | Resultado | Evidencia |
+|---|---|---|
+| Integración con `main` | PR #20 y #21 ya estaban fusionados en `main` (`d854e1c`); esta rama sale de ahí, sin conflictos | `git log` |
+| Decisiones | D-1 a D-89 sin duplicados ni saltos | `docs/decisiones.md` |
+| Rendimiento del panel | 0 fallos en 18 corridas; con 10 000 tickets, 102 → 72 ms en la base | `rendimiento_panel.md` |
+| Seguridad del respaldo | Riesgo documentado y propuesto al equipo | D-89 |
