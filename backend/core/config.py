@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     seed_password: SecretStr | None = None
 
     classifier_provider: Literal["mock", "rules", "openai", "gemini"] = "mock"
-    message_composer: Literal["templates", "openai"] = "templates"
+    message_composer: Literal["templates", "openai", "gemini"] = "templates"
     notification_provider: Literal["simulated", "whatsapp", "telegram"] = "simulated"
 
     openai_api_key: SecretStr | None = None

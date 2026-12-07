@@ -7,13 +7,18 @@ import openai
 import pytest
 from pydantic import ValidationError
 
-from backend.integrations.base import ProviderOutputError, TicketText
-from backend.integrations.gemini_provider import REASONING_EFFORT, GeminiProvider
+from backend.integrations.base import ComposeRequest, ProviderOutputError, TicketText
+from backend.integrations.gemini_provider import (
+    REASONING_EFFORT,
+    GeminiComposer,
+    GeminiProvider,
+)
 from backend.integrations.openai_provider import (
     CLASSIFIER_INSTRUCTIONS,
+    ComposedMessage,
     OpenAIClassificationOutput,
 )
-from backend.models.enums import Category, ClassificationProvider, Impact, Urgency
+from backend.models.enums import Category, ClassificationProvider, Impact, MessageType, Urgency
 from tests.helpers import (
     FakeGeminiClient,
     openai_bad_request,
@@ -130,3 +135,30 @@ def test_rn05_cuota_y_error_del_servidor_se_propagan_sin_reintentar(
     with pytest.raises(expected):
         GeminiProvider(client, "gemini-falso").classify(TEXT)
     assert len(client.calls) == 1
+
+
+REQUEST = ComposeRequest(
+    message_type=MessageType.A3,
+    purpose="Preguntar si el problema quedó solucionado.",
+    ticket_code="TRZ-0042",
+    status_label="Pendiente de confirmación",
+    base_message="El equipo técnico registró una solución para TRZ-0042. ¿Quedó solucionado?",
+)
+
+
+def test_redactor_devuelve_el_texto_y_usa_las_reglas_de_redaccion() -> None:
+    client = FakeGeminiClient(parsed=ComposedMessage(text="  ¿Se solucionó TRZ-0042?  "))
+
+    text = GeminiComposer(client, "gemini-falso").compose(REQUEST)
+
+    assert text == "¿Se solucionó TRZ-0042?"
+    assert client.calls[0]["response_format"] is ComposedMessage
+    assert "TRZ-0042" in client.calls[0]["messages"][1]["content"]
+
+
+def test_redactor_sin_texto_o_sin_respuesta_a_tiempo() -> None:
+    empty = FakeGeminiClient(parsed=ComposedMessage(text="   "))
+    with pytest.raises(ProviderOutputError):
+        GeminiComposer(empty, "gemini-falso").compose(REQUEST)
+    with pytest.raises(TimeoutError):
+        GeminiComposer(FakeGeminiClient(error=openai_timeout()), "gemini-falso").compose(REQUEST)

@@ -24,12 +24,25 @@ from backend.models.enums import (
 
 
 @dataclass(frozen=True)
+class ClassificationExample:
+    """Una solicitud ya corregida por el administrador, sin datos de quien la envió."""
+
+    title: str
+    description: str
+    category: Category
+    impact: Impact
+    urgency: Urgency
+
+
+@dataclass(frozen=True)
 class TicketText:
     """Lo único que se envía a un clasificador: nunca nombres, teléfonos ni correos (RN-14)."""
 
     title: str
     description: str
     location: str | None = None
+    # Solo los usa un proveedor que declare `uses_examples`
+    examples: tuple[ClassificationExample, ...] = ()
 
 
 class ClassificationResult(BaseModel):
