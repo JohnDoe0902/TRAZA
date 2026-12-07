@@ -185,12 +185,22 @@ Para OpenAI completa en `.env` `OPENAI_API_KEY`, `OPENAI_MODEL` y `OPENAI_TIMEOU
 
 - Si eliges un proveedor y falta su clave o su modelo, el worker no arranca y explica qué falta.
 - A la IA solo se envían título, descripción y ubicación, con correos y números largos reemplazados por `[correo]` y `[número]`. Nunca nombres ni teléfonos.
+- A Gemini se le envían además, como ejemplos, hasta 5 clasificaciones corregidas por el administrador (título, descripción y valores correctos, sin nombres, correos ni números).
+- `MESSAGE_COMPOSER=gemini` redacta los avisos; si el texto no pasa la validación se envía la plantilla.
 
 Para comprobar la configuración con los 5 textos del seed:
 
 ```bash
 python -m backend.scripts.try_classifier
 ```
+
+Para medir el clasificador con las 200 solicitudes de `ml/data/tickets_v2.csv` (con clave de Gemini consume cuota; el informe queda en `docs/evidencias/modelo_v2.md`):
+
+```bash
+python -m ml.evaluate
+```
+
+Los errores de la web, el worker y el bot se pueden enviar a Sentry poniendo `SENTRY_DSN` en `.env`. No se envían datos personales (D-80).
 
 ## Pruebas y calidad
 
