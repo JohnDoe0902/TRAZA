@@ -180,7 +180,7 @@ Kuma corre en la misma máquina. Si se apaga la máquina entera Kuma se apaga co
 
 ## 8. Simulacro de fallos
 
-Sirve para probar que TRAZA aguanta cuando algo falla (RNF-03 y RNF-10). Hazlo antes del piloto porque cada fallo es de verdad para quien use el sistema en ese momento. No toca el `.env` ni los tokens (D-73).
+Sirve para probar que TRAZA aguanta cuando algo falla (RNF-03 y RNF-10). Hazlo antes del piloto porque cada fallo es de verdad para quien use el sistema en ese momento. No toca el `.env` ni los tokens (D-76).
 
 ```bash
 bash scripts/servidor/simular_fallo.sh vigilar        # en otra terminal: /health con la hora cada 15 s

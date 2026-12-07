@@ -50,7 +50,7 @@ def test_rf05_clasificacion_guarda_fila_evento_y_prioridad(db: Session, actors: 
     assert JobType.AUTO_ASSIGN in [job.job_type for job in jobs_of(db, ticket)]
 
 
-def test_regla4_seguridad_pide_revision_y_no_autoasigna(db: Session, actors: Actors) -> None:
+def test_cp22_seguridad_pide_revision_y_no_autoasigna(db: Session, actors: Actors) -> None:
     ticket = new_ticket(
         db,
         actors.requester,

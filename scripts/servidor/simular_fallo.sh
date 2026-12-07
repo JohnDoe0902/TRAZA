@@ -10,7 +10,7 @@
 #   bash scripts/servidor/simular_fallo.sh vigilar [seg]    /health con la hora cada 15 s o cada seg
 #
 # Se simula un fallo a la vez y ninguno toca el .env ni los tokens. Para cortar Telegram o Gemini
-# el contenedor busca esa dirección en una IP reservada que nadie responde (docker/fallos y D-73).
+# el contenedor busca esa dirección en una IP reservada que nadie responde (docker/fallos y D-76).
 # Los pasos de cada simulacro están en docs/evidencias/pruebas_de_fallos.md
 
 set -euo pipefail

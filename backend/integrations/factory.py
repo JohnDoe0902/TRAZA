@@ -1,6 +1,6 @@
 """Elige los adaptadores según las variables de entorno (CLASSIFIER_PROVIDER, etc.).
 
-Si se elige OpenAI sin credenciales, el proceso no arranca: un error de configuración debe
+Si se elige Gemini u OpenAI sin credenciales, el proceso no arranca: un error de configuración debe
 verse, no esconderse detrás del respaldo por reglas.
 """
 
@@ -14,6 +14,7 @@ from backend.integrations.base import (
     MessageComposer,
     NotificationProvider,
 )
+from backend.integrations.gemini_provider import GEMINI_BASE_URL, GeminiProvider
 from backend.integrations.mock_provider import MockProvider
 from backend.integrations.openai_provider import OpenAIComposer, OpenAIProvider
 from backend.integrations.rule_provider import RuleProvider
@@ -34,8 +35,26 @@ def openai_client(settings: Settings) -> openai.OpenAI:
     return openai.OpenAI(api_key=api_key, timeout=settings.openai_timeout_seconds, max_retries=0)
 
 
+def gemini_client(settings: Settings) -> openai.OpenAI:
+    """La misma librería de OpenAI apuntando a Gemini, también sin reintentos."""
+    api_key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
+    if not api_key or not settings.gemini_model:
+        raise ConfigurationError(
+            "Elegiste Gemini, pero faltan GEMINI_API_KEY o GEMINI_MODEL en el .env. "
+            "Complétalas o usa CLASSIFIER_PROVIDER=mock|rules."
+        )
+    return openai.OpenAI(
+        api_key=api_key,
+        base_url=GEMINI_BASE_URL,
+        timeout=settings.gemini_timeout_seconds,
+        max_retries=0,
+    )
+
+
 def get_classifier(settings: Settings | None = None) -> ClassificationProvider:
     settings = settings or get_settings()
+    if settings.classifier_provider == "gemini":
+        return GeminiProvider(gemini_client(settings), settings.gemini_model or "")
     if settings.classifier_provider == "openai":
         return OpenAIProvider(openai_client(settings), settings.openai_model or "")
     if settings.classifier_provider == "rules":

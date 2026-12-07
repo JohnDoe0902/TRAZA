@@ -180,7 +180,7 @@ La IA del proyecto es la API de Gemini en su plan gratuito. Solo sugiere categor
 | `mock` | Respuestas fijas por palabra clave | Disponible (por defecto) |
 | `rules` | Reglas por palabras clave | Disponible |
 | `openai` | API de OpenAI con salida estructurada | Disponible |
-| `gemini` | API de Gemini (plan gratuito) | En integración (sección 13.1 de la especificación) |
+| `gemini` | API de Gemini (plan gratuito) con salida estructurada | Disponible |
 
 Para OpenAI completa en `.env` `OPENAI_API_KEY`, `OPENAI_MODEL` y `OPENAI_TIMEOUT_SECONDS`. Para Gemini, `GEMINI_API_KEY`, `GEMINI_MODEL` y `GEMINI_TIMEOUT_SECONDS`. Las claves van solo en `.env`.
 
@@ -236,4 +236,4 @@ docs/              # especificación, decisiones, guía de la demo y evidencias
 - Versión 2: escalamiento a la segunda reapertura, bandeja del administrador y alertas A10.
 - Servidor: corre 24/7 en Azure con HTTPS, copias diarias de la base y Uptime Kuma.
 
-Pendiente: proveedor de Gemini y panel de monitoreo (Fase 5). El plan por integrante está en la hoja de ruta de la Versión 2.
+El panel de monitoreo está en `/monitoreo` (solo administrador) y sus cifras en `GET /api/dashboard/metrics`. El plan por integrante está en la hoja de ruta de la Versión 2.

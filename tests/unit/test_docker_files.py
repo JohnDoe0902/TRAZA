@@ -226,7 +226,7 @@ def test_kuma_llega_al_dominio_sin_salir_a_internet(prod: dict[str, Any]) -> Non
     assert prod["caddy"]["networks"]["default"]["aliases"] == ["traza-prueba.duckdns.org"]
 
 
-# --- Simulacro de fallos (D-73) ---------------------------------------------------------------
+# --- Simulacro de fallos (D-76) ---------------------------------------------------------------
 
 BLACKHOLE = "192.0.2.1"
 TELEGRAM_CUT = "docker/fallos/sin-telegram.yml"

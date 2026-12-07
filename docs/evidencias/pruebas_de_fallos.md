@@ -4,7 +4,7 @@ Qué hace TRAZA cuando algo de afuera falla. Cubre RNF-03 (la gestión de ticket
 
 - **Parte A:** pruebas automáticas en la laptop el 07/12/2026
 - **Parte B:** simulacro en el servidor el 11/12/2026 con la v2.0-rc. Sus resultados se anotan ese día
-- **Base del código:** rama `feature/pruebas-fallos` sobre `main` en el commit `a08b8bf`
+- **Base del código:** rama `feature/pruebas-fallos` con `main` al día en el commit `d084b60` (ya trae el proveedor de Gemini)
 - **Entorno de la parte A:** Windows 11 con Docker Desktop, PostgreSQL 16 en Docker y la base de pruebas `traza_test`
 
 ## Qué se espera de cada fallo
@@ -12,8 +12,8 @@ Qué hace TRAZA cuando algo de afuera falla. Cubre RNF-03 (la gestión de ticket
 | Fallo | Cómo se provoca | Qué debe pasar |
 |---|---|---|
 | Worker caído | `docker compose stop worker` | La solicitud se registra igual y espera en la cola. `/health` pasa a `degraded` después de 60 s sin latido y Kuma avisa por Telegram. Cuando vuelve el worker la cola se vacía |
-| Telegram caído | El worker y el bot buscan `api.telegram.org` en 192.0.2.1 que nadie responde (D-73) | El ticket sigue su camino. Cada aviso se reintenta con esperas de 1, 2, 4 y 8 minutos sin figurar como enviado. Si Telegram vuelve el aviso sale solo. Si no vuelve en unos 15 minutos queda `FAILED` y se alerta al administrador |
-| IA caída o sin cuota | El worker busca la API de Gemini en 192.0.2.1 | Se clasifica con reglas y queda `CLASSIFICATION_FALLBACK` con el motivo |
+| Telegram caído | El worker y el bot buscan `api.telegram.org` en 192.0.2.1 que nadie responde (D-76) | El ticket sigue su camino. Cada aviso se reintenta con esperas de 1, 2, 4 y 8 minutos sin figurar como enviado. Si Telegram vuelve el aviso sale solo. Si no vuelve en unos 15 minutos queda `FAILED` y se alerta al administrador |
+| IA caída o sin cuota | El worker busca la API de Gemini en 192.0.2.1 | Se clasifica con reglas y queda `CLASSIFICATION_FALLBACK` con el motivo. Si Gemini no contesta el motivo es `timeout` |
 
 ## 1. Pruebas automáticas (parte A)
 
@@ -31,9 +31,9 @@ python -m pytest tests/acceptance/test_providers_down.py tests/integration/test_
 | `test_el_corte_de_gemini_solo_toca_al_worker` | Lo mismo con la API de Gemini y solo en el worker | Aprobada |
 | `test_el_script_usa_los_mismos_cortes` | El script y los compose usan la misma IP y esa IP está reservada para documentación | Aprobada |
 
-Se suman a las pruebas que ya cubrían cada fallo por separado: CP-06 (IA con timeout), CP-10 (falla definitiva), CP-11 (falla temporal) y `/health` con el worker detenido o la base caída.
+Se suman a las pruebas que ya cubrían cada fallo por separado: CP-06 (IA con timeout), CP-24 (cuota de Gemini agotada), CP-10 (falla definitiva), CP-11 (falla temporal) y `/health` con el worker detenido o la base caída.
 
-Batería completa en esta rama: **713 aprobadas, 0 fallidas** en 41,9 s con 97 % de cobertura en `backend/`. `ruff check .` y `ruff format --check .` sin observaciones. `shellcheck` sin observaciones en los 5 scripts.
+Batería completa en esta rama: **754 aprobadas, 0 fallidas** en 45,7 s con 97 % de cobertura en `backend/`. `ruff check .` y `ruff format --check .` sin observaciones. `shellcheck` sin observaciones en los 5 scripts.
 
 ### Cómo se comprobó el corte de red
 
@@ -81,14 +81,14 @@ Igual que el anterior pero se espera a que pasen los 5 intentos. El aviso queda 
 
 ### 2.4 Gemini sin respuesta (10 min)
 
-Solo cuando el proveedor de Gemini esté en `main` y el `.env` del servidor lo use:
+Cuando el `.env` del servidor tenga `CLASSIFIER_PROVIDER=gemini` y su `GEMINI_API_KEY`:
 
 1. `bash scripts/servidor/simular_fallo.sh gemini on`
 2. Registra una solicitud
 3. Revisa en la bitácora que se clasificó con reglas y que tiene `CLASSIFICATION_FALLBACK`
 4. `bash scripts/servidor/simular_fallo.sh gemini off`
 
-Una cuota agotada de verdad (429) no se puede provocar sin gastar la cuota. En el servidor se prueba Gemini sin respuesta y el 429 queda para la prueba automática de CP-24 con un cliente falso.
+Una cuota agotada de verdad (429) no se puede provocar sin gastar la cuota. En el servidor se prueba Gemini sin respuesta y el 429 lo cubre la prueba automática `test_cp24_cuota_de_gemini_agotada`.
 
 ### Resultados
 
@@ -98,4 +98,4 @@ Una cuota agotada de verdad (429) no se puede provocar sin gastar la cuota. En e
 | Worker caído | Solicitudes registradas sin worker y sus avisos al volver | Pendiente (11/12) |
 | Telegram caído corto | Reintentos en los registros y aviso entregado al volver | Pendiente (11/12) |
 | Telegram caído largo | Aviso `FAILED`, un trabajo fallido en `/health` y alerta al administrador | Pendiente (11/12) |
-| Gemini sin respuesta | Clasificación por reglas y `CLASSIFICATION_FALLBACK` | Pendiente hasta tener el proveedor de Gemini |
+| Gemini sin respuesta | Clasificación por reglas y `CLASSIFICATION_FALLBACK` | Pendiente (11/12) |

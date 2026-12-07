@@ -20,6 +20,7 @@ from typing import Any
 from backend.core.clock import utcnow
 from backend.core.config import ConfigurationError
 from backend.core.db import SessionLocal
+from backend.core.logging import configure_logging
 from backend.integrations import factory
 from backend.integrations.telegram_client import TelegramClient, TelegramError
 from backend.services import telegram_bot_service
@@ -71,7 +72,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Escucha el bot de Telegram de TRAZA")
     parser.add_argument("--once", action="store_true", help="procesa lo pendiente y termina")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configure_logging()
 
     try:
         client = factory.telegram_client()

@@ -1,4 +1,4 @@
-# Simulacro de Telegram caído (D-73). Lo usa scripts/servidor/simular_fallo.sh
+# Simulacro de Telegram caído (D-76). Lo usa scripts/servidor/simular_fallo.sh
 # El worker y el bot buscan api.telegram.org en 192.0.2.1 que es una dirección reservada
 # y nadie la responde. Así ven a Telegram caído sin tocar el token ni el .env
 
