@@ -27,14 +27,19 @@ from sqlalchemy.orm import Session
 from backend.core.config import get_settings
 from backend.core.errors import ConcurrencyConflict
 from backend.models import Ticket, TicketEvent
-from backend.models.enums import EventType, MessageType, Priority, TicketStatus
+from backend.models.enums import AlertReason, EventType, MessageType, Priority, TicketStatus
 from backend.repositories import (
     confirmation_repository,
     event_repository,
     ticket_repository,
     user_repository,
 )
-from backend.services import audit_service, calendar_service, notification_service
+from backend.services import (
+    alert_service,
+    audit_service,
+    calendar_service,
+    notification_service,
+)
 from backend.services.uow import atomic
 
 logger = logging.getLogger("traza.sla")
@@ -141,13 +146,12 @@ def _register_breach(db: Session, ticket: Ticket, now: datetime) -> None:
         },
     )
     if alert_admin:
-        audit_service.record_event(
+        alert_service.alert_admins(
             db,
             ticket=ticket,
-            event_type=EventType.ADMIN_ALERT,
-            actor=None,
+            reason=AlertReason.SLA_BREACHED,
             correlation_id=correlation_id,
-            details={"reason": "sla_breached", "priority": ticket.priority.value},
+            details={"priority": ticket.priority.value},
         )
     else:
         _remind_technician(db, ticket, correlation_id)
@@ -223,11 +227,10 @@ def _send_reminder(db: Session, ticket: Ticket, current_round: int, requested_at
             "requested_at": requested_at.isoformat(),
         },
     )
-    audit_service.record_event(
+    alert_service.alert_admins(
         db,
         ticket=ticket,
-        event_type=EventType.ADMIN_ALERT,
-        actor=None,
+        reason=AlertReason.CONFIRMATION_PENDING,
         correlation_id=correlation_id,
-        details={"reason": "confirmation_pending", "confirmation_round": current_round},
+        details={"confirmation_round": current_round},
     )

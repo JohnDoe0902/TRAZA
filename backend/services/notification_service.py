@@ -18,6 +18,7 @@ from backend.integrations.base import MessageComposer, NotificationProvider, Out
 from backend.models import Notification, OutboxJob, Ticket, User
 from backend.models.enums import (
     ActorType,
+    AlertReason,
     EventType,
     JobType,
     MessageType,
@@ -55,6 +56,7 @@ def enqueue(
     message_type: MessageType,
     correlation_id: uuid.UUID,
     attempt: int | None = None,
+    reason: AlertReason | None = None,
 ) -> Notification | None:
     """Crea la notificación (PENDING) y su trabajo SEND_NOTIFICATION, sin confirmar.
 
@@ -75,6 +77,7 @@ def enqueue(
             code=ticket.public_code,
             first_name=message_service.first_name(recipient.full_name),
             attempt=attempt,
+            reason=reason,
         ),
     )
     notification = notification_repository.add(
@@ -122,7 +125,12 @@ def deliver(
 
     composer_details: dict[str, str] = {"composer": "templates"}
     # Solo en el primer intento: un reintento reenvía el mismo texto, sin volver a llamar a GPT.
-    if composer is not None and composer.name != "templates" and notification.attempt_count == 0:
+    if (
+        composer is not None
+        and composer.name != "templates"
+        and notification.attempt_count == 0
+        and notification.message_type not in message_service.TEMPLATE_ONLY
+    ):
         notification.body, composer_details = _compose(composer, notification, ticket)
 
     message = OutgoingMessage(

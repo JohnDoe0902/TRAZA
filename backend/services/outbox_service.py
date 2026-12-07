@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from backend.core.config import get_settings
 from backend.models import OutboxJob, Ticket
-from backend.models.enums import EventType, JobStatus, JobType
+from backend.models.enums import AlertReason, JobStatus, JobType
 from backend.repositories import outbox_repository, ticket_repository
-from backend.services import audit_service, notification_service
+from backend.services import alert_service, notification_service
 from backend.services.uow import atomic
 
 BACKOFF_MINUTES = (1, 2, 4, 8, 16)
@@ -83,16 +83,16 @@ def _correlation_of(job: OutboxJob) -> uuid.UUID:
 
 
 def _alert_admin(db: Session, ticket: Ticket, job: OutboxJob) -> None:
-    audit_service.record_event(
+    # Si lo que falló fue un envío el admin ya recibe el A6. Un A10 más sería repetir
+    alert_service.alert_admins(
         db,
         ticket=ticket,
-        event_type=EventType.ADMIN_ALERT,
-        actor=None,
+        reason=AlertReason.JOB_FAILED,
         correlation_id=_correlation_of(job),
         details={
-            "reason": "job_failed",
             "job_id": job.id,
             "job_type": job.job_type.value,
             "attempts": job.attempts,
         },
+        notify=job.job_type != JobType.SEND_NOTIFICATION,
     )

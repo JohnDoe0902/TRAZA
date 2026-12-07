@@ -1,5 +1,6 @@
 """Sección 13.2 y regla 6: redacción con GPT supervisada y respaldo con plantilla."""
 
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -7,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from backend.core.clock import utcnow
 from backend.integrations.openai_provider import ComposedMessage, OpenAIComposer
-from backend.models.enums import EventType, MessageType, NotificationStatus
-from backend.services import message_service
+from backend.models.enums import AlertReason, EventType, MessageType, NotificationStatus, Role
+from backend.services import alert_service, message_service
 from backend.workers.process_outbox import drain, process_batch
 from tests.helpers import (
     Actors,
@@ -125,3 +126,21 @@ def test_sin_redactor_externo_se_envia_la_plantilla(db: Session, actors: Actors)
     a1 = _a1(db, ticket)
     assert _sent_details(db, ticket, a1.id)["composer"] == "templates"
     assert message_service.validate_message(a1.body, ticket.public_code, ticket.status) is None
+
+
+def test_a10_se_envia_tal_cual_sin_redactor(db: Session, actors: Actors, make_user) -> None:  # noqa: ANN001
+    # El redactor no conoce el motivo de la alerta y lo perdería
+    make_user(Role.ADMIN, whatsapp_opt_in=True)
+    ticket = new_ticket(db, actors.requester)
+    (a10,) = alert_service.alert_admins(
+        db, ticket=ticket, reason=AlertReason.JOB_FAILED, correlation_id=uuid.uuid4()
+    )
+    template = a10.body
+    composer = FakeComposer(text="Aviso para {codigo}.")
+
+    drain(db, providers=fake_providers(composer=composer))
+
+    db.refresh(a10)
+    assert a10.body == template
+    assert all(r.message_type != MessageType.A10 for r in composer.requests)
+    assert _sent_details(db, ticket, a10.id)["composer"] == "templates"

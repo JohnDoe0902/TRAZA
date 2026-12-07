@@ -99,6 +99,17 @@ class MessageType(StrEnum):
     A7 = "A7"  # Recordatorio
     A8 = "A8"  # Aviso al técnico
     A9 = "A9"  # Recordatorio al técnico por plazo vencido
+    A10 = "A10"  # Alerta al administrador (solo admin)
+
+
+class AlertReason(StrEnum):
+    """Por qué el sistema avisa al administrador. Va en el detalle del evento ADMIN_ALERT."""
+
+    SLA_BREACHED = "sla_breached"
+    CONFIRMATION_PENDING = "confirmation_pending"
+    NO_ACTIVE_TECHNICIANS = "sin_tecnicos_activos"
+    JOB_FAILED = "job_failed"
+    TICKET_ESCALATED = "ticket_escalated"
 
 
 class NotificationStatus(StrEnum):
