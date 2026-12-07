@@ -46,13 +46,18 @@ class Settings(BaseSettings):
     timezone: str = "America/Lima"
     seed_password: SecretStr | None = None
 
-    classifier_provider: Literal["mock", "rules", "openai"] = "mock"
+    classifier_provider: Literal["mock", "rules", "openai", "gemini"] = "mock"
     message_composer: Literal["templates", "openai"] = "templates"
     notification_provider: Literal["simulated", "whatsapp", "telegram"] = "simulated"
 
     openai_api_key: SecretStr | None = None
     openai_model: str | None = None
     openai_timeout_seconds: float = 10
+
+    # La IA del proyecto (D-41). La clave se crea en Google AI Studio y va solo en el .env
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str | None = "gemini-3.5-flash-lite"
+    gemini_timeout_seconds: float = 10
 
     whatsapp_token: SecretStr | None = None
     whatsapp_phone_number_id: str | None = None

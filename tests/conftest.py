@@ -3,7 +3,7 @@
 - Usa la base `traza_test` (TEST_DATABASE_URL) y le aplica las migraciones al empezar.
 - Cada prueba corre dentro de una transacción que se revierte al final: los `commit()` de los
   servicios solo liberan un SAVEPOINT, así que nada queda guardado.
-- Nunca se llama a OpenAI ni a WhatsApp.
+- Nunca se llama a Gemini, OpenAI ni WhatsApp.
 """
 
 import itertools
@@ -14,11 +14,12 @@ from pathlib import Path
 
 os.environ["APP_ENV"] = "test"
 os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(32))
-# Aunque el .env de quien corre las pruebas use OpenAI o WhatsApp, aquí siempre van simuladores.
+# Aunque el .env de quien corre las pruebas use Gemini u otro servicio, aquí van simuladores.
 os.environ["CLASSIFIER_PROVIDER"] = "mock"
 os.environ["MESSAGE_COMPOSER"] = "templates"
 os.environ["NOTIFICATION_PROVIDER"] = "simulated"
 os.environ["OPENAI_API_KEY"] = ""
+os.environ["GEMINI_API_KEY"] = ""
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -58,12 +59,15 @@ def _no_real_openai_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     """Red de seguridad: cualquier llamada real a la API de OpenAI hace fallar la prueba."""
 
     def blocked(*args: object, **kwargs: object) -> None:
-        raise AssertionError("Las pruebas no pueden llamar a la API real de OpenAI.")
+        raise AssertionError("Las pruebas no pueden llamar a la API real de Gemini u OpenAI.")
 
+    from openai.resources.chat.completions import Completions
     from openai.resources.responses import Responses
 
     monkeypatch.setattr(Responses, "parse", blocked)
     monkeypatch.setattr(Responses, "create", blocked)
+    monkeypatch.setattr(Completions, "parse", blocked)
+    monkeypatch.setattr(Completions, "create", blocked)
 
 
 @pytest.fixture(scope="session")

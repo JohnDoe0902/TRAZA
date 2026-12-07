@@ -207,6 +207,61 @@ def openai_server_error() -> openai.InternalServerError:
     )
 
 
+class FakeGeminiClient:
+    """Imita `client.chat.completions.parse(...)` y `.create(...)`, que es lo que usa Gemini.
+
+    `parse_error` solo falla al pedir con esquema; `json_text` es la respuesta del modo JSON.
+    """
+
+    def __init__(
+        self,
+        *,
+        parsed: Any = None,
+        error: Exception | None = None,
+        parse_error: Exception | None = None,
+        json_text: str | None = None,
+        model: str = "gemini-falso-1",
+    ) -> None:
+        self.parsed = parsed
+        self.error = error
+        self.parse_error = parse_error
+        self.json_text = json_text
+        self.model = model
+        self.calls: list[dict[str, Any]] = []
+        completions = SimpleNamespace(parse=self._parse, create=self._create)
+        self.chat = SimpleNamespace(completions=completions)
+
+    def _respond(self, **message: Any) -> SimpleNamespace:
+        choice = SimpleNamespace(message=SimpleNamespace(**message))
+        return SimpleNamespace(choices=[choice], model=self.model)
+
+    def _parse(self, **kwargs: Any) -> SimpleNamespace:
+        self.calls.append(kwargs)
+        if self.parse_error is not None or self.error is not None:
+            raise self.parse_error or self.error
+        return self._respond(parsed=self.parsed)
+
+    def _create(self, **kwargs: Any) -> SimpleNamespace:
+        self.calls.append(kwargs)
+        if self.error is not None:
+            raise self.error
+        return self._respond(content=self.json_text)
+
+
+def openai_quota_error() -> openai.RateLimitError:
+    request = httpx2.Request("POST", OPENAI_URL)
+    return openai.RateLimitError(
+        "Cuota agotada", response=httpx2.Response(429, request=request), body=None
+    )
+
+
+def openai_bad_request() -> openai.BadRequestError:
+    request = httpx2.Request("POST", OPENAI_URL)
+    return openai.BadRequestError(
+        "Esquema no admitido", response=httpx2.Response(400, request=request), body=None
+    )
+
+
 class FakeComposer:
     """Redactor externo falso: devuelve `text` o lanza `error`."""
 
