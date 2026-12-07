@@ -25,12 +25,13 @@ Este documento es la fuente de verdad para implementar TRAZA. Resume el document
 | Rol (`users.role`) | Quién es | Puede | No puede |
 |---|---|---|---|
 | `REQUESTER` (solicitante) | Docente, administrativo o encargado de laboratorio | Crear tickets, ver los suyos y su historial, confirmar o rechazar la solución | Ver tickets ajenos, cambiar prioridad, asignar |
-| `TECHNICIAN` (técnico) | Personal de soporte | Ver tickets asignados, iniciar atención, registrar diagnóstico, proponer solución | Ver o actuar sobre tickets no asignados, cerrar, borrar historial |
-| `ADMIN` (administrador) | Supervisor del área | Ver todo, asignar y reasignar, validar o corregir la clasificación, ver monitoreo y auditoría | Borrar o editar eventos, confirmar en nombre del solicitante |
+| `TECHNICIAN` (técnico) | Personal de soporte de una facultad | Ver tickets asignados, iniciar atención, registrar diagnóstico, proponer solución | Ver o actuar sobre tickets no asignados, cerrar, borrar historial |
+| `ADMIN` (administrador) | Supervisor del área de una facultad | Ver todos los tickets de su facultad, asignar y reasignar a técnicos de su facultad, validar o corregir la clasificación, ver monitoreo y auditoría de su facultad | Ver o actuar sobre tickets de otra facultad, borrar o editar eventos, confirmar en nombre del solicitante |
+| `SUPERADMIN` (superadministrador) | Responsable de TRAZA en la universidad, sin facultad | Todo lo del administrador en todas las facultades; crear facultades con su primer administrador (`/superadmin`) | Borrar o editar eventos, confirmar en nombre del solicitante |
 | Sistema | Worker y procesos automáticos | Clasificar, asignar por reglas, notificar, recordar, alertar | Saltarse validaciones de estado o permisos |
 | Servicios externos | Gemini (IA de Google) y Telegram | Sugerir clasificación, redactar mensajes, transportar mensajes | Ser fuente de verdad del estado del ticket |
 
-Permisos por objeto: toda consulta de un ticket comprueba que el usuario sea su solicitante, su técnico asignado o un administrador. Si no, responde 403 (no 404 con datos ni 200 vacío).
+Permisos por objeto y por facultad: toda consulta de un ticket comprueba que el usuario sea su solicitante, su técnico asignado (de la misma facultad), un administrador de la facultad del ticket o el superadministrador. Si no, responde 403 (no 404 con datos ni 200 vacío) y registra `ACCESS_DENIED`. Los listados, la bandeja, la exportación, el panel y sus alertas solo incluyen las facultades que el usuario puede ver (`permissions.visible_unit_ids`; CP-25). La asignación automática y la manual solo usan técnicos de la facultad del ticket. Los avisos para el administrador (A6, A10) van a los administradores activos de la facultad del ticket, o a los superadministradores si no hay ninguno (D-95).
 
 ---
 
@@ -440,7 +441,7 @@ Además: una prueba por cada fila de la matriz 7.1, una por cada transición vá
 
 ## 19. Datos de prueba (seed)
 
-Usuarios (contraseña común de desarrollo definida en `.env`): 1 administrador, 2 técnicos activos y 1 inactivo, 3 solicitantes (uno sin aceptar avisos del simulador). Todos con nombres y correos ficticios (`@traza.test`).
+Usuarios (contraseña común de desarrollo definida en `.env`): 1 administrador, 2 técnicos activos y 1 inactivo, 3 solicitantes (uno sin aceptar avisos del simulador), todos de la FISI, y 1 superadministrador sin facultad (`superadmin@traza.test`). Todos con nombres y correos ficticios (`@traza.test`).
 
 | Ticket | Descripción | Categoría | Impacto | Urgencia | Prioridad esperada |
 |---|---|---|---|---|---|
