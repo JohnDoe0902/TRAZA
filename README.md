@@ -110,6 +110,19 @@ python -m backend.workers.telegram_bot --once   # procesa lo pendiente y termina
 
 `iniciar_demo.cmd` hace los pasos 2, 4, 5, 6 y 7 de una vez: abre Docker Desktop si está cerrado, levanta la base, aplica las migraciones, carga los usuarios y abre la web, el worker y el bot en ventanas separadas. `detener_demo.cmd` los cierra. La guía completa para presentar está en [`docs/demo.md`](docs/demo.md).
 
+### Todo en Docker
+
+Con el `.env` listo, un solo comando levanta la base, aplica las migraciones y el seed, y arranca la web y el worker. Si en el `.env` pones `COMPOSE_PROFILES=telegram` también arranca el bot.
+
+```bash
+docker compose up -d --build        # todo TRAZA en http://localhost:8000
+docker compose ps                   # estado de cada servicio
+docker compose logs -f worker       # ver lo que hace el worker
+docker compose stop web worker bot  # apaga la app y deja la base
+```
+
+Usa Docker o `iniciar_demo.cmd`, no los dos a la vez: chocarían en el puerto y en el bot. Las claves nunca entran a la imagen, llegan desde el `.env` al arrancar (D-68).
+
 ## Demo del ciclo completo
 
 1. Como `solicitante1`, registra una solicitud en **Nueva solicitud**.
