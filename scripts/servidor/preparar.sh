@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepara una máquina Ubuntu nueva para TRAZA. Se corre una sola vez.
-# Pensado para Oracle Cloud Always Free (Ubuntu 22.04 o 24.04) pero sirve en cualquier Ubuntu.
+# Probado en Azure con Ubuntu 24.04. Sirve en cualquier Ubuntu 22.04 o 24.04.
 #
 # Uso: bash scripts/servidor/preparar.sh
 #
@@ -34,7 +34,7 @@ sudo usermod -aG docker "$USER"
 sudo systemctl enable --now docker
 
 echo "[2/4] Abriendo los puertos 80 y 443"
-# Las imágenes de Oracle traen iptables que rechaza todo salvo SSH
+# Algunas nubes como Oracle traen iptables que rechaza todo salvo SSH. En Azure no cambia nada
 if command -v iptables >/dev/null 2>&1; then
     for rule in "tcp 80" "tcp 443" "udp 443"; do
         read -r proto port <<<"$rule"
@@ -71,4 +71,4 @@ echo "  1. Cierra la sesión SSH y vuelve a entrar para usar docker sin sudo."
 echo "  2. Crea el .env del servidor (ver docs/servidor.md)."
 echo "  3. Corre: bash scripts/servidor/desplegar.sh"
 echo
-echo "En Oracle Cloud abre también 80 y 443 en la Security List de la red (ver docs/servidor.md)."
+echo "Abre también 80 y 443 en el firewall de la nube. En Azure es el grupo de seguridad de red (ver docs/servidor.md)."

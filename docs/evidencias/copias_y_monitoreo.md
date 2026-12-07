@@ -109,3 +109,52 @@ Código de salida 1 y ninguna base de prueba sobrante.
 | Aviso de la copia a un monitor push | Latido `UP` con mensaje `OK` a las 02:30:11 UTC, la misma hora de la copia |
 | `caddy validate` sobre `docker/Caddyfile` | Configuración válida |
 | `shellcheck` sobre `backup.sh`, `restaurar.sh`, `desplegar.sh` y `preparar.sh` | Sin observaciones |
+
+## 8. En el servidor de Azure
+
+- **Fecha de la medición:** 07/12/2026. Las horas están en UTC.
+- **Máquina:** `traza-vm` en Azure Chile Central con Ubuntu 24.04 (D-72)
+- **Base del código:** `main` en el commit `2a556e8`
+- **Dominio:** `traza-fisi.duckdns.org` con certificado de Let's Encrypt
+
+```bash
+curl https://traza-fisi.duckdns.org/health
+```
+
+```text
+{"status":"ok","database":"ok","worker":{"status":"ok","last_seen_at":"2026-12-07T08:21:43.710251+00:00"},"queue":{"pending":0,"failed":0}}
+```
+
+| Comprobación | Resultado |
+|---|---|
+| Certificado | Let's Encrypt (YE1) válido del 07/12/2026 al 07/03/2027 |
+| `docker ps` | Los 8 contenedores arriba. `traza-web`, `traza-db` y `traza-kuma` en `healthy` |
+| `docker logs traza-backup` | `Copia lista: traza-20261207-080335.dump (48.0K)` a las 08:03:36 |
+| Monitor push **Copias de la base** | Latido `UP` con mensaje `OK` a las 08:03:36. Espera un aviso cada 25 horas |
+| Monitor **TRAZA web** cada 60 s | `200 - OK, keyword is found` en 17 ms a las 08:21:16 |
+| Prueba de la notificación de Kuma | El mensaje llegó al Telegram del administrador |
+| `free -m` | 441 MB disponibles de 836 MB y 572 MB de swap en uso |
+
+Restauración en una base aparte (CP-29) dentro del servidor:
+
+```bash
+bash scripts/servidor/restaurar.sh --probar
+```
+
+```text
+Copia: backups/traza-20261207-080335.dump
+
+Tabla                 Copia     Actual
+users                     7          7
+tickets                   6          6
+ticket_events            29         29
+notifications             3          3
+confirmations             0          0
+
+La copia se restauró bien en una base aparte, que ya se borró.
+Las 5 tablas tienen las mismas filas que la base actual.
+```
+
+Código de salida 0.
+
+La primera copia `traza-20261207-071238.dump` pesa 832 bytes y no tiene datos. `pg_restore --list` no muestra ninguna tabla con datos y en la copia de las 08:03 muestra 10. El servicio `backup` la hizo a las 07:12:38 cuando `migrate` todavía corría entre las 07:12:37 y las 07:12:45. Solo pasa la primera vez porque la base aún estaba vacía. La rotación la borra sola cuando haya 7 copias más nuevas.
