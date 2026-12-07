@@ -1,5 +1,7 @@
 # Prueba del clasificador con Gemini real (C-6)
 
+> **Prueba preliminar.** Son 5 textos: sirve para comprobar que la conexión y el esquema funcionan, no para estimar la exactitud de Gemini (4 de 5 no significa 80 % en general). La medición con 200 casos está en `evaluacion_gemini.md`. El caso fallado («Sin acceso al sistema de trámites») se analiza allí: es ambiguo y la especificación y el dataset lo etiquetan distinto.
+
 Salida de `python -m backend.scripts.try_classifier` con `CLASSIFIER_PROVIDER=gemini` y la clave del plan gratuito, el 07/12/2026. Son los 5 textos del seed (sección 19). Se corrió dos veces seguidas y se copian las dos salidas completas.
 
 En la primera, Gemini devolvió un error del servidor en el cuarto texto y se clasificó con reglas, que es el respaldo previsto (RN-05). En la segunda respondió los cinco. En las dos coinciden 4 de 5 en categoría y prioridad. La confianza y la urgencia pueden variar entre corridas.

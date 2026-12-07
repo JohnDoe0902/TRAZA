@@ -1,0 +1,1299 @@
+{
+  "evaluated": 100,
+  "compared": 88,
+  "variants": {
+    "Reglas": {
+      "attempted": 100,
+      "answered": 100,
+      "success_rate": 1.0,
+      "errors": {},
+      "errors_by_kind": {},
+      "error_rate": 0.0,
+      "not_attempted": 0,
+      "stopped": null,
+      "requests": 100,
+      "resumed": 0,
+      "tokens": 0,
+      "tokens_known": {
+        "rows": 0,
+        "total": 0,
+        "mean": null
+      },
+      "latency_ms": {
+        "mean": 0.10925800248514861,
+        "p50": 0.1024999946821481,
+        "p95": 0.12768003798555583,
+        "p99": 0.3724570100894219,
+        "max": 0.783999974373728
+      },
+      "fields": {
+        "category": {
+          "accuracy": 0.45454545454545453,
+          "macro": {
+            "precision": 0.7195196647324306,
+            "recall": 0.47594997594997596,
+            "f1": 0.46788041707396544
+          },
+          "weighted": {
+            "precision": 0.7607899595568841,
+            "recall": 0.45454545454545453,
+            "f1": 0.49468197369590333
+          },
+          "classes": {
+            "ACCESOS": {
+              "precision": 0.6,
+              "recall": 0.5,
+              "f1": 0.5454545454545454,
+              "support": 12
+            },
+            "HARDWARE": {
+              "precision": 0.75,
+              "recall": 0.2727272727272727,
+              "f1": 0.4,
+              "support": 22
+            },
+            "OTROS": {
+              "precision": 0.14893617021276595,
+              "recall": 0.7777777777777778,
+              "f1": 0.25,
+              "support": 9
+            },
+            "REDES": {
+              "precision": 0.9090909090909091,
+              "recall": 0.7142857142857143,
+              "f1": 0.8,
+              "support": 14
+            },
+            "SEGURIDAD": {
+              "precision": 1.0,
+              "recall": 0.09090909090909091,
+              "f1": 0.16666666666666666,
+              "support": 11
+            },
+            "SOFTWARE": {
+              "precision": 0.9090909090909091,
+              "recall": 0.5,
+              "f1": 0.6451612903225806,
+              "support": 20
+            }
+          },
+          "labels": [
+            "REDES",
+            "HARDWARE",
+            "SOFTWARE",
+            "ACCESOS",
+            "SEGURIDAD",
+            "OTROS"
+          ],
+          "confusion": [
+            [
+              10,
+              0,
+              0,
+              1,
+              0,
+              3
+            ],
+            [
+              0,
+              6,
+              0,
+              0,
+              0,
+              16
+            ],
+            [
+              0,
+              0,
+              10,
+              0,
+              0,
+              10
+            ],
+            [
+              0,
+              1,
+              0,
+              6,
+              0,
+              5
+            ],
+            [
+              1,
+              0,
+              0,
+              3,
+              1,
+              6
+            ],
+            [
+              0,
+              1,
+              1,
+              0,
+              0,
+              7
+            ]
+          ]
+        },
+        "priority": {
+          "accuracy": 0.2840909090909091,
+          "macro": {
+            "precision": 0.1701388888888889,
+            "recall": 0.24736842105263157,
+            "f1": 0.1730470268169452
+          },
+          "weighted": {
+            "precision": 0.24842171717171713,
+            "recall": 0.2840909090909091,
+            "f1": 0.22989612408578594
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.4583333333333333,
+              "recall": 0.2894736842105263,
+              "f1": 0.3548387096774194,
+              "support": 38
+            },
+            "BAJA": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 16
+            },
+            "CRITICA": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 14
+            },
+            "MEDIA": {
+              "precision": 0.2222222222222222,
+              "recall": 0.7,
+              "f1": 0.3373493975903614,
+              "support": 20
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA",
+            "CRITICA"
+          ],
+          "confusion": [
+            [
+              0,
+              13,
+              3,
+              0
+            ],
+            [
+              0,
+              14,
+              6,
+              0
+            ],
+            [
+              0,
+              26,
+              11,
+              1
+            ],
+            [
+              0,
+              10,
+              4,
+              0
+            ]
+          ]
+        },
+        "impact": {
+          "accuracy": 0.4090909090909091,
+          "macro": {
+            "precision": 0.3906135531135531,
+            "recall": 0.35873373373373374,
+            "f1": 0.32516339869281047
+          },
+          "weighted": {
+            "precision": 0.39783966033966034,
+            "recall": 0.4090909090909091,
+            "f1": 0.35316399286987527
+          },
+          "classes": {
+            "AREA": {
+              "precision": 0.42857142857142855,
+              "recall": 0.1111111111111111,
+              "f1": 0.17647058823529413,
+              "support": 27
+            },
+            "EQUIPO": {
+              "precision": 0.3125,
+              "recall": 0.20833333333333334,
+              "f1": 0.25,
+              "support": 24
+            },
+            "INDIVIDUAL": {
+              "precision": 0.4307692307692308,
+              "recall": 0.7567567567567568,
+              "f1": 0.5490196078431373,
+              "support": 37
+            }
+          },
+          "labels": [
+            "INDIVIDUAL",
+            "EQUIPO",
+            "AREA"
+          ],
+          "confusion": [
+            [
+              28,
+              8,
+              1
+            ],
+            [
+              16,
+              5,
+              3
+            ],
+            [
+              21,
+              3,
+              3
+            ]
+          ]
+        },
+        "urgency": {
+          "accuracy": 0.42045454545454547,
+          "macro": {
+            "precision": 0.4078590785907859,
+            "recall": 0.3950617283950617,
+            "f1": 0.2881446039340776
+          },
+          "weighted": {
+            "precision": 0.3975886917960088,
+            "recall": 0.42045454545454547,
+            "f1": 0.2971219370740901
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.8333333333333334,
+              "recall": 0.18518518518518517,
+              "f1": 0.30303030303030304,
+              "support": 27
+            },
+            "BAJA": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 29
+            },
+            "MEDIA": {
+              "precision": 0.3902439024390244,
+              "recall": 1.0,
+              "f1": 0.5614035087719298,
+              "support": 32
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA"
+          ],
+          "confusion": [
+            [
+              0,
+              28,
+              1
+            ],
+            [
+              0,
+              32,
+              0
+            ],
+            [
+              0,
+              22,
+              5
+            ]
+          ]
+        }
+      }
+    },
+    "Gemini": {
+      "attempted": 100,
+      "answered": 96,
+      "success_rate": 0.96,
+      "errors": {
+        "InternalServerError": 4
+      },
+      "errors_by_kind": {
+        "error del servidor": 4
+      },
+      "error_rate": 0.04,
+      "not_attempted": 0,
+      "stopped": null,
+      "requests": 0,
+      "resumed": 100,
+      "tokens": 0,
+      "tokens_known": {
+        "rows": 100,
+        "total": 45212,
+        "mean": 452.12
+      },
+      "latency_ms": {
+        "mean": 3214.046,
+        "p50": 2033.5,
+        "p95": 7161.95,
+        "p99": 8039.634000000005,
+        "max": 8874.6
+      },
+      "fields": {
+        "category": {
+          "accuracy": 0.8863636363636364,
+          "macro": {
+            "precision": 0.9297619047619047,
+            "recall": 0.826058201058201,
+            "f1": 0.8152319902319903
+          },
+          "weighted": {
+            "precision": 0.9106060606060605,
+            "recall": 0.8863636363636364,
+            "f1": 0.856993006993007
+          },
+          "classes": {
+            "ACCESOS": {
+              "precision": 0.9166666666666666,
+              "recall": 0.9166666666666666,
+              "f1": 0.9166666666666666,
+              "support": 12
+            },
+            "HARDWARE": {
+              "precision": 0.7333333333333333,
+              "recall": 1.0,
+              "f1": 0.8461538461538461,
+              "support": 22
+            },
+            "OTROS": {
+              "precision": 1.0,
+              "recall": 0.1111111111111111,
+              "f1": 0.2,
+              "support": 9
+            },
+            "REDES": {
+              "precision": 0.9285714285714286,
+              "recall": 0.9285714285714286,
+              "f1": 0.9285714285714286,
+              "support": 14
+            },
+            "SEGURIDAD": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 11
+            },
+            "SOFTWARE": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 20
+            }
+          },
+          "labels": [
+            "REDES",
+            "HARDWARE",
+            "SOFTWARE",
+            "ACCESOS",
+            "SEGURIDAD",
+            "OTROS"
+          ],
+          "confusion": [
+            [
+              13,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              22,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              20,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              11,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              11,
+              0
+            ],
+            [
+              1,
+              6,
+              0,
+              1,
+              0,
+              1
+            ]
+          ]
+        },
+        "priority": {
+          "accuracy": 0.7159090909090909,
+          "macro": {
+            "precision": 0.7266665812666531,
+            "recall": 0.7136748120300752,
+            "f1": 0.7188416377498656
+          },
+          "weighted": {
+            "precision": 0.7166916655797574,
+            "recall": 0.7159090909090909,
+            "f1": 0.7148827481105963
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.6829268292682927,
+              "recall": 0.7368421052631579,
+              "f1": 0.7088607594936709,
+              "support": 38
+            },
+            "BAJA": {
+              "precision": 0.875,
+              "recall": 0.875,
+              "f1": 0.875,
+              "support": 16
+            },
+            "CRITICA": {
+              "precision": 0.6428571428571429,
+              "recall": 0.6428571428571429,
+              "f1": 0.6428571428571429,
+              "support": 14
+            },
+            "MEDIA": {
+              "precision": 0.7058823529411765,
+              "recall": 0.6,
+              "f1": 0.6486486486486487,
+              "support": 20
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA",
+            "CRITICA"
+          ],
+          "confusion": [
+            [
+              14,
+              0,
+              2,
+              0
+            ],
+            [
+              2,
+              12,
+              6,
+              0
+            ],
+            [
+              0,
+              5,
+              28,
+              5
+            ],
+            [
+              0,
+              0,
+              5,
+              9
+            ]
+          ]
+        },
+        "impact": {
+          "accuracy": 0.7159090909090909,
+          "macro": {
+            "precision": 0.686984126984127,
+            "recall": 0.6828495161828495,
+            "f1": 0.6826463269501244
+          },
+          "weighted": {
+            "precision": 0.704848484848485,
+            "recall": 0.7159090909090909,
+            "f1": 0.7079766752235107
+          },
+          "classes": {
+            "AREA": {
+              "precision": 0.68,
+              "recall": 0.6296296296296297,
+              "f1": 0.6538461538461539,
+              "support": 27
+            },
+            "EQUIPO": {
+              "precision": 0.5714285714285714,
+              "recall": 0.5,
+              "f1": 0.5333333333333333,
+              "support": 24
+            },
+            "INDIVIDUAL": {
+              "precision": 0.8095238095238095,
+              "recall": 0.918918918918919,
+              "f1": 0.8607594936708861,
+              "support": 37
+            }
+          },
+          "labels": [
+            "INDIVIDUAL",
+            "EQUIPO",
+            "AREA"
+          ],
+          "confusion": [
+            [
+              34,
+              3,
+              0
+            ],
+            [
+              4,
+              12,
+              8
+            ],
+            [
+              4,
+              6,
+              17
+            ]
+          ]
+        },
+        "urgency": {
+          "accuracy": 0.7840909090909091,
+          "macro": {
+            "precision": 0.8118480322427691,
+            "recall": 0.7883008727117922,
+            "f1": 0.7853312044542701
+          },
+          "weighted": {
+            "precision": 0.8071909753653176,
+            "recall": 0.7840909090909091,
+            "f1": 0.7810797268931021
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.8125,
+              "recall": 0.9629629629629629,
+              "f1": 0.8813559322033898,
+              "support": 27
+            },
+            "BAJA": {
+              "precision": 0.9473684210526315,
+              "recall": 0.6206896551724138,
+              "f1": 0.75,
+              "support": 29
+            },
+            "MEDIA": {
+              "precision": 0.6756756756756757,
+              "recall": 0.78125,
+              "f1": 0.7246376811594203,
+              "support": 32
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA"
+          ],
+          "confusion": [
+            [
+              18,
+              11,
+              0
+            ],
+            [
+              1,
+              25,
+              6
+            ],
+            [
+              0,
+              1,
+              26
+            ]
+          ]
+        }
+      }
+    },
+    "Gemini instrucciones v2": {
+      "attempted": 100,
+      "answered": 96,
+      "success_rate": 0.96,
+      "errors": {
+        "InternalServerError": 3,
+        "TimeoutError": 1
+      },
+      "errors_by_kind": {
+        "error del servidor": 3,
+        "tiempo agotado": 1
+      },
+      "error_rate": 0.04,
+      "not_attempted": 0,
+      "stopped": null,
+      "requests": 100,
+      "resumed": 0,
+      "tokens": 53859,
+      "tokens_known": {
+        "rows": 100,
+        "total": 53859,
+        "mean": 538.59
+      },
+      "latency_ms": {
+        "mean": 3464.3078180012526,
+        "p50": 2845.1284000184387,
+        "p95": 7859.794275017337,
+        "p99": 9937.574403006583,
+        "max": 10001.617800036911
+      },
+      "fields": {
+        "category": {
+          "accuracy": 0.9431818181818182,
+          "macro": {
+            "precision": 0.9393939393939394,
+            "recall": 0.9425204425204425,
+            "f1": 0.9386946386946388
+          },
+          "weighted": {
+            "precision": 0.9493801652892562,
+            "recall": 0.9431818181818182,
+            "f1": 0.9445804195804196
+          },
+          "classes": {
+            "ACCESOS": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 12
+            },
+            "HARDWARE": {
+              "precision": 0.9090909090909091,
+              "recall": 0.9090909090909091,
+              "f1": 0.9090909090909091,
+              "support": 22
+            },
+            "OTROS": {
+              "precision": 0.7272727272727273,
+              "recall": 0.8888888888888888,
+              "f1": 0.8,
+              "support": 9
+            },
+            "REDES": {
+              "precision": 1.0,
+              "recall": 0.8571428571428571,
+              "f1": 0.9230769230769231,
+              "support": 14
+            },
+            "SEGURIDAD": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 11
+            },
+            "SOFTWARE": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 20
+            }
+          },
+          "labels": [
+            "REDES",
+            "HARDWARE",
+            "SOFTWARE",
+            "ACCESOS",
+            "SEGURIDAD",
+            "OTROS"
+          ],
+          "confusion": [
+            [
+              12,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            [
+              0,
+              20,
+              0,
+              0,
+              0,
+              2
+            ],
+            [
+              0,
+              0,
+              20,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              12,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              11,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              8
+            ]
+          ]
+        },
+        "priority": {
+          "accuracy": 0.6363636363636364,
+          "macro": {
+            "precision": 0.6322231512448904,
+            "recall": 0.6260808270676692,
+            "f1": 0.6258288360533749
+          },
+          "weighted": {
+            "precision": 0.6477378298030472,
+            "recall": 0.6363636363636364,
+            "f1": 0.6394300949633748
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.6944444444444444,
+              "recall": 0.6578947368421053,
+              "f1": 0.6756756756756757,
+              "support": 38
+            },
+            "BAJA": {
+              "precision": 0.7692307692307693,
+              "recall": 0.625,
+              "f1": 0.6896551724137931,
+              "support": 16
+            },
+            "CRITICA": {
+              "precision": 0.5,
+              "recall": 0.5714285714285714,
+              "f1": 0.5333333333333333,
+              "support": 14
+            },
+            "MEDIA": {
+              "precision": 0.5652173913043478,
+              "recall": 0.65,
+              "f1": 0.6046511627906976,
+              "support": 20
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA",
+            "CRITICA"
+          ],
+          "confusion": [
+            [
+              10,
+              5,
+              1,
+              0
+            ],
+            [
+              3,
+              13,
+              4,
+              0
+            ],
+            [
+              0,
+              5,
+              25,
+              8
+            ],
+            [
+              0,
+              0,
+              6,
+              8
+            ]
+          ]
+        },
+        "impact": {
+          "accuracy": 0.7159090909090909,
+          "macro": {
+            "precision": 0.683614663256607,
+            "recall": 0.6730897564230899,
+            "f1": 0.6697069704710022
+          },
+          "weighted": {
+            "precision": 0.6981155545222042,
+            "recall": 0.7159090909090909,
+            "f1": 0.6983812360134724
+          },
+          "classes": {
+            "AREA": {
+              "precision": 0.68,
+              "recall": 0.6296296296296297,
+              "f1": 0.6538461538461539,
+              "support": 27
+            },
+            "EQUIPO": {
+              "precision": 0.5882352941176471,
+              "recall": 0.4166666666666667,
+              "f1": 0.4878048780487805,
+              "support": 24
+            },
+            "INDIVIDUAL": {
+              "precision": 0.782608695652174,
+              "recall": 0.972972972972973,
+              "f1": 0.8674698795180723,
+              "support": 37
+            }
+          },
+          "labels": [
+            "INDIVIDUAL",
+            "EQUIPO",
+            "AREA"
+          ],
+          "confusion": [
+            [
+              36,
+              1,
+              0
+            ],
+            [
+              6,
+              10,
+              8
+            ],
+            [
+              4,
+              6,
+              17
+            ]
+          ]
+        },
+        "urgency": {
+          "accuracy": 0.7159090909090909,
+          "macro": {
+            "precision": 0.7666497289972899,
+            "recall": 0.7195615155385271,
+            "f1": 0.7137851700192076
+          },
+          "weighted": {
+            "precision": 0.7601377725424981,
+            "recall": 0.7159090909090909,
+            "f1": 0.7088295145131795
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.78125,
+              "recall": 0.9259259259259259,
+              "f1": 0.847457627118644,
+              "support": 27
+            },
+            "BAJA": {
+              "precision": 0.9333333333333333,
+              "recall": 0.4827586206896552,
+              "f1": 0.6363636363636364,
+              "support": 29
+            },
+            "MEDIA": {
+              "precision": 0.5853658536585366,
+              "recall": 0.75,
+              "f1": 0.6575342465753424,
+              "support": 32
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA"
+          ],
+          "confusion": [
+            [
+              14,
+              15,
+              0
+            ],
+            [
+              1,
+              24,
+              7
+            ],
+            [
+              0,
+              2,
+              25
+            ]
+          ]
+        }
+      }
+    },
+    "Gemini con ejemplos": {
+      "attempted": 100,
+      "answered": 95,
+      "success_rate": 0.95,
+      "errors": {
+        "TimeoutError": 1,
+        "InternalServerError": 4
+      },
+      "errors_by_kind": {
+        "tiempo agotado": 1,
+        "error del servidor": 4
+      },
+      "error_rate": 0.05,
+      "not_attempted": 0,
+      "stopped": null,
+      "requests": 100,
+      "resumed": 0,
+      "tokens": 78595,
+      "tokens_known": {
+        "rows": 100,
+        "total": 78595,
+        "mean": 785.95
+      },
+      "latency_ms": {
+        "mean": 2766.732053993619,
+        "p50": 2363.3983000181615,
+        "p95": 6413.644229961209,
+        "p99": 8264.826241957498,
+        "max": 10014.704899978824
+      },
+      "fields": {
+        "category": {
+          "accuracy": 0.8863636363636364,
+          "macro": {
+            "precision": 0.937042842215256,
+            "recall": 0.832996632996633,
+            "f1": 0.8400076763248118
+          },
+          "weighted": {
+            "precision": 0.908663436876603,
+            "recall": 0.8863636363636364,
+            "f1": 0.8670773735293614
+          },
+          "classes": {
+            "ACCESOS": {
+              "precision": 1.0,
+              "recall": 0.9166666666666666,
+              "f1": 0.9565217391304348,
+              "support": 12
+            },
+            "HARDWARE": {
+              "precision": 0.7586206896551724,
+              "recall": 1.0,
+              "f1": 0.8627450980392157,
+              "support": 22
+            },
+            "OTROS": {
+              "precision": 1.0,
+              "recall": 0.2222222222222222,
+              "f1": 0.36363636363636365,
+              "support": 9
+            },
+            "REDES": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 14
+            },
+            "SEGURIDAD": {
+              "precision": 1.0,
+              "recall": 0.9090909090909091,
+              "f1": 0.9523809523809523,
+              "support": 11
+            },
+            "SOFTWARE": {
+              "precision": 0.8636363636363636,
+              "recall": 0.95,
+              "f1": 0.9047619047619048,
+              "support": 20
+            }
+          },
+          "labels": [
+            "REDES",
+            "HARDWARE",
+            "SOFTWARE",
+            "ACCESOS",
+            "SEGURIDAD",
+            "OTROS"
+          ],
+          "confusion": [
+            [
+              14,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              22,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              19,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              11,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              10,
+              0
+            ],
+            [
+              0,
+              5,
+              2,
+              0,
+              0,
+              2
+            ]
+          ]
+        },
+        "priority": {
+          "accuracy": 0.6590909090909091,
+          "macro": {
+            "precision": 0.6655738283455674,
+            "recall": 0.6370065789473685,
+            "f1": 0.6475730471079308
+          },
+          "weighted": {
+            "precision": 0.6640325830296185,
+            "recall": 0.6590909090909091,
+            "f1": 0.658796010191359
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.675,
+              "recall": 0.7105263157894737,
+              "f1": 0.6923076923076923,
+              "support": 38
+            },
+            "BAJA": {
+              "precision": 0.7857142857142857,
+              "recall": 0.6875,
+              "f1": 0.7333333333333333,
+              "support": 16
+            },
+            "CRITICA": {
+              "precision": 0.6363636363636364,
+              "recall": 0.5,
+              "f1": 0.56,
+              "support": 14
+            },
+            "MEDIA": {
+              "precision": 0.5652173913043478,
+              "recall": 0.65,
+              "f1": 0.6046511627906976,
+              "support": 20
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA",
+            "CRITICA"
+          ],
+          "confusion": [
+            [
+              11,
+              4,
+              1,
+              0
+            ],
+            [
+              2,
+              13,
+              5,
+              0
+            ],
+            [
+              1,
+              6,
+              27,
+              4
+            ],
+            [
+              0,
+              0,
+              7,
+              7
+            ]
+          ]
+        },
+        "impact": {
+          "accuracy": 0.75,
+          "macro": {
+            "precision": 0.7298120076577849,
+            "recall": 0.7193860527193859,
+            "f1": 0.716231884057971
+          },
+          "weighted": {
+            "precision": 0.7459171795157108,
+            "recall": 0.75,
+            "f1": 0.7397134387351779
+          },
+          "classes": {
+            "AREA": {
+              "precision": 0.7368421052631579,
+              "recall": 0.5185185185185185,
+              "f1": 0.6086956521739131,
+              "support": 27
+            },
+            "EQUIPO": {
+              "precision": 0.6153846153846154,
+              "recall": 0.6666666666666666,
+              "f1": 0.64,
+              "support": 24
+            },
+            "INDIVIDUAL": {
+              "precision": 0.8372093023255814,
+              "recall": 0.972972972972973,
+              "f1": 0.9,
+              "support": 37
+            }
+          },
+          "labels": [
+            "INDIVIDUAL",
+            "EQUIPO",
+            "AREA"
+          ],
+          "confusion": [
+            [
+              36,
+              1,
+              0
+            ],
+            [
+              3,
+              16,
+              5
+            ],
+            [
+              4,
+              9,
+              14
+            ]
+          ]
+        },
+        "urgency": {
+          "accuracy": 0.7386363636363636,
+          "macro": {
+            "precision": 0.7636077372919479,
+            "recall": 0.7425500212856534,
+            "f1": 0.739971995716992
+          },
+          "weighted": {
+            "precision": 0.75697000368053,
+            "recall": 0.7386363636363636,
+            "f1": 0.7346743940517105
+          },
+          "classes": {
+            "ALTA": {
+              "precision": 0.8333333333333334,
+              "recall": 0.9259259259259259,
+              "f1": 0.8771929824561403,
+              "support": 27
+            },
+            "BAJA": {
+              "precision": 0.8421052631578947,
+              "recall": 0.5517241379310345,
+              "f1": 0.6666666666666666,
+              "support": 29
+            },
+            "MEDIA": {
+              "precision": 0.6153846153846154,
+              "recall": 0.75,
+              "f1": 0.676056338028169,
+              "support": 32
+            }
+          },
+          "labels": [
+            "BAJA",
+            "MEDIA",
+            "ALTA"
+          ],
+          "confusion": [
+            [
+              16,
+              13,
+              0
+            ],
+            [
+              3,
+              24,
+              5
+            ],
+            [
+              0,
+              2,
+              25
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "title": "Validación independiente: instrucciones v2 y ejemplos (C-9)",
+  "generated_at": "07/12/2026 15:46",
+  "dataset": "ml/data/tickets_v2.csv",
+  "dataset_sha256": "9e78cb0a97978083f2ea8636a54448ca79047ea91d5dcb840a732d3aaf049144",
+  "first_row": 100,
+  "slice": "filas 101 a 200 en el orden intercalado",
+  "model": "gemini-3.5-flash-lite",
+  "examples": 6,
+  "notes": []
+}
