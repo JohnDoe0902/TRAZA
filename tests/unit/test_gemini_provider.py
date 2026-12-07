@@ -162,3 +162,14 @@ def test_redactor_sin_texto_o_sin_respuesta_a_tiempo() -> None:
         GeminiComposer(empty, "gemini-falso").compose(REQUEST)
     with pytest.raises(TimeoutError):
         GeminiComposer(FakeGeminiClient(error=openai_timeout()), "gemini-falso").compose(REQUEST)
+
+
+def test_c8_instrucciones_candidatas_solo_si_se_piden() -> None:
+    client = FakeGeminiClient(parsed=valid_output())
+
+    GeminiProvider(client, "gemini-falso", "Instrucciones candidatas").classify(TEXT)
+
+    assert client.calls[0]["messages"][0] == {
+        "role": "system",
+        "content": "Instrucciones candidatas",
+    }
