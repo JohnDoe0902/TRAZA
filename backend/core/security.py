@@ -4,6 +4,8 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 SESSION_USER_KEY = "user_id"
+# Mínimo para las contraseñas que se crean desde TRAZA (piloto, facultades, superadmin)
+MIN_PASSWORD_LENGTH = 8
 
 # PasswordHasher usa argon2id por defecto.
 _hasher = PasswordHasher()
