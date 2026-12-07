@@ -107,6 +107,21 @@ def ticket_prompt(text: TicketText) -> str:
     )
 
 
+def to_result(parsed: OpenAIClassificationOutput) -> ClassificationResult:
+    """Convierte la salida del modelo al esquema común. La usan OpenAI y Gemini."""
+    # ClassificationResult vuelve a validar: una confianza fuera de [0, 1] no pasa.
+    return ClassificationResult(
+        category=parsed.category,
+        impact=parsed.impact,
+        urgency=parsed.urgency,
+        human_review_required=parsed.human_review_required,
+        confidence=Decimal(str(parsed.confidence)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        ),
+        rationale=parsed.rationale.strip()[:RATIONALE_MAX_LENGTH] or None,
+    )
+
+
 def _parse(client: ResponsesClient, **kwargs: Any) -> Any:
     try:
         return client.responses.parse(store=False, max_output_tokens=MAX_OUTPUT_TOKENS, **kwargs)
@@ -134,17 +149,7 @@ class OpenAIProvider:
         if parsed is None:
             raise ProviderOutputError("OpenAI no devolvió una clasificación (vacía o rechazada)")
         self.model_version = getattr(response, "model", None) or self._model
-        # ClassificationResult vuelve a validar: una confianza fuera de [0, 1] no pasa.
-        return ClassificationResult(
-            category=parsed.category,
-            impact=parsed.impact,
-            urgency=parsed.urgency,
-            human_review_required=parsed.human_review_required,
-            confidence=Decimal(str(parsed.confidence)).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            ),
-            rationale=parsed.rationale.strip()[:RATIONALE_MAX_LENGTH] or None,
-        )
+        return to_result(parsed)
 
 
 class OpenAIComposer:

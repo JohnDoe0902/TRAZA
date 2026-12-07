@@ -10,6 +10,24 @@
   font-weight: 600;
 }
 
+/* Panel de monitoreo */
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.chart-box {
+  position: relative;
+  height: 14rem;
+}
+
+.chart-key {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.2rem;
+}
+
 /* Bitácora del ticket */
 .timeline {
   border-left: 2px solid var(--bs-border-color);

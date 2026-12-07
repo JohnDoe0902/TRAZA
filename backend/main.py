@@ -6,14 +6,16 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from backend.api import admin, auth, health, telegram, tickets, web
+from backend.api import admin, auth, dashboard, health, telegram, tickets, web
 from backend.core.config import get_settings
 from backend.core.errors import register_exception_handlers
+from backend.core.logging import configure_logging
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def create_app() -> FastAPI:
+    configure_logging()
     settings = get_settings()
     app = FastAPI(title="TRAZA", version="0.1.0")
     app.add_middleware(
@@ -31,6 +33,7 @@ def create_app() -> FastAPI:
     app.include_router(tickets.router)
     app.include_router(web.router)
     app.include_router(admin.router)
+    app.include_router(dashboard.router)
     app.include_router(telegram.router)
     return app
 

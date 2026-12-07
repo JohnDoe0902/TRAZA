@@ -2,8 +2,8 @@
 
 Uso: python -m backend.scripts.try_classifier
 
-Con CLASSIFIER_PROVIDER=openai llama a la API real (consume créditos): sirve como evidencia de
-la demo con GPT. Nunca se ejecuta en pytest. Si el proveedor falla, muestra qué haría el
+Con CLASSIFIER_PROVIDER=gemini u openai llama a la API real (consume cuota o créditos): sirve como
+evidencia de la demo. Nunca se ejecuta en pytest. Si el proveedor falla, muestra qué haría el
 sistema: clasificar con reglas (RN-05).
 """
 
@@ -33,10 +33,8 @@ def main() -> int:
         print(f"Error de configuración: {exc}")
         return 2
     fallback = factory.get_fallback_classifier()
-    print(
-        f"Proveedor: {provider.name.value}"
-        + (f" · modelo {settings.openai_model}" if provider.name.value == "openai" else "")
-    )
+    model = provider.model_version
+    print(f"Proveedor: {provider.name.value}" + (f" · modelo {model}" if model else ""))
 
     matches = 0
     for (_, title, description, location), expected in zip(SEED_TICKETS, EXPECTED, strict=True):

@@ -5,6 +5,7 @@ revisión humana de RN-04 (regla 4). Si el proveedor falla o su salida no valida
 con reglas y se registra CLASSIFICATION_FALLBACK (regla 6).
 """
 
+import logging
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -36,6 +37,8 @@ from backend.services import audit_service
 from backend.services.priority_rules import RULES_VERSION, compute_priority, needs_review
 from backend.services.uow import atomic
 
+logger = logging.getLogger("traza.classification")
+
 
 def _fallback_reason(exc: Exception) -> str:
     if isinstance(exc, TimeoutError):
@@ -59,7 +62,15 @@ def _suggest(
     except Exception as exc:
         if provider.name == fallback.name:
             raise
-        return fallback, fallback.classify(text), _fallback_reason(exc)
+        reason = _fallback_reason(exc)
+        # Solo el tipo del error: su texto puede repetir lo que escribió el usuario
+        logger.warning(
+            "La IA (%s) falló por %s (%s); se clasifica con reglas",
+            provider.name.value,
+            reason,
+            type(exc).__name__,
+        )
+        return fallback, fallback.classify(text), reason
 
 
 def classify_ticket(
