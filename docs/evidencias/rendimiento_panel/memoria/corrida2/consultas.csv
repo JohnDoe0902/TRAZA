@@ -1,0 +1,11 @@
+tickets,usuario,pantalla,consultas,ms_base,ms_respuesta,kb
+1000,admin,/tickets,4,2.7,32.3,543
+1000,admin,/admin,5,9.1,53.4,1270
+1000,admin,/monitoreo,33,13.9,27.3,21
+1000,admin,/api/tickets,2,2.3,25.7,575
+1000,admin,/api/dashboard/metrics,23,11.7,22.9,3
+1000,admin,/monitoreo/panel,33,13.8,26.6,17
+1000,admin,/monitoreo/panel?prioridad=ALTA,33,14.8,28.6,16
+1000,admin,/monitoreo/exportar.csv,23,11.2,21.0,4
+1000,tecnico1,/tickets,2,1.3,13.4,226
+1000,carga1,/tickets,3,0.9,8.1,6

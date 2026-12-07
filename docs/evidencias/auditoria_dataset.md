@@ -21,7 +21,7 @@ Generado por `python -m ml.audit_dataset`. Revisa `ml/data/tickets_v2.csv` sin l
 
 ## Etiquetas para validación humana
 
-41 solicitudes quedan en `ml/data/revision_humana.csv`, con las columnas `decision_equipo` y `etiqueta_corregida` vacías.
+41 solicitudes quedan en `ml/data/revision_humana.csv`. Se revisan con `python -m ml.review_dataset revisar` (ver `docs/evidencias/revision_etiquetas.md`).
 
 | Motivo | Solicitudes |
 |---|---|

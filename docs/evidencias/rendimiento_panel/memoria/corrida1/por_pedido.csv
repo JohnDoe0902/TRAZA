@@ -1,0 +1,16 @@
+tickets,usuarios,pedido,pedidos,fallos,media_ms,p50_ms,p95_ms,p99_ms,pedidos_s
+1000,10,POST /api/auth/login,10,0,279,310,320,320,0.2
+1000,10,GET /api/dashboard/metrics,81,0,29,23,35,140,1.4
+1000,10,GET /monitoreo,35,0,36,28,48,240,0.6
+1000,10,GET /monitoreo/exportar.csv,37,0,31,22,140,208,0.6
+1000,10,GET /monitoreo/panel,145,0,34,28,38,200,2.4
+1000,25,POST /api/auth/login,25,0,233,250,300,306,0.4
+1000,25,GET /api/dashboard/metrics,181,0,31,24,42,160,3.0
+1000,25,GET /monitoreo,96,0,32,29,43,51,1.6
+1000,25,GET /monitoreo/exportar.csv,89,0,28,23,41,157,1.5
+1000,25,GET /monitoreo/panel,372,0,37,30,63,180,6.2
+1000,50,POST /api/auth/login,50,0,260,280,330,330,0.8
+1000,50,GET /api/dashboard/metrics,379,0,32,25,48,160,6.3
+1000,50,GET /monitoreo,183,0,35,32,53,110,3.1
+1000,50,GET /monitoreo/exportar.csv,201,0,33,25,87,160,3.4
+1000,50,GET /monitoreo/panel,671,0,42,33,91,200,11.2
