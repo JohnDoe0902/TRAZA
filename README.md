@@ -121,7 +121,7 @@ docker compose logs -f worker       # ver lo que hace el worker
 docker compose stop web worker bot  # apaga la app y deja la base
 ```
 
-Usa Docker o `iniciar_demo.cmd`, no los dos a la vez: chocarían en el puerto y en el bot. Las claves nunca entran a la imagen, llegan desde el `.env` al arrancar (D-68).
+Usa Docker o `iniciar_demo.cmd`, no los dos a la vez: chocarían en el puerto y en el bot. Las claves nunca entran a la imagen, llegan desde el `.env` al arrancar (D-69).
 
 ## Demo del ciclo completo
 
