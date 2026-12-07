@@ -32,6 +32,7 @@ python -m backend.workers.process_outbox --once  # procesa lo pendiente y termin
 python -m backend.workers.telegram_bot         # bot de Telegram (con NOTIFICATION_PROVIDER=telegram)
 iniciar_demo.cmd / detener_demo.cmd            # Windows: arranca o cierra toda la demo
 docker compose up -d --build                   # todo en Docker: base, migraciones, web y worker
+bash scripts/servidor/desplegar.sh             # servidor con HTTPS (Caddy + DuckDNS), docs/servidor.md
 python -m backend.scripts.try_classifier       # prueba manual del clasificador configurado
 pytest                                         # todas las pruebas
 pytest tests/unit -q                           # solo unitarias
