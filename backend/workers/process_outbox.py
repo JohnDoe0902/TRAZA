@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from backend.core.clock import utcnow
 from backend.core.config import ConfigurationError, get_settings
 from backend.core.db import SessionLocal
+from backend.core.logging import configure_logging, log_context
 from backend.integrations import factory
 from backend.integrations.base import (
     ClassificationProvider,
@@ -108,15 +109,19 @@ HANDLERS: dict[JobType, Handler] = {
 def run_job(db: Session, job: OutboxJob, providers: Providers, now: datetime) -> bool:
     """Ejecuta un trabajo ya marcado RUNNING. Devuelve True si terminó bien."""
     job_id = job.id
-    try:
-        HANDLERS[job.job_type](db, job, providers)
-        outbox_service.mark_done(db, job, now)
-    except Exception as exc:
-        db.rollback()
-        logger.warning("Trabajo %s falló: %s", job_id, type(exc).__name__)
-        outbox_service.mark_failed_attempt(db, job_id, exc, now)
-        return False
-    logger.info("Trabajo %s (%s) completado", job_id, job.job_type.value)
+    ticket_code = outbox_service.ticket_code_of(db, job)
+    with log_context(
+        ticket_code=ticket_code, correlation_id=job.payload_safe_json.get("correlation_id")
+    ):
+        try:
+            HANDLERS[job.job_type](db, job, providers)
+            outbox_service.mark_done(db, job, now)
+        except Exception as exc:
+            db.rollback()
+            logger.warning("Trabajo %s falló: %s", job_id, type(exc).__name__)
+            outbox_service.mark_failed_attempt(db, job_id, exc, now)
+            return False
+        logger.info("Trabajo %s (%s) completado", job_id, job.job_type.value)
     return True
 
 
@@ -188,7 +193,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Worker de la cola outbox_jobs de TRAZA")
     parser.add_argument("--once", action="store_true", help="procesa un ciclo y termina")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configure_logging()
 
     try:
         providers = Providers()

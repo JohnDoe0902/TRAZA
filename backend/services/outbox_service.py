@@ -34,6 +34,12 @@ def claim_due_jobs(db: Session, now: datetime, limit: int) -> Sequence[OutboxJob
     return jobs
 
 
+def ticket_code_of(db: Session, job: OutboxJob) -> str | None:
+    """Código del ticket del trabajo, para que sus logs se puedan rastrear."""
+    ticket = ticket_repository.get_by_id(db, job.ticket_id) if job.ticket_id else None
+    return ticket.public_code if ticket else None
+
+
 def mark_done(db: Session, job: OutboxJob, now: datetime) -> None:
     with atomic(db):
         job.status = JobStatus.DONE
