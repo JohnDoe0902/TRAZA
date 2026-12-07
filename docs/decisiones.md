@@ -274,3 +274,10 @@ Las consultas del panel que leen la bitácora, las clasificaciones o los avisos 
 
 ### D-89 · Riesgo: seguridad sin revisión cuando Gemini falla (propuesta, no implementada)
 Si Gemini falla, `rule_provider` solo reconoce SEGURIDAD con cinco palabras (sección 14.3). Con el dataset de evaluación, 26 de 28 incidentes de seguridad quedarían sin revisión humana y con asignación automática, y pasó con un caso real de la evaluación. Cumple la especificación (RN-04 pide revisión solo para SEGURIDAD o confianza menor a 0,6, y las reglas no informan confianza), por lo que no se cambió. Opciones para que decida el equipo: (a) que toda clasificación por respaldo pida revisión del administrador; (b) ampliar las palabras de seguridad de `rule_provider` (módulo de Omar). La opción (a) es la más simple y no depende de adivinar palabras, pero deja sin asignación automática los tickets registrados mientras Gemini esté caído.
+
+### D-90 · Revisión de etiquetas aparte del dataset y recálculo sin API
+Las decisiones de la revisión humana (C-8) se guardan en `ml/data/decisiones_revision.csv` (quién, cuándo, etiqueta anterior, final y por qué). El dataset solo cambia con `ml.review_dataset aplicar --confirmar`; las dudosas siguen pendientes. Tras corregir, `ml.recalculate` usa las predicciones guardadas y conserva qué solicitudes son de desarrollo y cuáles de validación, que `ml.evaluate` reordenaría al cambiar categorías. `ml.audit_dataset` ya no borra lo escrito a mano en `revision_humana.csv`.
+
+### D-91 · C-7 espera la 0005; huecos del contrato
+No se crean tablas ni un `rules_service` provisional. El contrato de la 0005 no prevé dónde registrar quién cambió las reglas (`ticket_events` exige un ticket) ni la versión; la propuesta está en `docs/diseno/c7_reglas_por_facultad.md`. D-89 sigue sin implementar, con la comparación de opciones en `docs/propuestas/d89_respaldo_con_revision.md`.
+
