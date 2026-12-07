@@ -112,6 +112,7 @@ def _gemini_summary(data: DashboardMetrics) -> list[tuple[str, object]]:
         return []
     return [
         ("Clasificadas por Gemini", answered),
+        ("Tasa de éxito", _percent(answered / (answered + failed))),
         ("Respaldo por reglas", f"{failed} ({_percent(failed / (answered + failed))})"),
         *(
             (f"· {FALLBACK_REASONS.get(reason, reason)}", total)

@@ -92,3 +92,31 @@ class Admin(SignedIn):
     @task(1)
     def monitoring(self) -> None:
         self.client.get("/monitoreo")
+
+
+class PanelAdmin(SignedIn):
+    """Solo el panel y su API (perfil «panel» de matriz.py). No se mezcla con los demás."""
+
+    wait_time = between(1, 3)
+    emails = ("admin@traza.test",)
+    FILTERS = ("", "?prioridad=ALTA", "?categoria=REDES", "?desde=2026-11-01&hasta=2026-11-30")
+
+    def load_codes(self) -> None:
+        """El panel no necesita la lista de tickets."""
+
+    @task(4)
+    def panel(self) -> None:
+        self.client.get(f"/monitoreo/panel{random.choice(self.FILTERS)}", name="/monitoreo/panel")
+
+    @task(2)
+    def api(self) -> None:
+        query = random.choice(self.FILTERS)
+        self.client.get(f"/api/dashboard/metrics{query}", name="/api/dashboard/metrics")
+
+    @task(1)
+    def page(self) -> None:
+        self.client.get("/monitoreo")
+
+    @task(1)
+    def export(self) -> None:
+        self.client.get("/monitoreo/exportar.csv")

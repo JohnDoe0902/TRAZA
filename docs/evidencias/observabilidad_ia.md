@@ -10,6 +10,7 @@ Saber, con datos de uso real, cuánto tarda Gemini, cuánto consume, cuántas ve
 | Pedidos a Gemini | `ai.requests` y `ai.measured_calls` |
 | Clasificaciones correctas y fallidas | `ai.classifications` y `ai.fallbacks` |
 | Tasa de respaldo | `ai.fallback_rate` |
+| Tasa de éxito | Panel «Tasa de éxito» y `ai.success_rate` (= 1 − tasa de respaldo) |
 | Errores por tiempo, respuesta inválida y cuota | `ai.fallbacks_by_reason` y `ai.quota_errors` |
 | Consumo de tokens | `ai.input_tokens`, `ai.output_tokens`, `ai.total_tokens` |
 | Modelo usado | `ai.models` |
@@ -42,6 +43,20 @@ Ejemplo del campo que se guarda (los valores son ilustrativos del formato):
 - Exportación de todas las cifras en el CSV del panel.
 
 Protección de datos: no se guardan claves, textos del ticket ni el mensaje de error del proveedor (solo su tipo). Sentry sigue sin recibir datos personales (D-80).
+
+## Sentry sin datos sensibles
+`core/monitoring.py` inicia Sentry en la web, el worker y el bot solo si hay `SENTRY_DSN`. Antes de enviar, `scrub` quita el texto de cada excepción, las variables, la consulta y el cuerpo del pedido, el usuario, los extras, el rastro (breadcrumbs) y los mensajes de log. Las pruebas de `tests/unit/test_monitoring.py` capturan lo que se enviaría con un transporte falso y comprueban que no aparece:
+
+| Prueba | Qué intenta filtrar |
+|---|---|
+| `test_el_error_del_worker_sale_sin_su_texto_ni_variables` | Correo y teléfono en el mensaje y en una variable |
+| `test_el_error_de_la_web_sale_sin_lo_que_envio_el_usuario` | Cookie, parámetros de la URL y cuerpo del pedido |
+| `test_c10_no_viajan_claves_del_entorno_ni_en_variables_ni_en_mensajes` | `GEMINI_API_KEY`, `SECRET_KEY`, el token de Telegram dentro de una URL y la contraseña de `DATABASE_URL` |
+| `test_c10_una_excepcion_encadenada_tampoco_lleva_el_texto_del_ticket` | El texto del ticket en la excepción original y en la que la envuelve |
+| `test_c10_un_log_de_error_no_envia_su_mensaje_ni_sus_argumentos` | `logger.error` con el texto del ticket |
+| `test_c10_sentry_no_lleva_usuario_extra_ni_rastro` | `set_user`, `set_extra` y breadcrumbs con datos personales |
+
+Sí viajan el tipo de la excepción, el archivo, la línea y el código fuente alrededor del error (el código del repositorio, no datos). No se comprobó con un proyecto real de Sentry: no hay `SENTRY_DSN` en el entorno local.
 
 ## Procedimiento de ejecución
 1. En `.env`: `CLASSIFIER_PROVIDER=gemini` y la clave de Gemini.

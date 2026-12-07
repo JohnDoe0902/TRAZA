@@ -25,6 +25,9 @@ SCREENS = (
     ("admin", "/monitoreo"),
     ("admin", "/api/tickets"),
     ("admin", "/api/dashboard/metrics"),
+    ("admin", "/monitoreo/panel"),
+    ("admin", "/monitoreo/panel?prioridad=ALTA"),
+    ("admin", "/monitoreo/exportar.csv"),
     ("tecnico1", "/tickets"),
     ("carga1", "/tickets"),
 )

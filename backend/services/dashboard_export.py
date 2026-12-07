@@ -36,6 +36,7 @@ AI = (
     "classifications",
     "fallbacks",
     "fallback_rate",
+    "success_rate",
     "quota_errors",
     "measured_calls",
     "requests",

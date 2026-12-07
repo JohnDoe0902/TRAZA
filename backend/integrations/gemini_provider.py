@@ -67,9 +67,13 @@ class GeminiProvider:
     name = ClassificationProvider.GEMINI
     uses_examples = True
 
-    def __init__(self, client: ChatClient, model: str) -> None:
+    def __init__(
+        self, client: ChatClient, model: str, instructions: str = CLASSIFIER_INSTRUCTIONS
+    ) -> None:
         self._client = client
         self._model = model
+        # Otras instrucciones solo se usan al evaluar candidatas (ml/prompts.py)
+        self._instructions = instructions
         self.model_version: str | None = model
         # Consumo de la última clasificación, también si falló (observabilidad)
         self.last_usage: dict[str, int] = {}
@@ -94,7 +98,7 @@ class GeminiProvider:
         self.last_usage["requests"] += 1
         response = self._client.chat.completions.parse(
             model=self._model,
-            messages=_messages(CLASSIFIER_INSTRUCTIONS, prompt),
+            messages=_messages(self._instructions, prompt),
             response_format=OpenAIClassificationOutput,
             reasoning_effort=REASONING_EFFORT,
         )
@@ -106,7 +110,7 @@ class GeminiProvider:
     def _ask_as_json(self, prompt: str) -> OpenAIClassificationOutput:
         schema = json.dumps(OpenAIClassificationOutput.model_json_schema(), ensure_ascii=False)
         instructions = (
-            f"{CLASSIFIER_INSTRUCTIONS}\nResponde solo con un objeto JSON que cumpla este "
+            f"{self._instructions}\nResponde solo con un objeto JSON que cumpla este "
             f"esquema:\n{schema}"
         )
         self.last_usage["requests"] += 1

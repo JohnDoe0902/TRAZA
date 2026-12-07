@@ -2,6 +2,11 @@
 
 Uso, desde la raíz del repositorio y con PostgreSQL local encendido:
     python scripts/carga/matriz.py --salida docs/evidencias/rendimiento
+    python scripts/carga/matriz.py --perfil panel --salida docs/evidencias/rendimiento_panel
+
+El perfil «mixto» reparte solicitantes, técnicos y administradores; el perfil «panel» solo
+simula administradores que consultan el panel, su API y el CSV. Además de Locust, mide la CPU y
+la memoria del proceso web y de PostgreSQL mientras dura cada combinación.
 
 Crea una base `traza_carga_<volumen>` por volumen y la reutiliza si ya existe. Cada medición
 corre sobre una copia que se borra al terminar. Levanta su propia web y su propio worker en el
@@ -14,10 +19,12 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 from pathlib import Path
 
+import psutil
 import psycopg
 from sqlalchemy.engine import URL, make_url
 
@@ -27,6 +34,70 @@ from backend.core.config import get_settings  # noqa: E402
 PORT = "8001"
 RUN_DATABASE = "traza_carga_corrida"
 PYTHON = sys.executable
+PROFILES = {"mixto": ["Requester", "Technician", "Admin"], "panel": ["PanelAdmin"]}
+
+
+def _cpu(process: psutil.Process) -> float:
+    """CPU desde la última lectura, en % de un núcleo; 0 si el proceso ya terminó."""
+    try:
+        return process.cpu_percent(None)
+    except psutil.Error:
+        return 0.0
+
+
+def _rss(process: psutil.Process) -> float:
+    try:
+        return process.memory_info().rss / 2**20
+    except psutil.Error:
+        return 0.0
+
+
+class Usage:
+    """Muestrea cada segundo la CPU y la memoria de la web y de PostgreSQL."""
+
+    def __init__(self, web: subprocess.Popen) -> None:
+        self.web = psutil.Process(web.pid)
+        self.samples: list[tuple[float, float, float]] = []
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self.loop, daemon=True)
+
+    @staticmethod
+    def postgres() -> list[psutil.Process]:
+        return [p for p in psutil.process_iter(["name"]) if p.info["name"] == "postgres.exe"]
+
+    def loop(self) -> None:
+        time.sleep(2)  # el proceso hijo de la web aparece después de arrancar
+        groups = {
+            "web": [self.web, *self.web.children(recursive=True)],
+            "pg": self.postgres(),
+        }
+        for process in groups["web"] + groups["pg"]:
+            _cpu(process)
+        while not self.stop.wait(1):
+            web = sum(_cpu(process) for process in groups["web"])
+            pg = sum(_cpu(process) for process in groups["pg"])
+            # En Windows el python del venv lanza otro proceso: se suma la memoria de los dos
+            memory = sum(_rss(process) for process in groups["web"])
+            self.samples.append((web, pg, memory))
+
+    def __enter__(self) -> "Usage":
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.stop.set()
+        self.thread.join(timeout=5)
+
+    def summary(self) -> dict[str, float]:
+        if not self.samples:
+            return {"cpu_web_media": 0, "cpu_web_max": 0, "cpu_pg_media": 0, "ram_web_max_mb": 0}
+        web, pg, memory = zip(*self.samples, strict=True)
+        return {
+            "cpu_web_media": round(sum(web) / len(web)),
+            "cpu_web_max": round(max(web)),
+            "cpu_pg_media": round(sum(pg) / len(pg)),
+            "ram_web_max_mb": round(max(memory)),
+        }
 
 
 def connect(url: URL, database: str) -> psycopg.Connection:
@@ -78,8 +149,10 @@ def prepare(server: psycopg.Connection, url: URL, volume: int) -> str:
     return database
 
 
-def measure(url: URL, users: int, seconds: int, work: Path) -> dict[str, dict[str, str]]:
-    """Levanta web y worker, corre Locust y devuelve sus filas por nombre de pedido."""
+def measure(
+    url: URL, users: int, seconds: int, work: Path, profile: str
+) -> tuple[dict[str, dict[str, str]], dict[str, float]]:
+    """Levanta web y worker, corre Locust y devuelve sus filas por pedido y el uso de recursos."""
     env = environment(url, RUN_DATABASE)
     processes = []
     log = (work / "servidor.log").open("wb")
@@ -95,29 +168,32 @@ def measure(url: URL, users: int, seconds: int, work: Path) -> dict[str, dict[st
                 break
             except OSError:
                 time.sleep(1)
-        subprocess.run(
-            [
-                PYTHON,
-                "-m",
-                "locust",
-                "-f",
-                "scripts/carga/locustfile.py",
-                "--headless",
-                "--users",
-                str(users),
-                "--spawn-rate",
-                "10",
-                "--run-time",
-                f"{seconds}s",
-                "--host",
-                f"http://127.0.0.1:{PORT}",
-                "--csv",
-                str(work / "locust"),
-                "--only-summary",
-            ],
-            env=env,
-            capture_output=True,
-        )
+        usage = Usage(processes[0])
+        with usage:
+            subprocess.run(
+                [
+                    PYTHON,
+                    "-m",
+                    "locust",
+                    "-f",
+                    "scripts/carga/locustfile.py",
+                    *PROFILES[profile],
+                    "--headless",
+                    "--users",
+                    str(users),
+                    "--spawn-rate",
+                    "10",
+                    "--run-time",
+                    f"{seconds}s",
+                    "--host",
+                    f"http://127.0.0.1:{PORT}",
+                    "--csv",
+                    str(work / "locust"),
+                    "--only-summary",
+                ],
+                env=env,
+                capture_output=True,
+            )
     finally:
         for process in processes:
             process.terminate()
@@ -127,7 +203,8 @@ def measure(url: URL, users: int, seconds: int, work: Path) -> dict[str, dict[st
     if len(failures) > 1:
         print("  fallos:", " | ".join(failures[1:6]), flush=True)
     with (work / "locust_stats.csv").open(encoding="utf-8") as file:
-        return {f"{row['Type']} {row['Name']}".strip(): row for row in csv.DictReader(file)}
+        rows = {f"{row['Type']} {row['Name']}".strip(): row for row in csv.DictReader(file)}
+    return rows, usage.summary()
 
 
 def main() -> None:
@@ -136,6 +213,7 @@ def main() -> None:
     parser.add_argument("--usuarios", type=int, nargs="+", default=[10, 25, 50])
     parser.add_argument("--segundos", type=int, default=60)
     parser.add_argument("--salida", type=Path, required=True)
+    parser.add_argument("--perfil", choices=PROFILES, default="mixto")
     args = parser.parse_args()
 
     url = make_url(get_settings().database_url)
@@ -155,7 +233,7 @@ def main() -> None:
                 server.execute(f"DROP DATABASE IF EXISTS {RUN_DATABASE} WITH (FORCE)")
                 server.execute(f"CREATE DATABASE {RUN_DATABASE} TEMPLATE {base}")
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
-                    rows = measure(url, users, args.segundos, Path(work))
+                    rows, usage = measure(url, users, args.segundos, Path(work), args.perfil)
                 for name, row in rows.items():
                     record = {
                         "tickets": volume,
@@ -169,12 +247,16 @@ def main() -> None:
                         "p99_ms": row["99%"],
                         "pedidos_s": round(float(row["Requests/s"]), 1),
                     }
-                    (summary if name == "Aggregated" else detail).append(record)
+                    if name == "Aggregated":
+                        summary.append(record | usage)
+                    else:
+                        detail.append(record)
                 total = summary[-1]
                 print(
                     f"{volume:>6} tickets {users:>3} usuarios: {total['pedidos']} pedidos, "
                     f"{total['fallos']} fallos, p95 {total['p95_ms']} ms, "
-                    f"p99 {total['p99_ms']} ms, {total['pedidos_s']} pedidos/s",
+                    f"p99 {total['p99_ms']} ms, {total['pedidos_s']} pedidos/s, "
+                    f"CPU web {total['cpu_web_media']} %",
                     flush=True,
                 )
         server.execute(f"DROP DATABASE IF EXISTS {RUN_DATABASE} WITH (FORCE)")
