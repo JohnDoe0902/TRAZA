@@ -139,6 +139,7 @@ TRAZA corre en https://traza-fisi.duckdns.org sobre una máquina Ubuntu de Azure
 bash scripts/servidor/preparar.sh             # una vez: Docker, firewall y swap
 bash scripts/servidor/desplegar.sh            # revisa el .env, trae cambios y levanta todo
 bash scripts/servidor/restaurar.sh --probar   # prueba que la última copia se restaura
+bash scripts/servidor/simular_fallo.sh estado # simulacro de fallos con worker, telegram o gemini
 ```
 
 ## Demo del ciclo completo

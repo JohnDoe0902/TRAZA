@@ -1,0 +1,8 @@
+# Simulacro de Gemini caído (D-73). Lo usa scripts/servidor/simular_fallo.sh
+# El worker busca la API de Gemini en 192.0.2.1 que nadie responde y clasifica con reglas
+# Solo tiene sentido cuando el clasificador del .env es Gemini
+
+services:
+  worker:
+    extra_hosts:
+      - "generativelanguage.googleapis.com:192.0.2.1"

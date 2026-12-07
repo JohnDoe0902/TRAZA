@@ -1,0 +1,101 @@
+# Evidencias de las pruebas de fallos
+
+Qué hace TRAZA cuando algo de afuera falla. Cubre RNF-03 (la gestión de tickets no depende de la IA ni de Telegram) y RNF-10 (reintentos limitados y registrados). En el servidor se repite con fallos de verdad lo que piden CP-06, CP-10 y CP-11. Cada resultado indica el comando que lo produjo.
+
+- **Parte A:** pruebas automáticas en la laptop el 07/12/2026
+- **Parte B:** simulacro en el servidor el 11/12/2026 con la v2.0-rc. Sus resultados se anotan ese día
+- **Base del código:** rama `feature/pruebas-fallos` sobre `main` en el commit `a08b8bf`
+- **Entorno de la parte A:** Windows 11 con Docker Desktop, PostgreSQL 16 en Docker y la base de pruebas `traza_test`
+
+## Qué se espera de cada fallo
+
+| Fallo | Cómo se provoca | Qué debe pasar |
+|---|---|---|
+| Worker caído | `docker compose stop worker` | La solicitud se registra igual y espera en la cola. `/health` pasa a `degraded` después de 60 s sin latido y Kuma avisa por Telegram. Cuando vuelve el worker la cola se vacía |
+| Telegram caído | El worker y el bot buscan `api.telegram.org` en 192.0.2.1 que nadie responde (D-73) | El ticket sigue su camino. Cada aviso se reintenta con esperas de 1, 2, 4 y 8 minutos sin figurar como enviado. Si Telegram vuelve el aviso sale solo. Si no vuelve en unos 15 minutos queda `FAILED` y se alerta al administrador |
+| IA caída o sin cuota | El worker busca la API de Gemini en 192.0.2.1 | Se clasifica con reglas y queda `CLASSIFICATION_FALLBACK` con el motivo |
+
+## 1. Pruebas automáticas (parte A)
+
+```powershell
+python -m pytest tests/acceptance/test_providers_down.py tests/integration/test_telegram_failures.py tests/unit/test_telegram_client.py tests/unit/test_docker_files.py -v
+```
+
+| Prueba | Qué comprueba | Resultado |
+|---|---|---|
+| `test_rnf03_con_la_ia_telegram_y_el_worker_caidos_el_ticket_no_se_pierde` | Con todo caído la solicitud se registra por la web y `/health` marca `degraded`. Cuando vuelve el worker se clasifica con reglas por `timeout` y se asigna. Los 2 avisos quedan en reintento y ninguno figura como enviado. Cuando Telegram vuelve salen una sola vez y la cola queda vacía | Aprobada |
+| `test_rnf10_reintentos_limitados_y_registrados` | Usa el cliente real de Telegram con respuestas 429, 500 y timeout. Cada intento queda en la bitácora y en el trabajo con su error y sin el token. Son 5 intentos con esperas de 1, 2, 4 y 8 minutos. En el quinto el aviso queda `FAILED` con una alerta al administrador y después no se le vuelve a pedir nada a Telegram | Aprobada (3 casos) |
+| `test_rnf10_429_y_timeout_se_pueden_reintentar` | El cliente marca el 429 y el timeout como fallas que se pueden reintentar y el mensaje no trae el token | Aprobada (2 casos) |
+| `test_sin_simulacro_ningun_servicio_cambia_direcciones` | El compose normal del servidor no tiene direcciones falsas | Aprobada |
+| `test_el_corte_de_telegram_solo_toca_al_worker_y_al_bot` | El compose del corte solo cambia a dónde va `api.telegram.org` en el worker y el bot. Comando, variables y `.env` quedan iguales | Aprobada |
+| `test_el_corte_de_gemini_solo_toca_al_worker` | Lo mismo con la API de Gemini y solo en el worker | Aprobada |
+| `test_el_script_usa_los_mismos_cortes` | El script y los compose usan la misma IP y esa IP está reservada para documentación | Aprobada |
+
+Se suman a las pruebas que ya cubrían cada fallo por separado: CP-06 (IA con timeout), CP-10 (falla definitiva), CP-11 (falla temporal) y `/health` con el worker detenido o la base caída.
+
+Batería completa en esta rama: **713 aprobadas, 0 fallidas** en 41,9 s con 97 % de cobertura en `backend/`. `ruff check .` y `ruff format --check .` sin observaciones. `shellcheck` sin observaciones en los 5 scripts.
+
+### Cómo se comprobó el corte de red
+
+Antes de usar el script se probó el corte en un proyecto de Docker desechable con el mismo `extra_hosts`:
+
+| Paso | Resultado |
+|---|---|
+| Cómo guarda Docker el corte | `api.telegram.org:192.0.2.1` |
+| Pedido a `https://api.telegram.org` con el corte y 5 s de espera | `wget: download timed out` a los 6 s |
+| Recrear el contenedor sin el compose del corte | Queda sin `extra_hosts` |
+
+## 2. Simulacro en el servidor (parte B)
+
+Antes de empezar:
+
+- La v2.0-rc está desplegada con `NOTIFICATION_PROVIDER=telegram` y el bot encendido
+- Hay una cuenta de solicitante con su Telegram vinculado
+- Es antes del piloto porque cada fallo es de verdad para quien use TRAZA en ese momento
+
+Cada fallo se apaga antes de empezar el siguiente. En otra terminal deja corriendo esto que muestra `/health` con la hora UTC cada 15 segundos. Con eso se miden los tiempos:
+
+```bash
+bash scripts/servidor/simular_fallo.sh vigilar
+```
+
+### 2.1 Worker caído (10 min)
+
+1. `bash scripts/servidor/simular_fallo.sh worker on`
+2. Registra una solicitud desde la web y otra con `/nueva` en Telegram
+3. Espera la alerta de Kuma en tu Telegram
+4. `bash scripts/servidor/simular_fallo.sh worker off`
+5. Revisa que las dos solicitudes se clasifiquen y que lleguen sus avisos
+
+### 2.2 Telegram caído un rato corto (10 min)
+
+1. `bash scripts/servidor/simular_fallo.sh telegram on`
+2. Registra una solicitud desde la web
+3. Mira los reintentos con `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f worker`
+4. Después de 2 o 3 reintentos y antes de los 15 minutos corre `bash scripts/servidor/simular_fallo.sh telegram off`
+5. El aviso llega solo en el siguiente reintento a lo más 8 minutos después
+
+### 2.3 Telegram caído más de 15 minutos (20 min)
+
+Igual que el anterior pero se espera a que pasen los 5 intentos. El aviso queda `FAILED`, `/health` cuenta un trabajo fallido y aparece la alerta al administrador. El ticket sigue intacto. Al final `telegram off`.
+
+### 2.4 Gemini sin respuesta (10 min)
+
+Solo cuando el proveedor de Gemini esté en `main` y el `.env` del servidor lo use:
+
+1. `bash scripts/servidor/simular_fallo.sh gemini on`
+2. Registra una solicitud
+3. Revisa en la bitácora que se clasificó con reglas y que tiene `CLASSIFICATION_FALLBACK`
+4. `bash scripts/servidor/simular_fallo.sh gemini off`
+
+Una cuota agotada de verdad (429) no se puede provocar sin gastar la cuota. En el servidor se prueba Gemini sin respuesta y el 429 queda para la prueba automática de CP-24 con un cliente falso.
+
+### Resultados
+
+| Fallo | Qué se mide | Resultado |
+|---|---|---|
+| Worker caído | Tiempo hasta `degraded` y hasta la alerta de Kuma | Pendiente (11/12) |
+| Worker caído | Solicitudes registradas sin worker y sus avisos al volver | Pendiente (11/12) |
+| Telegram caído corto | Reintentos en los registros y aviso entregado al volver | Pendiente (11/12) |
+| Telegram caído largo | Aviso `FAILED`, un trabajo fallido en `/health` y alerta al administrador | Pendiente (11/12) |
+| Gemini sin respuesta | Clasificación por reglas y `CLASSIFICATION_FALLBACK` | Pendiente hasta tener el proveedor de Gemini |

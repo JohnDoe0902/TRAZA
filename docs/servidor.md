@@ -178,6 +178,21 @@ Kuma revisa TRAZA cada minuto y avisa por Telegram si algo falla. Su panel se ab
 
 Kuma corre en la misma máquina. Si se apaga la máquina entera Kuma se apaga con ella y no puede avisar.
 
+## 8. Simulacro de fallos
+
+Sirve para probar que TRAZA aguanta cuando algo falla (RNF-03 y RNF-10). Hazlo antes del piloto porque cada fallo es de verdad para quien use el sistema en ese momento. No toca el `.env` ni los tokens (D-73).
+
+```bash
+bash scripts/servidor/simular_fallo.sh vigilar        # en otra terminal: /health con la hora cada 15 s
+bash scripts/servidor/simular_fallo.sh worker on      # detiene el worker
+bash scripts/servidor/simular_fallo.sh telegram on    # el worker y el bot dejan de llegar a Telegram
+bash scripts/servidor/simular_fallo.sh gemini on      # el worker deja de llegar a Gemini
+bash scripts/servidor/simular_fallo.sh telegram off   # cada fallo se apaga con off
+bash scripts/servidor/simular_fallo.sh estado         # qué fallo está activo
+```
+
+Se simula un fallo a la vez. Si uno queda encendido `estado` lo muestra y `desplegar.sh` también lo apaga porque vuelve a levantar todo sin el corte. Los pasos de cada simulacro y sus resultados están en [`evidencias/pruebas_de_fallos.md`](evidencias/pruebas_de_fallos.md).
+
 ## Costo
 
 La B2ats_v2 y el disco P6 entran en los servicios gratis de Azure for Students. La IP pública puede descontar unos 3 o 4 US$ al mes del crédito. Revisa **Cost Management** al día siguiente de crear la máquina. Si el crédito se acaba la máquina se apaga y no se cobra nada a ninguna tarjeta. Al terminar el curso borra el grupo `traza-rg` completo y no queda nada gastando.
