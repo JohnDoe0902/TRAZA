@@ -36,6 +36,7 @@ docker compose up -d --build                   # todo en Docker: base, migracion
 bash scripts/servidor/desplegar.sh             # servidor con HTTPS (Caddy + DuckDNS), docs/servidor.md
 bash scripts/servidor/restaurar.sh --probar    # restaura la última copia en una base aparte (CP-29)
 python -m backend.scripts.try_classifier       # prueba manual del clasificador configurado
+python -m ml.evaluate                          # mide reglas y Gemini con ml/data/tickets_v2.csv
 pytest                                         # todas las pruebas
 pytest tests/unit -q                           # solo unitarias
 pytest --cov                                   # pruebas con cobertura
