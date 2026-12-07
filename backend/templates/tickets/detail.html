@@ -170,6 +170,10 @@
           {% if ticket.reopen_count %}
           <dt class="col-6">Reaperturas</dt><dd class="col-6">{{ ticket.reopen_count }}</dd>
           {% endif %}
+          {% if ticket.escalated_at %}
+          <dt class="col-6">Escalado</dt>
+          <dd class="col-6"><span class="badge text-bg-danger">Escalado</span> {{ ticket.escalated_at | local_datetime }}</dd>
+          {% endif %}
         </dl>
       </div>
     </div>

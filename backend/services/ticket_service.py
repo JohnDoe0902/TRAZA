@@ -8,6 +8,7 @@ from enum import StrEnum
 from sqlalchemy.orm import Session
 
 from backend.core.clock import utcnow
+from backend.core.config import get_settings
 from backend.core.errors import (
     BusinessRuleViolation,
     ConcurrencyConflict,
@@ -164,7 +165,7 @@ def transition(
         details["reason"] = reason
     if to_status == TicketStatus.REABIERTO:
         details["reopen_number"] = ticket.reopen_count
-    return audit_service.record_event(
+    event = audit_service.record_event(
         db,
         ticket=ticket,
         event_type=rule.status_event,
@@ -174,6 +175,31 @@ def transition(
         correlation_id=correlation_id,
         details=details,
     )
+    if to_status == TicketStatus.REABIERTO:
+        _escalate_if_needed(db, ticket, correlation_id)
+    return event
+
+
+def _escalate_if_needed(db: Session, ticket: Ticket, correlation_id: uuid.UUID) -> None:
+    """Escala el ticket al alcanzar ESCALATE_AFTER_REOPENS reaperturas (A-3, CP-19, D-64).
+
+    Escalar no es un estado nuevo: el ticket sigue en REABIERTO y queda marcado con
+    `escalated_at` y el evento TICKET_ESCALATED, una sola vez por ticket. Va en la misma
+    transacción que la reapertura (regla 3).
+    """
+    threshold = get_settings().escalate_after_reopens
+    if ticket.escalated_at is not None or ticket.reopen_count < threshold:
+        return
+    ticket.escalated_at = utcnow()
+    audit_service.record_event(
+        db,
+        ticket=ticket,
+        event_type=EventType.TICKET_ESCALATED,
+        actor=None,
+        correlation_id=correlation_id,
+        details={"reopen_count": ticket.reopen_count, "threshold": threshold},
+    )
+    # A-3b: aquí se avisará a los administradores con alert_service.alert_admins (B-1).
 
 
 # --- Alta y consulta -------------------------------------------------------------------------

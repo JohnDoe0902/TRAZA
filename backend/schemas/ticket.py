@@ -55,6 +55,7 @@ class TicketOut(BaseModel):
     updated_at: datetime
     first_response_at: datetime | None
     closed_at: datetime | None
+    escalated_at: datetime | None
 
 
 class VersionIn(BaseModel):

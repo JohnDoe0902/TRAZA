@@ -171,6 +171,11 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
             if details.get("review_required"):
                 text += ". Requiere revisión humana"
             return text
+        case EventType.TICKET_ESCALATED:
+            return (
+                f"Se reabrió {details.get('reopen_count')} veces: "
+                "queda marcado para seguimiento del administrador"
+            )
         case EventType.CLASSIFICATION_FALLBACK:
             return FALLBACK_REASONS.get(details.get("reason"), str(details.get("reason")))
         case EventType.CLASSIFICATION_VALIDATED:
