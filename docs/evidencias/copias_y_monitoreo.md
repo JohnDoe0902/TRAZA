@@ -173,3 +173,23 @@ La primera copia `traza-20261207-071238.dump` pesa 832 bytes y no tiene datos. `
 | Tablas con datos según `pg_restore --list` | 0 | 10 |
 
 La copia de antes pesa lo mismo que la primera del servidor. La prueba `test_la_primera_copia_espera_a_las_migraciones` revisa que el compose del servidor mantenga esa espera.
+
+## 10. La copia se intenta otra vez si la base no responde
+
+- **Fecha de la medición:** 07/12/2026
+- **Base del código:** rama `feature/manual-instalacion` sobre `main` en el commit `a08b8bf`
+- **Entorno:** la laptop con la base de Docker. `backup.sh` corre en un contenedor `postgres:16-alpine` aparte como el servicio del servidor. Los reintentos van cada 1 s para que la prueba sea corta. En el servidor van cada 60 s
+
+```powershell
+python -m pytest tests/integration/test_backup_restore.py -v
+```
+
+| Prueba | Qué comprueba | Resultado |
+|---|---|---|
+| `test_la_copia_se_intenta_otra_vez_si_la_base_aun_no_responde` | La base aparece después del primer intento como al reiniciar la máquina. Sale `La copia falló`, luego `Intento 2 de 5 en 1 s` y al final `Copia lista` con un solo archivo | Aprobada |
+| `test_la_copia_se_rinde_al_llegar_al_limite_de_intentos` | Con la base caída hace 2 intentos y escribe `Sin copia en este ciclo después de 2 intentos` sin dejar archivos | Aprobada |
+| `test_los_reintentos_deben_ser_numeros_mayores_que_cero` | `BACKUP_RETRIES=0` y `BACKUP_RETRY_SECONDS=0` terminan con código 2 y un mensaje claro | Aprobada (2 casos) |
+
+Las 6 pruebas del archivo pasan en 14 s y la batería completa queda en **707 aprobadas, 0 fallidas**. `shellcheck` sobre `backup.sh` sigue sin observaciones.
+
+La primera versión de estas pruebas corría el script dentro del contenedor de la base. Al cortar el `sleep` con `timeout` el proceso quedaba colgado de PostgreSQL y PostgreSQL se reiniciaba entero (`server process was terminated by signal 15` en su registro). Por eso ahora corren en un contenedor aparte. La base local se recuperó sola sin perder datos.

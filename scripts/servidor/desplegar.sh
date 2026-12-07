@@ -40,6 +40,14 @@ if [[ "$(env_value NOTIFICATION_PROVIDER)" == "telegram" ]]; then
     [[ "$(env_value COMPOSE_PROFILES)" == *telegram* ]] \
         || echo "    Aviso: sin COMPOSE_PROFILES=telegram el bot no arranca y nadie podrá vincularse."
 fi
+# Con Gemini y sin clave el worker no arranca aunque la web responda. Por eso se revisa antes
+if [[ "$(env_value CLASSIFIER_PROVIDER)" == "gemini" ]]; then
+    [[ -n "$(env_value GEMINI_API_KEY)" ]] || fail "CLASSIFIER_PROVIDER=gemini pero falta GEMINI_API_KEY."
+    # Sin la línea se usa el modelo por defecto. Si la línea está vacía el worker tampoco arranca
+    if grep -qE "^GEMINI_MODEL=" .env && [[ -z "$(env_value GEMINI_MODEL)" ]]; then
+        fail "GEMINI_MODEL está vacía. Pon gemini-3.5-flash-lite o borra esa línea."
+    fi
+fi
 domain="$(env_value DOMAIN)"
 echo "    Dominio: ${domain}"
 

@@ -64,7 +64,8 @@ backend/
 migrations/            # Alembic
 scripts/               # arranque y cierre de la demo en Windows
 tests/unit/ tests/integration/ tests/acceptance/
-docs/                  # especificacion.md, decisiones.md, demo.md, evidencias/
+docs/                  # especificacion.md, decisiones.md, demo.md, servidor.md,
+                       # manual_instalacion.md, evidencias/
 ```
 
 Flujo de dependencias: `api` → `services` → `repositories` → `models`. Los routers no tocan la base de datos directamente. Los servicios no importan clientes HTTP externos: usan los adaptadores de `integrations/` a través de una interfaz (Protocol).
