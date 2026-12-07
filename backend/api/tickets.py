@@ -4,7 +4,6 @@ from fastapi import APIRouter, status
 
 from backend.api.deps import CurrentUser, DbSession
 from backend.models.enums import ConfirmationSource, EventType, Priority, TicketStatus
-from backend.repositories import event_repository
 from backend.schemas.ticket import (
     AssignIn,
     ClassificationIn,
@@ -18,6 +17,7 @@ from backend.schemas.ticket import (
 )
 from backend.services import (
     assignment_service,
+    audit_service,
     classification_service,
     confirmation_service,
     ticket_service,
@@ -54,7 +54,7 @@ def list_events(
 ) -> list[EventOut]:
     """Bitácora del ticket en orden cronológico, filtrable por tipo (RF-17)."""
     ticket = ticket_service.get_ticket_for_user(db, user, code)
-    events = event_repository.list_for_ticket(db, ticket.id, event_type=type)
+    events = audit_service.events_visible_to(db, user, ticket, event_type=type)
     return [EventOut.model_validate(event) for event in events]
 
 

@@ -15,7 +15,7 @@ from backend.core.errors import (
     NotAuthorized,
     NotFound,
 )
-from backend.core.permissions import ensure_can_view_ticket, ticket_scope_for
+from backend.core.permissions import can_view_ticket, ensure_can_view_ticket, ticket_scope_for
 from backend.models import OutboxJob, Ticket, TicketEvent, User
 from backend.models.enums import EventType, JobType, MessageType, Priority, Role, TicketStatus
 from backend.repositories import outbox_repository, ticket_repository, user_repository
@@ -249,10 +249,17 @@ def list_tickets_for_user(
 
 
 def get_ticket_for_user(db: Session, user: User, public_code: str) -> Ticket:
-    """Detalle de un ticket con permiso por objeto: acceso indebido → 403."""
+    """Detalle de un ticket con permiso por objeto: acceso indebido → 403 y ACCESS_DENIED.
+
+    Todas las rutas que reciben un código de ticket (API y web) pasan por aquí, así que el
+    intento queda registrado venga de donde venga (A-2). Un código inexistente da 404 sin
+    evento: no hay ticket en cuya bitácora anotarlo.
+    """
     ticket = ticket_repository.get_by_code(db, public_code.upper())
     if ticket is None:
         raise NotFound(f"No existe el ticket {public_code}.")
+    if not can_view_ticket(user, ticket):
+        audit_service.record_access_denied(db, ticket=ticket, user=user)
     ensure_can_view_ticket(user, ticket)
     return ticket
 

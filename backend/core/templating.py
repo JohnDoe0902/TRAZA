@@ -193,6 +193,9 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
             return f"Intento {details.get('attempt')}: {details.get('error_code')}"
         case EventType.ADMIN_ALERT:
             return ALERT_REASONS.get(details.get("reason"), str(details.get("reason")))
+        case EventType.ACCESS_DENIED:
+            role = ROLE_LABELS.get(details.get("actor_role"), "usuario").lower()
+            return f"Un {role} intentó ver este ticket sin permiso (respuesta 403)"
         case _:
             return ""
 

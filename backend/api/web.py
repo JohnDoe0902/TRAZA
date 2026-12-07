@@ -30,11 +30,12 @@ from backend.models.enums import (
     TicketStatus,
     Urgency,
 )
-from backend.repositories import classification_repository, event_repository, user_repository
+from backend.repositories import classification_repository, user_repository
 from backend.schemas.errors import field_errors_es
 from backend.schemas.ticket import ResolveIn, TicketCreate
 from backend.services import (
     assignment_service,
+    audit_service,
     auth_service,
     classification_service,
     confirmation_service,
@@ -180,7 +181,7 @@ def new_ticket_submit(
 @router.get("/tickets/{code}", response_class=HTMLResponse)
 def ticket_detail_page(request: Request, code: str, user: CurrentUser, db: DbSession) -> Response:
     ticket = ticket_service.get_ticket_for_user(db, user, code)
-    events = event_repository.list_for_ticket(db, ticket.id)
+    events = audit_service.events_visible_to(db, user, ticket)
     actions = ticket_service.available_actions(ticket, user)
     user_ids = {e.actor_id for e in events if e.actor_id}
     user_ids |= {e.safe_details_json.get("technician_id") for e in events} - {None}
