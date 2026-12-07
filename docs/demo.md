@@ -76,6 +76,9 @@ Un Telegram va con una sola cuenta. Para cambiarla: entrar con la cuenta vieja �
 7. Abrir `http://localhost:8000/health`: estado de la base, del worker y de la cola.
 8. Desde el Telegram del solicitante escribir `/nueva` al bot, responder los tres pasos y pulsar **Registrar**. El ticket aparece en la web con su código.
 9. Escribir `/mis_tickets` al bot: muestra el ticket recién registrado con su estado.
+10. En el servidor mostrar que sin Gemini no se pierde nada. Correr `bash scripts/servidor/simular_fallo.sh gemini on` y registrar una solicitud. Unos 15 segundos después ya está clasificada con reglas y su bitácora muestra `CLASSIFICATION_FALLBACK`. Al terminar correr `bash scripts/servidor/simular_fallo.sh gemini off`.
+
+Para el paso 10 no sirve borrar `GEMINI_API_KEY` del `.env`. Sin clave el worker no arranca y la solicitud se queda en `PENDIENTE`. El simulacro deja la clave como está y solo impide que el worker llegue a Gemini (D-76).
 
 ## 6. Cerrar la demo
 
