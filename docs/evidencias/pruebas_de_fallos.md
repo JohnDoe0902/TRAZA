@@ -45,6 +45,25 @@ Antes de usar el script se probó el corte en un proyecto de Docker desechable c
 | Pedido a `https://api.telegram.org` con el corte y 5 s de espera | `wget: download timed out` a los 6 s |
 | Recrear el contenedor sin el compose del corte | Queda sin `extra_hosts` |
 
+### Fallas definitivas de Telegram (D-90)
+
+Se agregaron el 07/12/2026 en la rama `feature/telegram-fallas-permanentes` con `main` al día en `b2be34e`. Si Telegram dice que el chat no existe o que la persona bloqueó al bot el aviso ya no espera 15 minutos de reintentos.
+
+```powershell
+python -m pytest tests/integration/test_telegram_failures.py tests/unit/test_telegram_client.py tests/unit/test_outbox_retry.py tests/unit/test_event_labels.py -v
+```
+
+| Prueba | Qué comprueba | Resultado |
+|---|---|---|
+| `test_d90_chat_inexistente_o_bot_bloqueado_falla_al_primer_intento_con_a6` | Telegram contesta 400 «chat not found» o 403 «bot was blocked by the user». El aviso queda `FAILED` en el primer intento con su error y sin el token. El administrador recibe el A6 por Telegram en la siguiente vuelta del worker y ese aviso no se vuelve a pedir | Aprobada (2 casos) |
+| `test_rnf10_reintentos_limitados_y_registrados[401]` | Un 401 (token mal configurado) se reintenta 5 veces igual que el 429, el 500 y el timeout | Aprobada |
+| `test_d90_sin_telegram_vinculado_el_aviso_falla_al_primer_intento` | Si el solicitante desvincula su Telegram antes del envío el aviso falla al primer intento sin llamar a Telegram | Aprobada |
+| `test_d90_los_demas_rechazos_se_reintentan` | El cliente deja como reintentables el 401, el 404, otro 400 y otro 403 | Aprobada (4 casos) |
+| `test_d90_un_error_desconocido_se_reintenta` | El outbox solo corta los reintentos con un `retryable = False` explícito. Un error sin esa marca se reintenta | Aprobada (5 casos) |
+| `test_d90_una_falla_definitiva_no_dice_que_agoto_los_reintentos` | La bitácora no dice «agotó sus reintentos» cuando falló al primer intento | Aprobada |
+
+Con el código anterior fallan 8 de estas pruebas: las 2 de fallas definitivas, la de Telegram sin vincular, la de la bitácora y los 4 rechazos que deben reintentarse. `test_outbox_retry.py` ni carga porque `is_permanent` no existía. El caso 401 del worker ya pasaba porque antes todo se reintentaba y queda para cuidar que siga así. Batería completa en esta rama: **841 aprobadas, 0 fallidas** en 69,3 s con 97 % de cobertura en `backend/`. `ruff check .` y `ruff format --check .` sin observaciones.
+
 ## 2. Simulacro en el servidor (parte B)
 
 Antes de empezar:

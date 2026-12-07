@@ -58,17 +58,27 @@ def safe_error(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}"[:LAST_ERROR_MAX_LENGTH]
 
 
+def is_permanent(error: BaseException) -> bool:
+    """El error avisa que reintentar no sirve. Si no dice nada se reintenta (D-90)."""
+    # Solo cuenta un False explícito. Así un error desconocido nunca corta los reintentos
+    return getattr(error, "retryable", True) is False
+
+
 def mark_failed_attempt(db: Session, job_id: int, error: BaseException, now: datetime) -> None:
-    """Reintento con espera exponencial; al agotar los intentos → FAILED + ADMIN_ALERT."""
+    """Reintento con espera exponencial; al agotar los intentos → FAILED + ADMIN_ALERT.
+
+    Un error definitivo (`retryable = False`) pasa a FAILED en este mismo intento.
+    """
     job = outbox_repository.get(db, job_id)
     if job is None:
         return
     max_attempts = get_settings().outbox_max_attempts
+    permanent = is_permanent(error)
     with atomic(db):
         job.attempts += 1
         job.last_error = safe_error(error)
         job.started_at = None
-        if job.attempts < max_attempts:
+        if job.attempts < max_attempts and not permanent:
             job.status = JobStatus.PENDING
             job.next_run_at = now + backoff_for(job.attempts)
             return
@@ -80,7 +90,7 @@ def mark_failed_attempt(db: Session, job_id: int, error: BaseException, now: dat
             )
         ticket = ticket_repository.get_by_id(db, job.ticket_id) if job.ticket_id else None
         if ticket is not None:
-            _alert_admin(db, ticket, job)
+            _alert_admin(db, ticket, job, permanent=permanent)
 
 
 def _correlation_of(job: OutboxJob) -> uuid.UUID:
@@ -88,7 +98,7 @@ def _correlation_of(job: OutboxJob) -> uuid.UUID:
     return uuid.UUID(correlation) if correlation else uuid.uuid4()
 
 
-def _alert_admin(db: Session, ticket: Ticket, job: OutboxJob) -> None:
+def _alert_admin(db: Session, ticket: Ticket, job: OutboxJob, *, permanent: bool) -> None:
     # Si lo que falló fue un envío el admin ya recibe el A6. Un A10 más sería repetir
     alert_service.alert_admins(
         db,
@@ -99,6 +109,7 @@ def _alert_admin(db: Session, ticket: Ticket, job: OutboxJob) -> None:
             "job_id": job.id,
             "job_type": job.job_type.value,
             "attempts": job.attempts,
+            "permanent": permanent,
         },
         notify=job.job_type != JobType.SEND_NOTIFICATION,
     )
