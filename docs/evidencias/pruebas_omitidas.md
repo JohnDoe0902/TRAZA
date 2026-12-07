@@ -1,6 +1,6 @@
 # Las 39 pruebas omitidas
 
-Medido el 07/12/2026 en la rama `feature/cierre-integrante-c-fabrizio`. Resultado local: **804 aprobadas, 39 omitidas, 1 falla esperada** (D-89), cobertura 97 %.
+Medido el 07/12/2026 en la rama `feature/cierre-integrante-c-fabrizio`, con `main` en `1759c4c` integrado. Resultado local: **821 aprobadas, 39 omitidas, 1 falla esperada** (D-89), cobertura 97 %.
 
 | Grupo | Pruebas | Motivo local | Dónde sí se ejecutan |
 |---|---:|---|---|

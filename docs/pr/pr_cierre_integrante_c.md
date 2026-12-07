@@ -10,10 +10,10 @@
 - Documentos: diseño de C-7, propuesta de D-89, pruebas omitidas, matriz y guía de defensa.
 
 ## Qué no cambia
-No toca `backend/`, las migraciones ni la especificación. D-89 **no** está implementada.
+No toca `backend/`, las migraciones ni la especificación. D-89 **no** está implementada. Mis decisiones quedan como D-91 y D-92, porque D-90 ya entró con el PR #23.
 
 ## Pruebas
-- `pytest`: 804 aprobadas, 39 omitidas (sin Docker en el equipo), 1 falla esperada; cobertura 97 %.
+- `pytest` con `main` integrado (`1759c4c`): 821 aprobadas, 39 omitidas (sin Docker en el equipo), 1 falla esperada; cobertura 97 %.
 - `ruff check` y `ruff format --check`: limpios.
 - `alembic`: cabeza `0004`; sube, baja y sube; sin diferencias con los modelos.
 

@@ -42,7 +42,7 @@ La hoja de ruta (12.4) pide tres cosas: `rules_service` que lea la matriz y los 
 
 | Tema | Resultado | Evidencia |
 |---|---|---|
-| Pruebas | 804 aprobadas, 39 omitidas, 1 falla esperada (D-89); cobertura 97 %; `ruff check` y `ruff format --check` limpios | `pruebas_omitidas.md` |
+| Pruebas | 821 aprobadas (con `main` en `1759c4c` integrado), 39 omitidas, 1 falla esperada (D-89); cobertura 97 %; `ruff check` y `ruff format --check` limpios | `pruebas_omitidas.md` |
 | Migraciones | Sube, baja y sube; `alembic check` sin diferencias; cabeza `0004` | `pruebas_omitidas.md` |
 | Flujo de observabilidad | 7 de 7 comprobaciones, local, con 1 pedido real a Gemini | `flujo_observabilidad/resumen.md` |
 | Memoria en las pruebas de carga | Corregida y repetible: mediana 125 MB; pico 446 MB por argon2 | `rendimiento_panel.md` |
