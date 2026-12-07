@@ -1,0 +1,76 @@
+# Servidor 24/7 con HTTPS (B-10). Se usa encima del docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# o con scripts/servidor/desplegar.sh, que además revisa el .env.
+# Desde internet solo se llega a Caddy por 80 y 443. La base y la web quedan adentro.
+
+services:
+  db:
+    # La base no se publica fuera del servidor
+    ports: !reset []
+
+  web:
+    environment:
+      APP_ENV: production
+    ports: !reset []
+    # Caddy es el único que le habla a la web. Así se confía en sus encabezados de https
+    command:
+      - uvicorn
+      - backend.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --proxy-headers
+      - --forwarded-allow-ips=*
+
+  worker:
+    environment:
+      APP_ENV: production
+
+  bot:
+    environment:
+      APP_ENV: production
+
+  migrate:
+    environment:
+      APP_ENV: production
+
+  caddy:
+    image: caddy:2
+    container_name: traza-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Falta DOMAIN en el .env, por ejemplo traza-fisi.duckdns.org}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Aquí guarda los certificados. Si se borra los vuelve a pedir
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+  # Mantiene el subdominio de DuckDNS apuntando a la IP del servidor
+  duckdns:
+    image: curlimages/curl:8.17.0
+    container_name: traza-duckdns
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    command:
+      - sh
+      - -c
+      - >-
+        while true; do
+        curl -fsS -o /dev/null "https://www.duckdns.org/update?domains=$${DUCKDNS_SUBDOMAIN}&token=$${DUCKDNS_TOKEN}&ip="
+        && echo "DuckDNS al día" || echo "DuckDNS no respondió";
+        sleep 300; done
+
+volumes:
+  caddy-data:
+  caddy-config:

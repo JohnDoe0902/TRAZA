@@ -131,6 +131,15 @@ docker compose stop web worker bot  # apaga la app y deja la base
 
 Usa Docker o `iniciar_demo.cmd`, no los dos a la vez: chocarían en el puerto y en el bot. Las claves nunca entran a la imagen, llegan desde el `.env` al arrancar (D-69).
 
+### Servidor 24/7 con HTTPS
+
+En una máquina Ubuntu (por ejemplo Oracle Cloud Always Free) TRAZA queda detrás de Caddy, que saca el certificado HTTPS solo, con un subdominio gratis de DuckDNS. Solo Caddy queda abierto a internet. La guía paso a paso está en [`docs/servidor.md`](docs/servidor.md).
+
+```bash
+bash scripts/servidor/preparar.sh    # una vez: Docker, firewall y swap
+bash scripts/servidor/desplegar.sh   # revisa el .env, trae cambios y levanta todo
+```
+
 ## Demo del ciclo completo
 
 1. Como `solicitante1`, registra una solicitud en **Nueva solicitud**.

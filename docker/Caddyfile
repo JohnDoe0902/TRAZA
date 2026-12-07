@@ -1,0 +1,20 @@
+# Caddy recibe todo el tráfico y saca el certificado HTTPS solo con Let's Encrypt.
+# DOMAIN sale del .env del servidor. Por ejemplo traza-fisi.duckdns.org
+{$DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy web:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
