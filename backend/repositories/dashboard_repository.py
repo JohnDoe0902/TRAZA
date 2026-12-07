@@ -6,7 +6,7 @@ Las que reciben `where` se limitan a los tickets que cumplen esas condiciones.
 from collections.abc import Sequence
 from datetime import date, datetime
 
-from sqlalchemy import ColumnElement, Float, Row, cast, func, select
+from sqlalchemy import ColumnElement, Float, Row, Select, cast, func, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from backend.models import Classification, Notification, Ticket, TicketEvent
@@ -36,6 +36,14 @@ def ticket_conditions(
         (category, lambda: Ticket.category == category),
     )
     return [condition() for value, condition in candidates if value is not None]
+
+
+def _of_tickets(query: Select, ticket_id: InstrumentedAttribute, where: Where) -> Select:
+    """Une con tickets solo si hay filtros: sin ellos la clave foránea ya basta y la unión
+    obliga a PostgreSQL a buscar cada ticket (medido en D-88)."""
+    if not where:
+        return query
+    return query.join(Ticket, Ticket.id == ticket_id).where(*where)
 
 
 def count_tickets_by(db: Session, column: InstrumentedAttribute, where: Where = ()) -> dict:
@@ -89,12 +97,11 @@ def first_created_at(db: Session) -> datetime | None:
 
 
 def count_classifications_by_provider(db: Session, where: Where = ()) -> dict:
-    query = (
-        select(Classification.provider, func.count(Classification.id))
-        .join(Ticket, Ticket.id == Classification.ticket_id)
-        .where(*where)
-        .group_by(Classification.provider)
-    )
+    query = _of_tickets(
+        select(Classification.provider, func.count(Classification.id)),
+        Classification.ticket_id,
+        where,
+    ).group_by(Classification.provider)
     return {provider: total for provider, total in db.execute(query).all()}
 
 
@@ -118,11 +125,10 @@ def classifications_of_reviewed_tickets(db: Session, where: Where = ()) -> Seque
     return db.execute(query).all()
 
 
-def _fallbacks_of(provider: str, where: Where) -> list[ColumnElement[bool]]:
+def _fallbacks_of(provider: str) -> list[ColumnElement[bool]]:
     return [
         TicketEvent.event_type == EventType.CLASSIFICATION_FALLBACK,
         TicketEvent.safe_details_json["failed_provider"].astext == provider,
-        *where,
     ]
 
 
@@ -130,12 +136,12 @@ def count_fallbacks_by_reason(db: Session, provider: str, where: Where = ()) -> 
     """Filas (motivo, total, por cuota) de las veces que ese proveedor cayó a reglas."""
     details = TicketEvent.safe_details_json
     reason = details["reason"].astext.label("reason")
-    query = (
-        select(reason, func.count(TicketEvent.id), func.count(details["quota"].astext))
-        .join(Ticket, Ticket.id == TicketEvent.ticket_id)
-        .where(*_fallbacks_of(provider, where))
-        .group_by(reason)
+    query = _of_tickets(
+        select(reason, func.count(TicketEvent.id), func.count(details["quota"].astext)),
+        TicketEvent.ticket_id,
+        where,
     )
+    query = query.where(*_fallbacks_of(provider)).group_by(reason)
     return db.execute(query).all()
 
 
@@ -150,7 +156,7 @@ def recent_fallbacks(db: Session, provider: str, limit: int, where: Where = ()) 
             TicketEvent.correlation_id,
         )
         .join(Ticket, Ticket.id == TicketEvent.ticket_id)
-        .where(*_fallbacks_of(provider, where))
+        .where(*_fallbacks_of(provider), *where)
         .order_by(TicketEvent.id.desc())
         .limit(limit)
     )
@@ -165,7 +171,7 @@ def ai_calls_by_model(db: Session, provider: str, where: Where = ()) -> Sequence
     def total(key: str) -> ColumnElement:
         return func.coalesce(func.sum(cast(ai[key].astext, Float)), 0)
 
-    query = (
+    query = _of_tickets(
         select(
             model,
             func.count(TicketEvent.id),
@@ -173,15 +179,14 @@ def ai_calls_by_model(db: Session, provider: str, where: Where = ()) -> Sequence
             total("input_tokens"),
             total("output_tokens"),
             total("total_tokens"),
-        )
-        .join(Ticket, Ticket.id == TicketEvent.ticket_id)
-        .where(
-            TicketEvent.event_type == EventType.TICKET_CLASSIFIED,
-            ai["provider"].astext == provider,
-            *where,
-        )
-        .group_by(model)
+        ),
+        TicketEvent.ticket_id,
+        where,
     )
+    query = query.where(
+        TicketEvent.event_type == EventType.TICKET_CLASSIFIED,
+        ai["provider"].astext == provider,
+    ).group_by(model)
     return db.execute(query).all()
 
 
@@ -189,28 +194,24 @@ def ai_latency(db: Session, provider: str, where: Where = ()) -> Row:
     """(media, P50, P95, P99) en milisegundos. Todo None si no hay llamadas registradas."""
     ai = TicketEvent.safe_details_json["ai"]
     latency = cast(ai["latency_ms"].astext, Float)
-    query = (
+    query = _of_tickets(
         select(
             func.avg(latency),
             *(func.percentile_cont(share).within_group(latency) for share in (0.5, 0.95, 0.99)),
-        )
-        .select_from(TicketEvent)
-        .join(Ticket, Ticket.id == TicketEvent.ticket_id)
-        .where(
-            TicketEvent.event_type == EventType.TICKET_CLASSIFIED,
-            ai["provider"].astext == provider,
-            *where,
-        )
+        ).select_from(TicketEvent),
+        TicketEvent.ticket_id,
+        where,
+    )
+    query = query.where(
+        TicketEvent.event_type == EventType.TICKET_CLASSIFIED,
+        ai["provider"].astext == provider,
     )
     return db.execute(query).one()
 
 
 def count_failed_notifications(db: Session, where: Where = ()) -> int:
-    query = (
-        select(func.count(Notification.id))
-        .join(Ticket, Ticket.id == Notification.ticket_id)
-        .where(Notification.status == NotificationStatus.FAILED, *where)
-    )
+    query = _of_tickets(select(func.count(Notification.id)), Notification.ticket_id, where)
+    query = query.where(Notification.status == NotificationStatus.FAILED)
     return db.scalar(query) or 0
 
 

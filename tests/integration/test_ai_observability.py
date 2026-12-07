@@ -9,6 +9,7 @@ from backend.integrations.gemini_provider import GeminiProvider
 from backend.integrations.openai_provider import OpenAIClassificationOutput
 from backend.models import Ticket
 from backend.models.enums import Category, EventType, Impact, Urgency
+from backend.repositories import dashboard_repository as repository
 from backend.services import ai_metrics_service, classification_service
 from backend.workers.process_outbox import drain
 from tests.helpers import (
@@ -127,3 +128,24 @@ def test_comparacion_cuenta_lo_que_el_administrador_cambio(db: Session, actors: 
 
     assert (gemini.provider, gemini.classifications) == ("gemini", 3)
     assert (gemini.reviewed, gemini.corrected) == (2, 1)
+
+
+def test_con_filtro_las_cifras_de_la_ia_solo_cuentan_esos_tickets(
+    db: Session, actors: Actors
+) -> None:
+    kept = classify(db, actors, UsageClient(parsed=OUTPUT, model="gemini-falso-3"))
+    classify(db, actors, UsageClient(parsed=OUTPUT, model="gemini-falso-3"))
+    dropped = classify(db, actors, FakeGeminiClient(error=openai_timeout()))
+    only_kept = [Ticket.id == kept.id]
+
+    every = ai_metrics_service.metrics(db)
+    filtered = ai_metrics_service.metrics(db, only_kept)
+    by_provider = repository.count_classifications_by_provider(db, only_kept)
+
+    assert (every.classifications, every.fallbacks, every.measured_calls) == (2, 1, 3)
+    assert (filtered.classifications, filtered.fallbacks, filtered.measured_calls) == (1, 0, 1)
+    assert filtered.total_tokens == 130 and filtered.recent_errors == ()
+    assert sum(by_provider.values()) == 1
+    assert repository.count_failed_notifications(db, [Ticket.id == dropped.id]) == 0
+    # Pasar el conteo ya hecho da lo mismo que dejar que lo calcule
+    assert ai_metrics_service.metrics(db, only_kept, by_provider) == filtered

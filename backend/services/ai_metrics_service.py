@@ -65,9 +65,14 @@ def _rounded(value: float | None) -> float | None:
     return None if value is None else round(float(value))
 
 
-def metrics(db: Session, where: repository.Where = ()) -> AIMetrics:
+def metrics(
+    db: Session, where: repository.Where = (), by_provider: dict | None = None
+) -> AIMetrics:
+    """`by_provider` evita repetir el conteo si quien llama ya lo tiene (panel)."""
     gemini = ClassificationProvider.GEMINI
-    answered = repository.count_classifications_by_provider(db, where).get(gemini, 0)
+    if by_provider is None:
+        by_provider = repository.count_classifications_by_provider(db, where)
+    answered = by_provider.get(gemini, 0)
     fallbacks = repository.count_fallbacks_by_reason(db, gemini.value, where)
     failed = sum(total for _, total, _ in fallbacks)
     calls = repository.ai_calls_by_model(db, gemini.value, where)
@@ -98,9 +103,12 @@ def metrics(db: Session, where: repository.Where = ()) -> AIMetrics:
     )
 
 
-def comparison(db: Session, where: repository.Where = ()) -> Sequence[ClassifierComparison]:
+def comparison(
+    db: Session, where: repository.Where = (), totals: dict | None = None
+) -> Sequence[ClassifierComparison]:
     """Cada clasificador automático y cuánto lo corrigió el administrador."""
-    totals = repository.count_classifications_by_provider(db, where)
+    if totals is None:
+        totals = repository.count_classifications_by_provider(db, where)
     automatic: dict[int, tuple] = {}
     manual: dict[int, tuple] = {}
     for ticket_id, provider, *values in repository.classifications_of_reviewed_tickets(db, where):

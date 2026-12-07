@@ -158,7 +158,7 @@ def metrics(
     categories = repository.count_tickets_by(db, Ticket.category, where)
     providers = repository.count_classifications_by_provider(db, where)
     jobs = outbox_repository.count_by_status(db)
-    ai = ai_metrics_service.metrics(db, where)
+    ai = ai_metrics_service.metrics(db, where, providers)
 
     def count(*conditions) -> int:
         return repository.count_tickets(db, *where, *conditions)
@@ -211,7 +211,7 @@ def metrics(
         ),
         daily=_daily(db, filters, now),
         ai=ai,
-        classifiers=ai_metrics_service.comparison(db, where),
+        classifiers=ai_metrics_service.comparison(db, where, providers),
     )
 
 
