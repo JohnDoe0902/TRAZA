@@ -11,8 +11,9 @@ Create Date: 2026-12-07
 - rooms: aulas de cada facultad para el QR (A-10). El código no se repite en una facultad.
 - attachments: datos de los adjuntos de un ticket (A-11). El archivo va en el disco.
 
-Quedan fuera las tablas de reglas, plazos, horario, feriados y sesiones de Telegram de la
-hoja de ruta: nadie las va a usar antes del congelamiento (D-93).
+Las reglas y los plazos por facultad van en la 0006 (D-94). Quedan fuera el horario, los
+feriados y las sesiones de Telegram de la hoja de ruta: nadie los va a usar antes del
+congelamiento (D-93).
 
 El downgrade falla si ya hay un superadmin, porque borrarlo sería perder datos.
 """
