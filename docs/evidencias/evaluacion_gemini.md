@@ -34,7 +34,7 @@ Necesita `GEMINI_API_KEY` en `.env`. Si una corrida se corta (cuota, red, Ctrl+C
 ## Auditoría del dataset
 200 solicitudes: ACCESOS 33, HARDWARE 42, OTROS 25, REDES 33, SEGURIDAD 28 y SOFTWARE 39. Sin textos ni títulos repetidos, sin pares casi iguales, sin correos ni teléfonos, sin los textos del seed y sin los ejemplos del pedido. El detalle está en `auditoria_dataset.md`.
 
-41 solicitudes quedan para que el equipo las revise. Los motivos más frecuentes: Gemini no coincide en la categoría (20) y OTROS que mencionan equipos o programas (16). **Las etiquetas se redactaron con ayuda de IA y nadie del equipo las revisó todavía**: todas las cifras son preliminares hasta esa revisión.
+41 solicitudes quedan para que el equipo las revise (procedimiento en `revision_etiquetas.md`). Los motivos más frecuentes: Gemini no coincide en la categoría (20) y OTROS que mencionan equipos o programas (16). **Las etiquetas se redactaron con ayuda de IA y nadie del equipo las revisó todavía**: todas las cifras son preliminares hasta esa revisión.
 
 ## Resultados reales: los 200 casos
 Modelo `gemini-3.5-flash-lite`, instrucciones en uso (v1), sin ejemplos. Filas 1 a 100 el 07/12/2026 a las 14:34; filas 101 a 200 el 07/12/2026 desde las 15:05 (reanudación).

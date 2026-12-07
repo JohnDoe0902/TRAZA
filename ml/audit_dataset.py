@@ -166,10 +166,22 @@ def audit(rows: Sequence[evaluate.Row], examples: Sequence[evaluate.Row]) -> dic
     }
 
 
+def _filled_by_hand(path: Path) -> dict[str, tuple[str, str]]:
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        return {
+            line["clave"]: (line["decision_equipo"], line["etiqueta_corregida"])
+            for line in csv.DictReader(file)
+            if line["decision_equipo"] or line["etiqueta_corregida"]
+        }
+
+
 def write_review(
     rows: Sequence[evaluate.Row], result: dict, disagreements: dict[str, str], path: Path
 ) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
+    filled = _filled_by_hand(path)
     count = 0
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
@@ -206,8 +218,7 @@ def write_review(
                     row.labels["urgency"],
                     "; ".join(reasons),
                     disagreements.get(row.key, ""),
-                    "",
-                    "",
+                    *filled.get(row.key, ("", "")),
                 )
             )
     return count
@@ -262,8 +273,8 @@ def report(
         "",
         "## Etiquetas para validación humana",
         "",
-        f"{reviewed} solicitudes quedan en `ml/data/revision_humana.csv`, con las columnas "
-        "`decision_equipo` y `etiqueta_corregida` vacías.",
+        f"{reviewed} solicitudes quedan en `ml/data/revision_humana.csv`. Se revisan con "
+        "`python -m ml.review_dataset revisar` (ver `docs/evidencias/revision_etiquetas.md`).",
         "",
     ]
     reasons = Counter(_group(flag) for flags in result["flags"].values() for flag in flags)
@@ -282,6 +293,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--salida", type=Path, default=REPORT)
     parser.add_argument("--gemini", type=Path, default=evaluate.CHECKPOINTS / "gemini-base.jsonl")
     args = parser.parse_args(argv)
+    # Al redirigir la salida en Windows, cp1252 no tiene todos los símbolos
+    sys.stdout.reconfigure(errors="replace")
 
     rows = evaluate.load_rows(args.datos)
     examples = evaluate.load_rows(evaluate.EXAMPLES)
