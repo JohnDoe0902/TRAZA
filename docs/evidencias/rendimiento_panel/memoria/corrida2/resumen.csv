@@ -1,0 +1,4 @@
+tickets,usuarios,pedido,pedidos,fallos,media_ms,p50_ms,p95_ms,p99_ms,pedidos_s,cpu_web_media,cpu_web_max,cpu_pg_media,ram_web_mediana_mb,ram_web_max_mb
+1000,10,Aggregated,310,0,40,28,160,319,5.2,7,16,7,124,124
+1000,25,Aggregated,755,0,40,28,140,290,12.6,23,405,18,125,126
+1000,50,Aggregated,1463,0,46,30,170,310,24.5,49,390,10,128,446
