@@ -16,7 +16,12 @@ from backend.core.errors import (
     NotAuthorized,
     NotFound,
 )
-from backend.core.permissions import can_view_ticket, ensure_can_view_ticket, ticket_scope_for
+from backend.core.permissions import (
+    can_view_ticket,
+    ensure_can_view_ticket,
+    ensure_role,
+    ticket_scope_for,
+)
 from backend.models import OutboxJob, Ticket, TicketEvent, User
 from backend.models.enums import EventType, JobType, MessageType, Priority, Role, TicketStatus
 from backend.repositories import outbox_repository, ticket_repository, user_repository
@@ -288,6 +293,14 @@ def get_ticket_for_user(db: Session, user: User, public_code: str) -> Ticket:
         audit_service.record_access_denied(db, ticket=ticket, user=user)
     ensure_can_view_ticket(user, ticket)
     return ticket
+
+
+def admin_inbox(
+    db: Session, admin: User, filters: ticket_repository.InboxFilters
+) -> Sequence[Ticket]:
+    """Bandeja del administrador (A-4): todos los tickets, lo urgente primero."""
+    ensure_role(admin, Role.ADMIN)
+    return ticket_repository.list_for_inbox(db, filters)
 
 
 # --- Atención técnica ------------------------------------------------------------------------

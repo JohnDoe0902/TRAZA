@@ -1,11 +1,12 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Exists, and_, exists, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Exists, and_, case, exists, or_, select
+from sqlalchemy.orm import Session, selectinload
 
 from backend.models import Confirmation, Ticket, TicketEvent, ticket_code_seq
-from backend.models.enums import EventType, Priority, TicketStatus
+from backend.models.enums import Category, EventType, Priority, TicketStatus
 
 
 def next_code_number(db: Session) -> int:
@@ -48,6 +49,66 @@ def list_tickets(
     if review_required is not None:
         query = query.where(Ticket.review_required.is_(review_required))
     return db.scalars(query.order_by(Ticket.created_at.desc(), Ticket.id.desc())).all()
+
+
+@dataclass(frozen=True)
+class InboxFilters:
+    """Filtros de la bandeja del administrador. Los valores vacíos no filtran."""
+
+    status: TicketStatus | None = None
+    priority: Priority | None = None
+    category: Category | None = None
+    technician_id: int | None = None
+    unassigned: bool = False
+    escalated: bool = False
+    sla_breached: bool = False
+    review_required: bool = False
+
+
+# Orden de urgencia de la bandeja: crítica primero, sin clasificar al final
+_PRIORITY_RANK = case(
+    {Priority.CRITICA: 0, Priority.ALTA: 1, Priority.MEDIA: 2, Priority.BAJA: 3},
+    value=Ticket.priority,
+    else_=4,
+)
+
+
+def list_for_inbox(db: Session, filters: InboxFilters) -> Sequence[Ticket]:
+    """Tickets de la bandeja, lo que pide atención primero.
+
+    Orden: abiertos antes que cerrados; dentro de ellos, escalados, luego con plazo vencido,
+    luego por prioridad y por fecha (más reciente primero). Trae solicitante y técnico en
+    la misma consulta para no hacer una por fila.
+    """
+    query = select(Ticket).options(
+        selectinload(Ticket.requester), selectinload(Ticket.assigned_technician)
+    )
+    if filters.status is not None:
+        query = query.where(Ticket.status == filters.status)
+    if filters.priority is not None:
+        query = query.where(Ticket.priority == filters.priority)
+    if filters.category is not None:
+        query = query.where(Ticket.category == filters.category)
+    if filters.unassigned:
+        query = query.where(Ticket.assigned_technician_id.is_(None))
+    elif filters.technician_id is not None:
+        query = query.where(Ticket.assigned_technician_id == filters.technician_id)
+    if filters.escalated:
+        query = query.where(Ticket.escalated_at.is_not(None))
+    if filters.sla_breached:
+        query = query.where(Ticket.sla_breached_at.is_not(None))
+    if filters.review_required:
+        query = query.where(Ticket.review_required.is_(True))
+    return db.scalars(
+        query.order_by(
+            Ticket.status == TicketStatus.CERRADO,
+            Ticket.escalated_at.is_(None),
+            Ticket.sla_breached_at.is_(None),
+            _PRIORITY_RANK,
+            Ticket.created_at.desc(),
+            Ticket.id.desc(),
+        )
+    ).all()
 
 
 def list_sla_due(db: Session, cutoffs: Mapping[Priority, datetime]) -> Sequence[Ticket]:
