@@ -45,6 +45,13 @@ def _cpu(process: psutil.Process) -> float:
         return 0.0
 
 
+def _rss(process: psutil.Process) -> float:
+    try:
+        return process.memory_info().rss / 2**20
+    except psutil.Error:
+        return 0.0
+
+
 class Usage:
     """Muestrea cada segundo la CPU y la memoria de la web y de PostgreSQL."""
 
@@ -59,6 +66,7 @@ class Usage:
         return [p for p in psutil.process_iter(["name"]) if p.info["name"] == "postgres.exe"]
 
     def loop(self) -> None:
+        time.sleep(2)  # el proceso hijo de la web aparece después de arrancar
         groups = {
             "web": [self.web, *self.web.children(recursive=True)],
             "pg": self.postgres(),
@@ -68,10 +76,8 @@ class Usage:
         while not self.stop.wait(1):
             web = sum(_cpu(process) for process in groups["web"])
             pg = sum(_cpu(process) for process in groups["pg"])
-            try:
-                memory = self.web.memory_info().rss / 2**20
-            except psutil.Error:
-                memory = 0.0
+            # En Windows el python del venv lanza otro proceso: se suma la memoria de los dos
+            memory = sum(_rss(process) for process in groups["web"])
             self.samples.append((web, pg, memory))
 
     def __enter__(self) -> "Usage":
