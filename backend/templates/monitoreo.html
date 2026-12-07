@@ -1,171 +1,59 @@
 {% extends "base.html" %}
 {% block title %}Monitoreo{% endblock %}
 {% block content %}
-<div class="mb-3">
-  <h1 class="h3 mb-0">Monitoreo</h1>
-  <p class="small text-body-secondary mb-0">
-    Actualizado el {{ metrics.generated_at | local_datetime("%d/%m/%Y %H:%M:%S") }} ·
-    se refresca cada {{ refresh_seconds }} segundos
-  </p>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0 me-auto">Monitoreo</h1>
+  <span id="estado-carga" class="small text-body-secondary d-none" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Actualizando…
+  </span>
 </div>
 
-<div class="row g-2 mb-2">
-  {% for label, value, note in tiles %}
-  <div class="col-6 col-md-4 col-lg-2">
-    <div class="card shadow-sm h-100">
-      <div class="card-body py-2">
-        <div class="small text-body-secondary">{{ label }}</div>
-        <div class="stat-value">{{ value }}</div>
-        <div class="small text-body-secondary">{{ note }}</div>
-      </div>
-    </div>
+<form id="filtros" class="row g-2 align-items-end mb-3" method="get" action="/monitoreo">
+  <div class="col-6 col-md-3 col-lg-2">
+    <label class="form-label small mb-1" for="desde">Desde</label>
+    <input class="form-control form-control-sm" type="date" id="desde" name="desde"
+           value="{{ filters.date_from or '' }}">
   </div>
-  {% endfor %}
-</div>
-
-<div class="row g-2 mb-3">
-  {% for label, value in rates %}
-  <div class="col-6 col-lg-3">
-    <div class="card shadow-sm h-100">
-      <div class="card-body py-2">
-        <div class="small text-body-secondary">{{ label }}</div>
-        <div class="stat-value">{{ value }}</div>
-      </div>
-    </div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <label class="form-label small mb-1" for="hasta">Hasta</label>
+    <input class="form-control form-control-sm" type="date" id="hasta" name="hasta"
+           value="{{ filters.date_to or '' }}">
   </div>
-  {% endfor %}
-</div>
-
-<div class="card shadow-sm mb-3">
-  <div class="card-header fw-semibold">Alertas activas</div>
-  {% if alerts %}
-  <ul class="list-group list-group-flush">
-    {% for alert in alerts %}
-    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
-      <span class="badge text-bg-danger">{{ alert.count }}</span>
-      <span>{{ alert.title }}</span>
-      {% for code in alert.ticket_codes %}
-      <a class="font-monospace small" href="/tickets/{{ code }}">{{ code }}</a>
+  <div class="col-6 col-md-3 col-lg-2">
+    <label class="form-label small mb-1" for="prioridad">Prioridad</label>
+    <select class="form-select form-select-sm" id="prioridad" name="prioridad">
+      <option value="">Todas</option>
+      {% for value, label in priorities.items() %}
+      <option value="{{ value.value }}" {% if filters.priority == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
-      {% if alert.ticket_codes and alert.count > alert.ticket_codes | length %}
-      <span class="small text-body-secondary">y más</span>
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <div class="card-body text-body-secondary">Sin alertas.</div>
-  {% endif %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <label class="form-label small mb-1" for="categoria">Categoría</label>
+    <select class="form-select form-select-sm" id="categoria" name="categoria">
+      <option value="">Todas</option>
+      {% for value, label in categories.items() %}
+      <option value="{{ value.value }}" {% if filters.category == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-lg-4 d-flex gap-2">
+    <button class="btn btn-primary btn-sm" type="submit">Filtrar</button>
+    <a class="btn btn-outline-secondary btn-sm" href="/monitoreo">Limpiar</a>
+    <a class="btn btn-outline-secondary btn-sm ms-auto" id="exportar" href="{{ export_url }}">Exportar CSV</a>
+  </div>
+</form>
+
+<div id="error-carga" class="alert alert-warning py-2 d-none" role="alert">
+  No se pudo actualizar. Se muestran las últimas cifras recibidas.
 </div>
 
-<div class="row g-3">
-  {% for chart in bar_charts %}
-  <div class="col-md-6">
-    <div class="card shadow-sm h-100">
-      <div class="card-header fw-semibold">{{ chart.title }}</div>
-      <div class="card-body">
-        <div class="chart-box">
-          <canvas id="{{ chart.id }}" role="img" aria-label="{{ chart.title }}">
-            {% for label in chart.labels %}{{ label }}: {{ chart["values"][loop.index0] }}. {% endfor %}
-          </canvas>
-        </div>
-      </div>
-    </div>
-  </div>
-  {% endfor %}
-
-  <div class="col-md-6">
-    <div class="card shadow-sm h-100">
-      <div class="card-header fw-semibold">Clasificaciones por proveedor</div>
-      <div class="card-body">
-        {% if providers %}
-        <div class="row align-items-center g-3">
-          <div class="col-sm-7">
-            <div class="chart-box">
-              <canvas id="por-proveedor" role="img" aria-label="Clasificaciones por proveedor"></canvas>
-            </div>
-          </div>
-          <ul class="col-sm-5 list-unstyled mb-0">
-            {% for item in providers %}
-            <li class="d-flex align-items-center gap-2 mb-1">
-              <span class="chart-key" style="background: {{ item.color }}"></span>
-              <span>{{ item.label }}</span>
-              <span class="ms-auto fw-semibold">{{ item.value }}</span>
-            </li>
-            {% endfor %}
-          </ul>
-        </div>
-        {% else %}
-        <p class="text-body-secondary mb-0">Todavía no hay clasificaciones.</p>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-6">
-    <div class="card shadow-sm h-100">
-      <div class="card-header fw-semibold">Uso de Gemini</div>
-      {% if gemini %}
-      <ul class="list-group list-group-flush">
-        {% for label, value in gemini %}
-        <li class="list-group-item d-flex gap-2">
-          <span>{{ label }}</span>
-          <span class="ms-auto fw-semibold">{{ value }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="card-body text-body-secondary">Todavía no se ha usado Gemini.</div>
-      {% endif %}
-    </div>
-  </div>
+<div id="panel" data-refresh="{{ refresh_seconds }}">
+  {% include "monitoreo_panel.html" %}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
         integrity="sha256-3jFXc0VLYHa2OZC/oFzlFVo39xmSyH17tfmi6mmGl+8="
         crossorigin="anonymous"></script>
-<script>
-  // Si el CDN no carga, las cifras de arriba siguen visibles
-  if (window.Chart) {
-    Chart.defaults.animation = false;
-    Chart.defaults.maintainAspectRatio = false;
-
-    for (const chart of {{ bar_charts | tojson }}) {
-      new Chart(document.getElementById(chart.id), {
-        type: "bar",
-        data: {
-          // El valor va en la etiqueta para leerlo sin pasar el cursor
-          labels: chart.labels.map((label, i) => `${label} · ${chart.values[i]}`),
-          datasets: [{ data: chart.values, backgroundColor: "#257de0", borderRadius: 4, maxBarThickness: 18 }],
-        },
-        options: {
-          indexAxis: "y",
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { beginAtZero: true, ticks: { precision: 0 } },
-            y: { grid: { display: false } },
-          },
-        },
-      });
-    }
-
-    const providers = {{ providers | tojson }};
-    if (providers.length) {
-      new Chart(document.getElementById("por-proveedor"), {
-        type: "doughnut",
-        data: {
-          labels: providers.map((item) => item.label),
-          datasets: [{
-            data: providers.map((item) => item.value),
-            backgroundColor: providers.map((item) => item.color),
-            borderColor: "#ffffff",
-            borderWidth: 2,
-          }],
-        },
-        options: { cutout: "62%", plugins: { legend: { display: false } } },
-      });
-    }
-  }
-  setTimeout(() => window.location.reload(), {{ refresh_seconds * 1000 }});
-</script>
+<script src="{{ url_for('static', path='js/monitoreo.js') }}"></script>
 {% endblock %}
