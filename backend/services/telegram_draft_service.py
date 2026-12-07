@@ -115,6 +115,7 @@ NOT_REQUESTER_TEXT = (
 ROLE_NAMES = {
     Role.TECHNICIAN: "técnico",
     Role.ADMIN: "administrador",
+    Role.SUPERADMIN: "superadministrador",
     Role.REQUESTER: "solicitante",
 }
 

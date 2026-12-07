@@ -5,6 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.models.base import Base, CommonColumnsMixin, str_enum, tz_datetime
 from backend.models.enums import Category, Impact, Priority, TicketStatus, Urgency
+from backend.models.unit import Unit
 from backend.models.user import User
 
 # Fuente del número del código público (RN-02). Se crea en la migración inicial.
@@ -48,6 +49,7 @@ class Ticket(CommonColumnsMixin, Base):
 
     requester: Mapped[User] = relationship(foreign_keys=[requester_id])
     assigned_technician: Mapped[User | None] = relationship(foreign_keys=[assigned_technician_id])
+    unit: Mapped[Unit] = relationship()
 
     # Bloqueo optimista (sección 8.2): cada UPDATE exige la versión leída y la incrementa.
     __mapper_args__ = {"version_id_col": version}

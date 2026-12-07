@@ -15,16 +15,18 @@ from backend.models.enums import EventType, Role, TicketStatus
 from backend.services.ticket_service import TRANSITIONS, validate_transition
 
 S = TicketStatus
-REQUESTER = User(id=1, role=Role.REQUESTER)
-TECHNICIAN = User(id=2, role=Role.TECHNICIAN)
-OTHER_TECHNICIAN = User(id=3, role=Role.TECHNICIAN)
-ADMIN = User(id=4, role=Role.ADMIN)
+UNIT = 1
+REQUESTER = User(id=1, role=Role.REQUESTER, unit_id=UNIT)
+TECHNICIAN = User(id=2, role=Role.TECHNICIAN, unit_id=UNIT)
+OTHER_TECHNICIAN = User(id=3, role=Role.TECHNICIAN, unit_id=UNIT)
+ADMIN = User(id=4, role=Role.ADMIN, unit_id=UNIT)
 SYSTEM = None
 
 
 def make_ticket(status: TicketStatus, **overrides: object) -> Ticket:
     values: dict[str, object] = {
         "status": status,
+        "unit_id": UNIT,
         "requester_id": REQUESTER.id,
         "assigned_technician_id": TECHNICIAN.id,
         "resolution_text": "Solución aplicada",

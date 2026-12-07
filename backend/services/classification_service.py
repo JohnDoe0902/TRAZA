@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from backend.core.errors import ConcurrencyConflict, InvalidState
-from backend.core.permissions import ensure_role
+from backend.core.permissions import ensure_admin, ensure_can_view_ticket
 from backend.integrations.base import (
     ClassificationExample,
     ClassificationProvider,
@@ -30,7 +30,6 @@ from backend.models.enums import (
     EventType,
     Impact,
     JobType,
-    Role,
     TicketStatus,
     Urgency,
 )
@@ -275,7 +274,8 @@ def validate_classification(
     La prioridad se recalcula con la matriz (regla 4) y la revisión pendiente se levanta. Si el
     ticket sigue sin asignar, se encola la asignación automática que RN-04 había frenado.
     """
-    ensure_role(admin, Role.ADMIN)
+    ensure_admin(admin)
+    ensure_can_view_ticket(admin, ticket)
     if ticket.status == TicketStatus.CERRADO:
         raise InvalidState("No se puede reclasificar un ticket cerrado.")
     if expected_version is not None and expected_version != ticket.version:

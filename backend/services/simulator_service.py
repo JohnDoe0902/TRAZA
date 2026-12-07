@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.config import get_settings
 from backend.core.errors import BusinessRuleViolation, NotAuthorized, NotFound
+from backend.core.permissions import can_view_unit, is_admin, visible_unit_ids
 from backend.models import Notification, Ticket, User
 from backend.models.enums import (
     ConfirmationAnswer,
@@ -14,7 +15,6 @@ from backend.models.enums import (
     MessageType,
     NotificationChannel,
     NotificationStatus,
-    Role,
     TicketStatus,
 )
 from backend.repositories import notification_repository, ticket_repository, user_repository
@@ -36,17 +36,25 @@ def ensure_enabled() -> None:
 
 
 def visible_recipients(db: Session, viewer: User) -> Sequence[User]:
-    """El admin ve los chats de todos los usuarios con WhatsApp; los demás, solo el propio."""
-    if viewer.role == Role.ADMIN:
-        users = user_repository.list_requesters_with_opt_in(db)
-        technicians = [u for u in user_repository.list_active_technicians(db) if u.whatsapp_opt_in]
+    """El admin ve los chats de los usuarios con WhatsApp de su facultad (el superadmin, de
+    todas); los demás, solo el propio."""
+    if is_admin(viewer):
+        units = visible_unit_ids(viewer)
+        users = user_repository.list_requesters_with_opt_in(db, units)
+        technicians = [
+            u for u in user_repository.list_active_technicians(db, units) if u.whatsapp_opt_in
+        ]
         return [*users, *technicians]
     return [viewer] if viewer.whatsapp_opt_in else []
 
 
 def ensure_can_view_chat(viewer: User, recipient: User) -> None:
-    if viewer.role != Role.ADMIN and viewer.id != recipient.id:
+    if viewer.id == recipient.id:
+        return
+    if not is_admin(viewer) or recipient.unit_id is None:
         raise NotAuthorized("Solo puedes ver tu propio chat.")
+    if not can_view_unit(viewer, recipient.unit_id):
+        raise NotAuthorized("Ese usuario es de otra facultad.")
 
 
 def chat_for(db: Session, recipient: User) -> list[ChatMessage]:

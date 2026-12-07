@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, Response
 from backend.api.deps import CurrentUser, DbSession
 from backend.api.page_helpers import parse_enum, pop_flash
 from backend.core.clock import utcnow
+from backend.core.permissions import visible_unit_ids
 from backend.core.templating import templates
 from backend.models.enums import Category, Priority, TicketStatus
 from backend.repositories import user_repository
@@ -65,7 +66,7 @@ def admin_inbox_page(
             "tickets": tickets,
             "filters": filters,
             "technician_value": request.query_params.get("tecnico", ""),
-            "technicians": user_repository.list_active_technicians(db),
+            "technicians": user_repository.list_active_technicians(db, visible_unit_ids(user)),
             # Tickets en los que el admin puede asignar o reasignar (no cerrados ni en espera)
             "assignable": {
                 t.id for t in tickets if ticket_service.available_actions(t, user).can_assign

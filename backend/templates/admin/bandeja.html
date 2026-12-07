@@ -84,6 +84,7 @@
       <thead class="table-light">
         <tr>
           <th scope="col">Código</th>
+          {% if user.role == Role.SUPERADMIN %}<th scope="col">Facultad</th>{% endif %}
           <th scope="col">Título</th>
           <th scope="col">Solicitante</th>
           <th scope="col">Estado</th>
@@ -100,6 +101,7 @@
           <td class="font-monospace text-nowrap">
             <a href="/tickets/{{ ticket.public_code }}">{{ ticket.public_code }}</a>
           </td>
+          {% if user.role == Role.SUPERADMIN %}<td class="small">{{ ticket.unit.code }}</td>{% endif %}
           <td>
             {{ ticket.title }}
             {% if ticket.escalated_at %}<span class="badge text-bg-danger ms-1">Escalado</span>{% endif %}
@@ -129,7 +131,7 @@
         </tr>
         {% if ticket.id in assignable %}
         <tr class="collapse" id="asignar-{{ ticket.id }}">
-          <td colspan="9" class="bg-body-tertiary">
+          <td colspan="{{ 10 if user.role == Role.SUPERADMIN else 9 }}" class="bg-body-tertiary">
             <form method="post" action="/tickets/{{ ticket.public_code }}/asignar" class="row g-2 align-items-end">
               <input type="hidden" name="version" value="{{ ticket.version }}">
               <input type="hidden" name="volver" value="{{ return_path }}">

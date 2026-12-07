@@ -138,7 +138,10 @@ def make_user(db: Session) -> Callable[..., User]:
             is_active=is_active,
             whatsapp_opt_in=whatsapp_opt_in,
             phone_e164=f"+519{number:08d}" if whatsapp_opt_in else None,
-            unit_id=(unit or unit_repository.get_default(db)).id,
+            # El superadmin no tiene facultad; los demás, la FISI salvo que se pida otra
+            unit_id=None
+            if role == Role.SUPERADMIN
+            else (unit or unit_repository.get_default(db)).id,
         )
         db.add(user)
         db.flush()

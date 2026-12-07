@@ -176,6 +176,7 @@
       <div class="card-body">
         <h2 class="h6 mb-3">Seguimiento</h2>
         <dl class="row small mb-0">
+          {% if user.role == Role.SUPERADMIN %}<dt class="col-6">Facultad</dt><dd class="col-6">{{ ticket.unit.code }}</dd>{% endif %}
           <dt class="col-6">Solicitante</dt><dd class="col-6">{{ ticket.requester.full_name }}</dd>
           <dt class="col-6">Técnico</dt>
           <dd class="col-6">{{ ticket.assigned_technician.full_name if ticket.assigned_technician else "Sin asignar" }}</dd>

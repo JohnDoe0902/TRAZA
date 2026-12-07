@@ -20,12 +20,14 @@ MAX_LISTED = 10
 HEADERS = {
     Role.REQUESTER: "📋 Tus solicitudes abiertas",
     Role.TECHNICIAN: "🛠️ Tickets asignados a ti",
-    Role.ADMIN: "📋 Tickets abiertos en TRAZA",
+    Role.ADMIN: "📋 Tickets abiertos de tu facultad",
+    Role.SUPERADMIN: "📋 Tickets abiertos en TRAZA",
 }
 EMPTY_TEXTS = {
     Role.REQUESTER: "👌 No tienes solicitudes abiertas.\n\nPara registrar una escribe /nueva.",
     Role.TECHNICIAN: "👌 No tienes tickets abiertos asignados.",
-    Role.ADMIN: "👌 No hay tickets abiertos.",
+    Role.ADMIN: "👌 No hay tickets abiertos en tu facultad.",
+    Role.SUPERADMIN: "👌 No hay tickets abiertos.",
 }
 STATUS_ICONS = {
     TicketStatus.PENDIENTE: "⚪",
