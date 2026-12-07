@@ -17,8 +17,8 @@ from backend.core.errors import (
     NotFound,
 )
 from backend.core.permissions import (
+    VIEW_DENIED_MESSAGE,
     can_view_ticket,
-    ensure_can_view_ticket,
     ensure_role,
     ticket_scope_for,
 )
@@ -309,7 +309,9 @@ def get_ticket_for_user(db: Session, user: User, public_code: str) -> Ticket:
         raise NotFound(f"No existe el ticket {public_code}.")
     if not can_view_ticket(user, ticket):
         audit_service.record_access_denied(db, ticket=ticket, user=user)
-    ensure_can_view_ticket(user, ticket)
+        # Se responde sin volver a leer `user` ni `ticket`: si el registro falló, la sesión se
+        # revirtió y esos objetos quedaron vencidos.
+        raise NotAuthorized(VIEW_DENIED_MESSAGE)
     return ticket
 
 

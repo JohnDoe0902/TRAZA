@@ -53,6 +53,9 @@ def record_access_denied(db: Session, *, ticket: Ticket, user: User) -> None:
     cambio que confirmar. El evento guarda solo quién lo intentó, su rol y cuándo; nada del
     ticket ajeno. Si guardarlo falla, el usuario recibe igual el 403.
     """
+    # Se leen antes de escribir: si la escritura falla, la sesión se revierte y los objetos
+    # quedan vencidos, y volver a leerlos podría fallar (D-64).
+    user_id, role = user.id, user.role.value
     try:
         with atomic(db):
             record_event(
@@ -61,10 +64,10 @@ def record_access_denied(db: Session, *, ticket: Ticket, user: User) -> None:
                 event_type=EventType.ACCESS_DENIED,
                 actor=user,
                 correlation_id=uuid.uuid4(),
-                details={"actor_role": user.role.value},
+                details={"actor_role": role},
             )
     except SQLAlchemyError:
-        logger.warning("No se pudo registrar ACCESS_DENIED del usuario %s", user.id)
+        logger.warning("No se pudo registrar ACCESS_DENIED del usuario %s", user_id)
 
 
 def events_visible_to(
