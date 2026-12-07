@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Monitoreo{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h1 class="h3 mb-0">Monitoreo</h1>
+  <p class="small text-body-secondary mb-0">
+    Actualizado el {{ metrics.generated_at | local_datetime("%d/%m/%Y %H:%M:%S") }} ·
+    se refresca cada {{ refresh_seconds }} segundos
+  </p>
+</div>
+
+<div class="row g-2 mb-2">
+  {% for label, value, note in tiles %}
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card shadow-sm h-100">
+      <div class="card-body py-2">
+        <div class="small text-body-secondary">{{ label }}</div>
+        <div class="stat-value">{{ value }}</div>
+        <div class="small text-body-secondary">{{ note }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-2 mb-3">
+  {% for label, value in rates %}
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100">
+      <div class="card-body py-2">
+        <div class="small text-body-secondary">{{ label }}</div>
+        <div class="stat-value">{{ value }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">Alertas activas</div>
+  {% if alerts %}
+  <ul class="list-group list-group-flush">
+    {% for alert in alerts %}
+    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+      <span class="badge text-bg-danger">{{ alert.count }}</span>
+      <span>{{ alert.title }}</span>
+      {% for code in alert.ticket_codes %}
+      <a class="font-monospace small" href="/tickets/{{ code }}">{{ code }}</a>
+      {% endfor %}
+      {% if alert.ticket_codes and alert.count > alert.ticket_codes | length %}
+      <span class="small text-body-secondary">y más</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="card-body text-body-secondary">Sin alertas.</div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  {% for chart in bar_charts %}
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">{{ chart.title }}</div>
+      <div class="card-body">
+        <div class="chart-box">
+          <canvas id="{{ chart.id }}" role="img" aria-label="{{ chart.title }}">
+            {% for label in chart.labels %}{{ label }}: {{ chart["values"][loop.index0] }}. {% endfor %}
+          </canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Clasificaciones por proveedor</div>
+      <div class="card-body">
+        {% if providers %}
+        <div class="row align-items-center g-3">
+          <div class="col-sm-7">
+            <div class="chart-box">
+              <canvas id="por-proveedor" role="img" aria-label="Clasificaciones por proveedor"></canvas>
+            </div>
+          </div>
+          <ul class="col-sm-5 list-unstyled mb-0">
+            {% for item in providers %}
+            <li class="d-flex align-items-center gap-2 mb-1">
+              <span class="chart-key" style="background: {{ item.color }}"></span>
+              <span>{{ item.label }}</span>
+              <span class="ms-auto fw-semibold">{{ item.value }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% else %}
+        <p class="text-body-secondary mb-0">Todavía no hay clasificaciones.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
+        integrity="sha256-3jFXc0VLYHa2OZC/oFzlFVo39xmSyH17tfmi6mmGl+8="
+        crossorigin="anonymous"></script>
+<script>
+  // Si el CDN no carga, las cifras de arriba siguen visibles
+  if (window.Chart) {
+    Chart.defaults.animation = false;
+    Chart.defaults.maintainAspectRatio = false;
+
+    for (const chart of {{ bar_charts | tojson }}) {
+      new Chart(document.getElementById(chart.id), {
+        type: "bar",
+        data: {
+          // El valor va en la etiqueta para leerlo sin pasar el cursor
+          labels: chart.labels.map((label, i) => `${label} · ${chart.values[i]}`),
+          datasets: [{ data: chart.values, backgroundColor: "#257de0", borderRadius: 4, maxBarThickness: 18 }],
+        },
+        options: {
+          indexAxis: "y",
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, ticks: { precision: 0 } },
+            y: { grid: { display: false } },
+          },
+        },
+      });
+    }
+
+    const providers = {{ providers | tojson }};
+    if (providers.length) {
+      new Chart(document.getElementById("por-proveedor"), {
+        type: "doughnut",
+        data: {
+          labels: providers.map((item) => item.label),
+          datasets: [{
+            data: providers.map((item) => item.value),
+            backgroundColor: providers.map((item) => item.color),
+            borderColor: "#ffffff",
+            borderWidth: 2,
+          }],
+        },
+        options: { cutout: "62%", plugins: { legend: { display: false } } },
+      });
+    }
+  }
+  setTimeout(() => window.location.reload(), {{ refresh_seconds * 1000 }});
+</script>
+{% endblock %}

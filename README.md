@@ -235,4 +235,4 @@ docs/              # especificación, decisiones, guía de la demo y evidencias
 - Versión 2: escalamiento a la segunda reapertura, bandeja del administrador y alertas A10.
 - Servidor: corre 24/7 en Azure con HTTPS, copias diarias de la base y Uptime Kuma.
 
-Pendiente: panel de monitoreo (Fase 5). El plan por integrante está en la hoja de ruta de la Versión 2.
+El panel de monitoreo está en `/monitoreo` (solo administrador) y sus cifras en `GET /api/dashboard/metrics`. El plan por integrante está en la hoja de ruta de la Versión 2.
