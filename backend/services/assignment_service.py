@@ -8,9 +8,9 @@ from backend.core.clock import utcnow
 from backend.core.errors import BusinessRuleViolation
 from backend.core.permissions import ensure_role
 from backend.models import Assignment, Ticket, User
-from backend.models.enums import EventType, MessageType, Role, TicketStatus
+from backend.models.enums import AlertReason, EventType, MessageType, Role, TicketStatus
 from backend.repositories import assignment_repository, ticket_repository, user_repository
-from backend.services import audit_service, notification_service, ticket_service
+from backend.services import alert_service, audit_service, notification_service, ticket_service
 from backend.services.uow import atomic
 
 AUTO_ASSIGN_REASON = "Asignación automática por menor carga abierta"
@@ -144,13 +144,11 @@ def auto_assign(db: Session, ticket_id: int, correlation_id: uuid.UUID) -> User 
     technician = assignment_repository.least_loaded_active_technician(db)
     with atomic(db):
         if technician is None:
-            audit_service.record_event(
+            alert_service.alert_admins(
                 db,
                 ticket=ticket,
-                event_type=EventType.ADMIN_ALERT,
-                actor=None,
+                reason=AlertReason.NO_ACTIVE_TECHNICIANS,
                 correlation_id=correlation_id,
-                details={"reason": "sin_tecnicos_activos"},
             )
             return None
         _apply_assignment(

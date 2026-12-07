@@ -47,6 +47,9 @@ LOOKS: dict[MessageType, Look] = {
     ),
     MessageType.A8: Look("🔁", "El problema continúa", "Reabierta"),
     MessageType.A9: Look("⏱️", "Plazo de atención vencido", "Sin atender"),
+    MessageType.A10: Look(
+        "🚨", "Alerta para el administrador", hint="Ábrelo en el panel de TRAZA para revisarlo."
+    ),
 }
 
 

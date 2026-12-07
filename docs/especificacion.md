@@ -259,7 +259,7 @@ Todas las tablas con `id` entero autoincremental, `created_at timestamptz defaul
 
 **`ticket_events`** (solo inserción): `id`, `ticket_id`, `event_type`, `actor_type` (`USER` | `SYSTEM` | `INTEGRATION`), `actor_id` (nulo), `old_state`, `new_state` (nulos), `safe_details_json` (jsonb), `correlation_id` (uuid), `created_at`. Índice `(ticket_id, created_at)`.
 
-**`notifications`**: `id`, `ticket_id`, `channel` (`TELEGRAM` | `SIMULATED` | `WHATSAPP`), `recipient_user_id`, `message_type` (A1–A9), `body`, `provider_message_id` (nulo), `status` (`PENDING` | `SENT` | `DELIVERED` | `READ` | `FAILED` | `RETRYING` | `SIMULATED`), `attempt_count`, `last_error_code` (nulo), `idempotency_key` (único), `created_at`, `sent_at`, `delivered_at`.
+**`notifications`**: `id`, `ticket_id`, `channel` (`TELEGRAM` | `SIMULATED` | `WHATSAPP`), `recipient_user_id`, `message_type` (A1–A10), `body`, `provider_message_id` (nulo), `status` (`PENDING` | `SENT` | `DELIVERED` | `READ` | `FAILED` | `RETRYING` | `SIMULATED`), `attempt_count`, `last_error_code` (nulo), `idempotency_key` (único), `created_at`, `sent_at`, `delivered_at`.
 
 **`confirmations`**: `id`, `ticket_id`, `requester_id`, `notification_id` (nulo), `answer` (`YES` | `NO`), `source` (`TELEGRAM` | `WEB` | `SIMULATOR` | `WHATSAPP`), `provider_event_id` (único, nulo para web), `confirmation_round` (int: 1 en el primer ciclo, 2 tras una reapertura…), `responded_at`. Restricción única `(ticket_id, confirmation_round)`: una sola respuesta válida por ciclo.
 
@@ -373,6 +373,7 @@ Tickets por estado y por prioridad; tickets pendientes de confirmación; tasa de
 | A7 Recordatorio | Recordatorio: aún no nos confirmas si se resolvió {codigo}. |
 | A8 Aviso al técnico | El solicitante indicó que el problema de {codigo} continúa. El ticket volvió a tu bandeja. |
 | A9 Recordatorio al técnico | Recordatorio: {codigo} superó su plazo de primera atención. Revísalo en tu bandeja. |
+| A10 Alerta al administrador | Alerta: {codigo} necesita revisión. Motivo: {motivo}. |
 
 En Telegram cada aviso se muestra con un título, la ficha del ticket y un pie (`integrations/telegram_format.py`). El texto base es siempre el de esta tabla.
 
