@@ -245,3 +245,21 @@ Tarea C-8. `ml/data/tickets_v2.csv` tiene 200 solicitudes sintéticas sin datos 
 ### D-80 · Sentry y uso de Gemini en el panel
 Tarea C-10 (queda el filtro por facultad, que depende de la migración 0005). Sin `SENTRY_DSN` no se envía nada. La versión instalada (3.x) ya no tiene la opción `send_default_pii` que menciona la hoja de ruta, así que se apaga cada tipo de dato en `data_collection` y además `before_send` quita el texto de las excepciones, las variables, el usuario, los rastros previos y todo del pedido salvo el método y la ruta. Solo se activan las integraciones de FastAPI y Starlette. El worker y el bot avisan los errores que atrapan para seguir. La caída de Gemini a reglas por cuota (429) agrega `quota: true` al evento `CLASSIFICATION_FALLBACK`, sin cambiar los motivos de la especificación (D-73). El panel muestra clasificaciones de Gemini, respaldos por motivo y cuántos fueron por cuota; los eventos anteriores a este cambio no tienen la marca.
 
+### D-81 · Prueba de carga
+`scripts/carga/locustfile.py` simula 100 usuarios (80 % solicitantes) contra una base aparte y con reglas, para no ensuciar la demo ni gastar la cuota de Gemini. Locust va en `scripts/carga/requirements.txt` y no en las dependencias de la aplicación. La especificación no fija tiempos máximos, así que `docs/evidencias/carga.md` reporta las cifras sin declarar aprobado o desaprobado.
+
+### D-82 · Cuentas del piloto
+El seed solo trae tres solicitantes y todas sus cuentas comparten `SEED_PASSWORD`, incluida la del administrador. `python -m backend.scripts.seed_pilot` crea `piloto1@traza.test` en adelante, solo como solicitantes, con una contraseña que se escribe al correrlo, no se guarda y no puede ser la del seed. Los nombres son genéricos para no registrar quién participó.
+
+### D-83 · Evaluación controlada de Gemini
+Reemplaza dos puntos de D-79. Gemini real solo se llama con `--gemini`; sin esa opción se miden las reglas y no se gasta nada. Los ejemplos ya no se toman del dataset de evaluación: están en `ml/data/ejemplos_v1.csv` (`--con-ejemplos`), y una prueba impide que repitan una solicitud evaluada. Cada corrida tiene tope de pedidos (`--max-solicitudes`, 100 por defecto) y, si se quiere, de tokens (`--max-tokens`). Se reporta exactitud, precisión, recall y F1 por clase, F1 macro y ponderado, y matriz de confusión de los cuatro campos, calculados sin librerías nuevas. Los resultados quedan en `ml/results/` y una corrida sin Gemini no pisa una que sí lo tenía.
+
+### D-84 · Medición de las llamadas a la IA sin migración
+Tiempo, modelo, pedidos y tokens van en el campo `ai` de `safe_details_json` del evento `TICKET_CLASSIFIED`, que ya es JSONB y ya tiene `correlation_id`. No cambia el esquema, ni los enums, ni los motivos de respaldo de la especificación. Los percentiles se calculan en PostgreSQL. Se mide solo la clasificación, no la redacción de mensajes.
+
+### D-85 · Filtros y exportación del panel
+Los filtros (fechas en hora de Lima, prioridad y categoría) eligen tickets y los indicadores hablan de ese conjunto; la cola y las alertas son del momento. El cumplimiento del plazo es atendidos a tiempo ÷ (atendidos a tiempo + vencidos). La página se actualiza pidiendo solo las cifras (`/monitoreo/panel`). El filtro por facultad espera la migración 0005. El panel muestra aparte la última evaluación controlada, por lo que el `Dockerfile` copia `ml/results`.
+
+### D-86 · Pruebas de rendimiento
+`scripts/carga/matriz.py` combina 100, 1 000 y 10 000 tickets con 10, 25 y 50 usuarios, en bases locales `traza_carga_*` y sobre una copia que se borra tras cada medición. `poblar.py` inserta los tickets con SQL (el flujo real tardaría demasiado con 10 000) y solo escribe en bases cuyo nombre contenga «carga». Las clasificaciones «de Gemini» de esos datos son inventadas y solo sirven para ejercitar las consultas. `locustfile.py` puede repartir los usuarios entre 200 cuentas (`CARGA_CUENTAS`), y el administrador simulado ya no pide la lista completa al entrar.
+

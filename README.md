@@ -194,13 +194,24 @@ Para comprobar la configuración con los 5 textos del seed:
 python -m backend.scripts.try_classifier
 ```
 
-Para medir el clasificador con las 200 solicitudes de `ml/data/tickets_v2.csv` (con clave de Gemini consume cuota; el informe queda en `docs/evidencias/modelo_v2.md`):
+Para medir el clasificador con las 200 solicitudes de `ml/data/tickets_v2.csv`. Sin `--gemini` solo mide las reglas y no gasta nada; con `--gemini` hace pedidos reales, con tope de solicitudes y de tokens:
 
 ```bash
 python -m ml.evaluate
+python -m ml.evaluate --gemini --limite 100 --max-solicitudes 100
 ```
 
+El informe queda en `docs/evidencias/modelo_v2.md` y los datos en `ml/results/` (JSON y CSV). La explicación está en `docs/evidencias/evaluacion_gemini.md`.
+
 Los errores de la web, el worker y el bot se pueden enviar a Sentry poniendo `SENTRY_DSN` en `.env`. No se envían datos personales (D-80).
+
+## Monitoreo
+
+`/monitoreo` (solo administrador) muestra los indicadores de atención y de la IA, con filtros por fechas, prioridad y categoría. Se actualiza sola cada 30 segundos y exporta las cifras a CSV. Las mismas cifras están en `GET /api/dashboard/metrics?desde=&hasta=&prioridad=&categoria=`.
+
+- La latencia y los tokens de Gemini se registran por llamada (`docs/evidencias/observabilidad_ia.md`).
+- La tabla «Evaluación controlada» sale del dataset, no del uso real.
+- Para medir el rendimiento con 100, 1 000 y 10 000 tickets, en local: `python scripts/carga/matriz.py --salida docs/evidencias/rendimiento` (necesita `pip install -r scripts/carga/requirements.txt`).
 
 ## Pruebas y calidad
 
@@ -228,9 +239,10 @@ backend/
   integrations/    # adaptadores: IA, clasificadores mock y por reglas, simulador y Telegram
   workers/         # worker de outbox_jobs y proceso del bot de Telegram
   templates/       # plantillas Jinja2
-  static/          # CSS propio
+  static/          # CSS y JavaScript propios
   scripts/         # seed y prueba manual del clasificador
-scripts/           # arranque y cierre de la demo en Windows
+scripts/           # demo en Windows, servidor, pruebas de carga y piloto
+ml/                # dataset sintético, evaluación del clasificador y resultados
 migrations/        # Alembic
 tests/             # unit, integration, acceptance
 docs/              # especificación, decisiones, guía de la demo y evidencias
@@ -245,4 +257,4 @@ docs/              # especificación, decisiones, guía de la demo y evidencias
 - Versión 2: escalamiento a la segunda reapertura, bandeja del administrador y alertas A10.
 - Servidor: corre 24/7 en Azure con HTTPS, copias diarias de la base y Uptime Kuma.
 
-El panel de monitoreo está en `/monitoreo` (solo administrador) y sus cifras en `GET /api/dashboard/metrics`. El plan por integrante está en la hoja de ruta de la Versión 2.
+El plan por integrante está en la hoja de ruta de la Versión 2.

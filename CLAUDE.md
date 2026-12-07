@@ -27,6 +27,7 @@ pip install -r requirements.txt
 alembic upgrade head                           # aplicar migraciones
 python -m backend.scripts.seed                 # usuarios y tickets de prueba
 python -m backend.scripts.seed --demo          # además, ~35 tickets en estados variados (demo y panel)
+python -m backend.scripts.seed_pilot           # cuentas de solicitante para el piloto
 uvicorn backend.main:app --reload              # servidor en http://localhost:8000
 python -m backend.workers.process_outbox       # worker de la cola
 python -m backend.workers.process_outbox --once  # procesa lo pendiente y termina
@@ -36,7 +37,9 @@ docker compose up -d --build                   # todo en Docker: base, migracion
 bash scripts/servidor/desplegar.sh             # servidor con HTTPS (Caddy + DuckDNS), docs/servidor.md
 bash scripts/servidor/restaurar.sh --probar    # restaura la última copia en una base aparte (CP-29)
 python -m backend.scripts.try_classifier       # prueba manual del clasificador configurado
-python -m ml.evaluate                          # mide reglas y Gemini con ml/data/tickets_v2.csv
+python -m ml.evaluate                          # mide las reglas con ml/data/tickets_v2.csv
+python -m ml.evaluate --gemini --limite 100    # además, Gemini real (gasta cuota)
+python scripts/carga/matriz.py --salida docs/evidencias/rendimiento  # rendimiento, solo local
 pytest                                         # todas las pruebas
 pytest tests/unit -q                           # solo unitarias
 pytest --cov                                   # pruebas con cobertura
