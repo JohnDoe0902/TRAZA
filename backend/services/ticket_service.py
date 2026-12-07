@@ -23,10 +23,18 @@ from backend.core.permissions import (
     ticket_scope_for,
 )
 from backend.models import OutboxJob, Ticket, TicketEvent, User
-from backend.models.enums import EventType, JobType, MessageType, Priority, Role, TicketStatus
+from backend.models.enums import (
+    AlertReason,
+    EventType,
+    JobType,
+    MessageType,
+    Priority,
+    Role,
+    TicketStatus,
+)
 from backend.repositories import outbox_repository, ticket_repository, user_repository
 from backend.schemas.ticket import TicketCreate
-from backend.services import audit_service, notification_service
+from backend.services import alert_service, audit_service, notification_service
 from backend.services.uow import atomic
 
 TICKET_CODE_PREFIX = "TRZ-"
@@ -207,22 +215,31 @@ def _escalate_if_needed(db: Session, ticket: Ticket, correlation_id: uuid.UUID) 
     """Escala el ticket al alcanzar ESCALATE_AFTER_REOPENS reaperturas (A-3, CP-19, D-65).
 
     Escalar no es un estado nuevo: el ticket sigue en REABIERTO y queda marcado con
-    `escalated_at` y el evento TICKET_ESCALATED, una sola vez por ticket. Va en la misma
-    transacción que la reapertura (regla 3).
+    `escalated_at` y el evento TICKET_ESCALATED, una sola vez por ticket. Además se avisa a
+    los administradores (ADMIN_ALERT y aviso A10). Todo va en la misma transacción que la
+    reapertura (regla 3): o se guarda todo o nada.
     """
     threshold = get_settings().escalate_after_reopens
     if ticket.escalated_at is not None or ticket.reopen_count < threshold:
         return
     ticket.escalated_at = utcnow()
+    details = {"reopen_count": ticket.reopen_count, "threshold": threshold}
     audit_service.record_event(
         db,
         ticket=ticket,
         event_type=EventType.TICKET_ESCALATED,
         actor=None,
         correlation_id=correlation_id,
-        details={"reopen_count": ticket.reopen_count, "threshold": threshold},
+        details=details,
     )
-    # A-3b: aquí se avisará a los administradores con alert_service.alert_admins (B-1).
+    # A-3b: aviso a los administradores con el servicio de alertas de B-1
+    alert_service.alert_admins(
+        db,
+        ticket=ticket,
+        reason=AlertReason.TICKET_ESCALATED,
+        correlation_id=correlation_id,
+        details=details,
+    )
 
 
 # --- Alta y consulta -------------------------------------------------------------------------
