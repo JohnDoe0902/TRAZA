@@ -17,3 +17,6 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Copias de seguridad de la base (B-11). Tienen datos reales
+backups/

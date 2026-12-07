@@ -1,8 +1,9 @@
-"""Docker completo (B-9) y servidor con HTTPS (B-10).
+"""Docker completo (B-9) más el servidor con HTTPS (B-10) y sus copias con monitoreo (B-11).
 
 La imagen no lleva claves y el compose levanta todo en orden. En el servidor solo Caddy
 queda expuesto a internet. Las pruebas del compose usan `docker compose config` y se saltan
-si Docker no está instalado. Se pide sin leer el .env para que ninguna clave aparezca.
+si Docker no está instalado. Se pide sin leer el .env para que ninguna clave aparezca. Las
+variables salen del .env.example para que el .env de cada uno no cambie el resultado.
 """
 
 import json
@@ -31,7 +32,8 @@ def dockerignore() -> set[str]:
 def compose_config(*files: str) -> dict[str, Any]:
     if shutil.which("docker") is None:
         pytest.skip("Docker no está instalado")
-    options = [arg for name in files for arg in ("-f", name)]
+    options = ["--env-file", ".env.example"]
+    options += [arg for name in files for arg in ("-f", name)]
     result = subprocess.run(
         ["docker", "compose", *options, "--profile", "telegram", "config", "--format", "json"]
         + ["--no-env-resolution"],
@@ -165,3 +167,53 @@ def test_duckdns_usa_el_token_del_env_sin_escribirlo(prod: dict[str, Any]) -> No
 def test_env_example_explica_las_variables_del_servidor(name: str) -> None:
     lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
     assert f"{name}=" in lines
+
+
+# --- Copias de seguridad y monitoreo (B-11) ---------------------------------------------------
+
+
+def test_la_copia_diaria_guarda_las_ultimas_siete(prod: dict[str, Any]) -> None:
+    backup = prod["backup"]
+    assert backup["image"].startswith("postgres:16")
+    assert backup["environment"]["PGHOST"] == "db"
+    assert backup["environment"]["BACKUP_KEEP"] == "7"
+    assert backup["environment"]["BACKUP_EVERY_HOURS"] == "24"
+    assert backup["depends_on"]["db"]["condition"] == "service_healthy"
+    assert backup["restart"] == "unless-stopped"
+
+
+def test_la_copia_usa_el_script_del_repo(prod: dict[str, Any]) -> None:
+    mounts = {Path(v["source"]).name: v["target"] for v in prod["backup"]["volumes"]}
+    assert mounts["backup.sh"] == "/usr/local/bin/backup.sh"
+    assert prod["backup"]["command"] == ["sh", "/usr/local/bin/backup.sh"]
+
+
+def test_las_copias_quedan_en_el_servidor_y_no_en_git_ni_en_la_imagen(
+    prod: dict[str, Any],
+) -> None:
+    # Tienen datos reales de los usuarios
+    mounts = {Path(v["source"]).name: v["target"] for v in prod["backup"]["volumes"]}
+    assert mounts["backups"] == "/backups"
+    assert "backups" in dockerignore()
+    assert "backups/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_el_aviso_de_la_copia_a_kuma_es_opcional(prod: dict[str, Any]) -> None:
+    assert prod["backup"]["environment"]["BACKUP_PUSH_URL"] == ""
+
+
+def test_uptime_kuma_queda_adentro_y_su_panel_sale_por_caddy(prod: dict[str, Any]) -> None:
+    kuma = prod["uptime-kuma"]
+    assert not published(kuma)
+    assert kuma["environment"]["UPTIME_KUMA_DB_TYPE"] == "sqlite"
+    assert [v["target"] for v in kuma["volumes"]] == ["/app/data"]
+    caddyfile = (ROOT / "docker" / "Caddyfile").read_text(encoding="utf-8")
+    assert "estado.{$DOMAIN}" in caddyfile
+    assert "reverse_proxy uptime-kuma:3001" in caddyfile
+    assert caddyfile.count("import seguridad") == 2
+
+
+def test_kuma_llega_al_dominio_sin_salir_a_internet(prod: dict[str, Any]) -> None:
+    # Dentro de Docker el dominio apunta a Caddy. Así se revisa el https real sin depender
+    # de que la nube deje a la máquina hablarse a sí misma por su IP pública
+    assert prod["caddy"]["networks"]["default"]["aliases"] == ["traza-prueba.duckdns.org"]

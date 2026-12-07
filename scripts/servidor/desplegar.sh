@@ -52,6 +52,9 @@ fi
 echo "    Versión: $(git log -1 --format='%h %s')"
 
 echo "[3/4] Construyendo y levantando los servicios"
+# Si la crea Docker queda a nombre de root y restaurar.sh no podría escribir en ella
+mkdir -p backups
+chmod 700 backups
 "${COMPOSE[@]}" up -d --build --remove-orphans
 docker image prune -f >/dev/null
 
@@ -62,6 +65,7 @@ for _ in $(seq 1 60); do
         echo "    ${body}"
         echo
         echo "TRAZA está en https://${domain}"
+        echo "Uptime Kuma está en https://estado.${domain}"
         exit 0
     fi
     sleep 5
