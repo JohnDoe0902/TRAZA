@@ -133,7 +133,7 @@ Usa Docker o `iniciar_demo.cmd`, no los dos a la vez: chocarían en el puerto y 
 
 ### Servidor 24/7 con HTTPS
 
-En una máquina Ubuntu (por ejemplo Oracle Cloud Always Free) TRAZA queda detrás de Caddy, que saca el certificado HTTPS solo, con un subdominio gratis de DuckDNS. Solo Caddy queda abierto a internet. Cada día se guarda una copia de la base (quedan las últimas 7) y Uptime Kuma vigila `/health` desde `https://estado.DOMAIN` con aviso por Telegram. La guía paso a paso está en [`docs/servidor.md`](docs/servidor.md).
+TRAZA corre en https://traza-fisi.duckdns.org sobre una máquina Ubuntu de Azure for Students (D-72). Queda detrás de Caddy, que saca el certificado HTTPS solo, con un subdominio gratis de DuckDNS. Solo Caddy queda abierto a internet. Cada día se guarda una copia de la base (quedan las últimas 7) y Uptime Kuma vigila `/health` con aviso por Telegram. Su panel está en https://estado.traza-fisi.duckdns.org. La guía paso a paso está en [`docs/servidor.md`](docs/servidor.md).
 
 ```bash
 bash scripts/servidor/preparar.sh             # una vez: Docker, firewall y swap
@@ -232,5 +232,7 @@ docs/              # especificación, decisiones, guía de la demo y evidencias
 - Fase 2 (Control): máquina de estados, asignación manual y automática, bitácora en el detalle, matriz de prioridad, clasificador mock y por reglas con fallback, worker de outbox con reintentos, notificaciones simuladas, confirmación por web y simulador.
 - Fase 3 (IA y mensajes): proveedor de IA con salida estructurada y respaldo por reglas, validación de la clasificación por el administrador y redacción de mensajes validada antes de enviarse.
 - Fase 4 (Confirmación): plazos de atención y recordatorios, aviso A6 al administrador ante fallas de envío, `/health` con latido del worker, bot de Telegram con avisos, botones Sí / No y vinculación por código QR.
+- Versión 2: escalamiento a la segunda reapertura, bandeja del administrador y alertas A10.
+- Servidor: corre 24/7 en Azure con HTTPS, copias diarias de la base y Uptime Kuma.
 
-Pendiente: proveedor de Gemini, escalamiento a la segunda reapertura y panel de monitoreo (Fase 5). El plan por integrante está en la hoja de ruta de la Versión 2.
+Pendiente: proveedor de Gemini y panel de monitoreo (Fase 5). El plan por integrante está en la hoja de ruta de la Versión 2.

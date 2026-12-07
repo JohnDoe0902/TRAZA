@@ -182,6 +182,12 @@ def test_la_copia_diaria_guarda_las_ultimas_siete(prod: dict[str, Any]) -> None:
     assert backup["restart"] == "unless-stopped"
 
 
+def test_la_primera_copia_espera_a_las_migraciones(prod: dict[str, Any]) -> None:
+    # En el primer despliegue la copia salió vacía porque se hizo antes de crear las tablas
+    depends_on = prod["backup"]["depends_on"]
+    assert depends_on["migrate"]["condition"] == "service_completed_successfully"
+
+
 def test_la_copia_usa_el_script_del_repo(prod: dict[str, Any]) -> None:
     mounts = {Path(v["source"]).name: v["target"] for v in prod["backup"]["volumes"]}
     assert mounts["backup.sh"] == "/usr/local/bin/backup.sh"
