@@ -46,3 +46,12 @@ def test_cada_motivo_de_alerta_tiene_nombre(reason: AlertReason) -> None:
     )
 
     assert describe_event(event, {}) == ALERT_REASONS[reason]
+
+
+def test_d90_una_falla_definitiva_no_dice_que_agoto_los_reintentos() -> None:
+    event = TicketEvent(
+        event_type=EventType.ADMIN_ALERT,
+        safe_details_json={"reason": AlertReason.JOB_FAILED.value, "permanent": True},
+    )
+
+    assert describe_event(event, {}) == "un trabajo automático falló y no se volverá a intentar"

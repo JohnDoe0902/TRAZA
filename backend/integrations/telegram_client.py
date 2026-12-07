@@ -16,13 +16,21 @@ API_URL = "https://api.telegram.org"
 # Lo subimos a WARNING para que el token nunca termine en un log
 logging.getLogger("httpx2").setLevel(logging.WARNING)
 
+# Con estas respuestas el aviso nunca va a llegar a ese chat: no existe o la persona
+# bloqueó al bot. Todo lo demás se reintenta. Un 401 es el token mal puesto y se arregla
+# en el servidor, así que no debe tumbar de golpe los avisos pendientes (D-90)
+PERMANENT_ERRORS = (
+    (400, "chat not found"),
+    (403, "bot was blocked by the user"),
+)
+
 
 class TelegramError(RuntimeError):
     """Telegram no respondió o rechazó el pedido."""
 
     def __init__(self, message: str, *, retryable: bool = True) -> None:
         super().__init__(message)
-        # Un 400 por datos malos no se arregla reintentando. Un 500 o un timeout sí puede
+        # False solo cuando reintentar no puede servir. Ante la duda se reintenta
         self.retryable = retryable
 
 
@@ -114,8 +122,14 @@ class TelegramClient:
 
         if response.status_code >= 400 or not data.get("ok"):
             description = str(data.get("description", "sin detalle"))[:200]
-            retryable = response.status_code >= 500 or response.status_code == 429
             raise TelegramError(
-                f"{method}: {response.status_code} {description}", retryable=retryable
+                f"{method}: {response.status_code} {description}",
+                retryable=not _is_permanent(response.status_code, description),
             )
         return data["result"]
+
+
+def _is_permanent(status_code: int, description: str) -> bool:
+    """True si Telegram dice que el chat no existe o que bloqueó al bot."""
+    text = description.lower()
+    return any(status_code == code and phrase in text for code, phrase in PERMANENT_ERRORS)
