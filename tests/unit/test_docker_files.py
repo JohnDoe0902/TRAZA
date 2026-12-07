@@ -6,6 +6,7 @@ si Docker no está instalado. Se pide sin leer el .env para que ninguna clave ap
 variables salen del .env.example para que el .env de cada uno no cambie el resultado.
 """
 
+import ipaddress
 import json
 import os
 import shutil
@@ -223,3 +224,67 @@ def test_kuma_llega_al_dominio_sin_salir_a_internet(prod: dict[str, Any]) -> Non
     # Dentro de Docker el dominio apunta a Caddy. Así se revisa el https real sin depender
     # de que la nube deje a la máquina hablarse a sí misma por su IP pública
     assert prod["caddy"]["networks"]["default"]["aliases"] == ["traza-prueba.duckdns.org"]
+
+
+# --- Simulacro de fallos (D-76) ---------------------------------------------------------------
+
+BLACKHOLE = "192.0.2.1"
+TELEGRAM_CUT = "docker/fallos/sin-telegram.yml"
+GEMINI_CUT = "docker/fallos/sin-gemini.yml"
+
+
+def hosts(service: dict[str, Any]) -> dict[str, str]:
+    """Los extra_hosts como {host: ip}. Según la versión compose los da como lista o como mapa."""
+    raw = service.get("extra_hosts") or []
+    if isinstance(raw, dict):
+        return {host: ip if isinstance(ip, str) else ip[0] for host, ip in raw.items()}
+    return dict(entry.replace("=", ":", 1).split(":", 1) for entry in raw)
+
+
+def cuts(services: dict[str, Any]) -> dict[str, dict[str, str]]:
+    return {name: hosts(service) for name, service in services.items() if hosts(service)}
+
+
+def without_hosts(service: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in service.items() if key != "extra_hosts"}
+
+
+@pytest.fixture(scope="module")
+def sin_telegram() -> dict[str, Any]:
+    return compose_config("docker-compose.yml", "docker-compose.prod.yml", TELEGRAM_CUT)
+
+
+@pytest.fixture(scope="module")
+def sin_gemini() -> dict[str, Any]:
+    return compose_config("docker-compose.yml", "docker-compose.prod.yml", GEMINI_CUT)
+
+
+def test_sin_simulacro_ningun_servicio_cambia_direcciones(prod: dict[str, Any]) -> None:
+    assert cuts(prod) == {}
+
+
+def test_el_corte_de_telegram_solo_toca_al_worker_y_al_bot(
+    prod: dict[str, Any], sin_telegram: dict[str, Any]
+) -> None:
+    telegram = {"api.telegram.org": BLACKHOLE}
+    assert cuts(sin_telegram) == {"worker": telegram, "bot": telegram}
+    # Fuera de eso quedan iguales. Mismo comando, mismas variables y mismo .env
+    for name in ("worker", "bot"):
+        assert without_hosts(sin_telegram[name]) == without_hosts(prod[name])
+
+
+def test_el_corte_de_gemini_solo_toca_al_worker(
+    prod: dict[str, Any], sin_gemini: dict[str, Any]
+) -> None:
+    assert cuts(sin_gemini) == {"worker": {"generativelanguage.googleapis.com": BLACKHOLE}}
+    assert without_hosts(sin_gemini["worker"]) == without_hosts(prod["worker"])
+
+
+def test_el_script_usa_los_mismos_cortes() -> None:
+    # El script sabe qué fallo está activo buscando esta IP en los contenedores
+    script = (ROOT / "scripts" / "servidor" / "simular_fallo.sh").read_text(encoding="utf-8")
+    assert f'BLACKHOLE="{BLACKHOLE}"' in script
+    assert TELEGRAM_CUT in script
+    assert GEMINI_CUT in script
+    # 192.0.2.0/24 está reservada para documentación (RFC 5737) y ningún servidor la usa
+    assert ipaddress.ip_address(BLACKHOLE) in ipaddress.ip_network("192.0.2.0/24")

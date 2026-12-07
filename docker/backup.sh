@@ -6,24 +6,40 @@
 # Guarda archivos traza-AAAAMMDD-HHMMSS.dump en /backups y deja solo los últimos BACKUP_KEEP.
 # Si hay BACKUP_PUSH_URL avisa a Uptime Kuma después de cada copia buena. Si un día no
 # llega ese aviso Kuma da la alerta.
+# Cuando la máquina se reinicia la base tarda un poco en aceptar conexiones. Por eso en el
+# modo normal una copia que falla se intenta otra vez cada BACKUP_RETRY_SECONDS hasta
+# completar BACKUP_RETRIES intentos. El compose no las pasa así que en el servidor quedan
+# en 60 segundos y 10 intentos. Las pruebas las bajan para no esperar.
 
 set -eu
 
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
 KEEP="${BACKUP_KEEP:-7}"
 EVERY_HOURS="${BACKUP_EVERY_HOURS:-24}"
+RETRIES="${BACKUP_RETRIES:-10}"
+RETRY_SECONDS="${BACKUP_RETRY_SECONDS:-60}"
 # Kuma muestra la dirección con ?status=up... al final. Se quita para armarla aquí
 PUSH_URL="${BACKUP_PUSH_URL:-}"
 PUSH_URL="${PUSH_URL%%\?*}"
 
-for value in "$KEEP" "$EVERY_HOURS"; do
-    case "$value" in
-        '' | *[!0-9]* | 0)
-            echo "BACKUP_KEEP y BACKUP_EVERY_HOURS deben ser números mayores que cero"
-            exit 2
-            ;;
-    esac
-done
+# Corta con el mensaje si algún valor no es un número mayor que cero
+require_positive() {
+    message="$1"
+    shift
+    for value in "$@"; do
+        case "$value" in
+            '' | *[!0-9]* | 0)
+                echo "$message"
+                exit 2
+                ;;
+        esac
+    done
+}
+
+require_positive "BACKUP_KEEP y BACKUP_EVERY_HOURS deben ser números mayores que cero" \
+    "$KEEP" "$EVERY_HOURS"
+require_positive "BACKUP_RETRIES y BACKUP_RETRY_SECONDS deben ser números mayores que cero" \
+    "$RETRIES" "$RETRY_SECONDS"
 
 backup_once() {
     stamp="$(date -u +%Y%m%d-%H%M%S)"
@@ -52,6 +68,20 @@ backup_once() {
     fi
 }
 
+# Si todos los intentos fallan no avisa a Kuma y Kuma da la alerta a las 25 horas
+backup_with_retries() {
+    attempt=1
+    until backup_once; do
+        if [ "$attempt" -ge "$RETRIES" ]; then
+            echo "Sin copia en este ciclo después de ${RETRIES} intentos"
+            return 1
+        fi
+        attempt=$((attempt + 1))
+        echo "Intento ${attempt} de ${RETRIES} en ${RETRY_SECONDS} s"
+        sleep "$RETRY_SECONDS"
+    done
+}
+
 mkdir -p "${BACKUP_DIR}"
 case "${1:-loop}" in
     once)
@@ -59,7 +89,7 @@ case "${1:-loop}" in
         ;;
     loop)
         while true; do
-            backup_once || true
+            backup_with_retries || true
             sleep "$((EVERY_HOURS * 3600))"
         done
         ;;

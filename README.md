@@ -9,10 +9,12 @@ Para colaborar (ramas, commits, pull requests y migraciones), lee [`CONTRIBUTING
 ## Requisitos
 
 - Python 3.13
-- Docker y Docker Compose (para PostgreSQL 16)
+- Docker y Docker Compose 2.24 o más nuevo (para PostgreSQL 16)
 - Git
 
 ## Instalación
+
+El manual completo está en [`docs/manual_instalacion.md`](docs/manual_instalacion.md). Tiene los requisitos, todas las variables del `.env`, el despliegue, las copias y cómo cambiar un token. Aquí va el camino corto para programar en tu PC.
 
 ### 1. Clonar y crear el archivo `.env`
 
@@ -139,6 +141,7 @@ TRAZA corre en https://traza-fisi.duckdns.org sobre una máquina Ubuntu de Azure
 bash scripts/servidor/preparar.sh             # una vez: Docker, firewall y swap
 bash scripts/servidor/desplegar.sh            # revisa el .env, trae cambios y levanta todo
 bash scripts/servidor/restaurar.sh --probar   # prueba que la última copia se restaura
+bash scripts/servidor/simular_fallo.sh estado # simulacro de fallos con worker, telegram o gemini
 ```
 
 ## Demo del ciclo completo
@@ -245,7 +248,7 @@ scripts/           # demo en Windows, servidor, pruebas de carga y piloto
 ml/                # dataset sintético, evaluación del clasificador y resultados
 migrations/        # Alembic
 tests/             # unit, integration, acceptance
-docs/              # especificación, decisiones, guía de la demo y evidencias
+docs/              # especificación, decisiones, demo, servidor, manual de instalación y evidencias
 ```
 
 ## Estado

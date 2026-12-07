@@ -81,6 +81,27 @@ def test_error_500_si_se_puede_reintentar() -> None:
     assert error.value.retryable is True
 
 
+def too_many_requests(request: httpx2.Request) -> httpx2.Response:
+    return httpx2.Response(
+        429, json={"ok": False, "description": "Too Many Requests: retry after 5"}
+    )
+
+
+def no_answer(request: httpx2.Request) -> httpx2.Response:
+    raise httpx2.ReadTimeout(f"sin respuesta de {request.url}", request=request)
+
+
+@pytest.mark.parametrize("answer", [too_many_requests, no_answer], ids=["429", "timeout"])
+def test_rnf10_429_y_timeout_se_pueden_reintentar(answer) -> None:  # noqa: ANN001
+    client, _ = client_with(answer)
+
+    with pytest.raises(TelegramError) as error:
+        client.send_message(55, "Hola")
+
+    assert error.value.retryable is True
+    assert TOKEN not in str(error.value)
+
+
 def test_un_corte_de_red_no_filtra_el_token() -> None:
     def cut(request: httpx2.Request) -> httpx2.Response:
         raise httpx2.ConnectError(f"no se pudo conectar a {request.url}")

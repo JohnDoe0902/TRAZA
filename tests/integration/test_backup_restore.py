@@ -3,7 +3,8 @@
 Corre docker/backup.sh de verdad dentro del contenedor de la base. Es el mismo script que usa
 el servicio backup del servidor. Luego restaura la copia en una base aparte y cuenta las filas.
 Necesita el servicio db de docker compose encendido con los datos del seed. Si no está se
-salta. Pasa en CI porque allí se usa otro PostgreSQL.
+salta. Pasa en CI porque allí se usa otro PostgreSQL. También revisa que una copia que falla
+porque la base aún no responde se intente otra vez como pasa al reiniciar la máquina.
 """
 
 import shutil
@@ -141,3 +142,93 @@ def test_la_copia_deja_solo_las_ultimas_siete(backup_run: BackupRun) -> None:
     assert not backup_run.files[-1].startswith("traza-2020")
     assert all(name.endswith(".dump") for name in backup_run.files)
     assert "Copia lista" in backup_run.output
+
+
+# --- Reintentos cuando la base aún no responde -----------------------------------------------
+
+# Misma imagen que el servicio backup del servidor. La contraseña es la de desarrollo del compose
+BACKUP_IMAGE = "postgres:16-alpine"
+DB_CONTAINER = "traza-db"
+RETRY_DB = "traza_reintento"
+RETRY_DIR = "/tmp/traza-reintento"
+FILES_MARK = "== archivos =="
+RETRY_ENV = {
+    "BACKUP_DIR": RETRY_DIR,
+    "BACKUP_RETRY_SECONDS": "1",
+    "PGHOST": "127.0.0.1",
+    "PGUSER": "traza",
+    "PGPASSWORD": "traza",
+    "PGDATABASE": RETRY_DB,
+}
+
+
+def run_script(shell: str, env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
+    """Corre backup.sh en un contenedor aparte que comparte la red de la base.
+
+    No corre dentro de la base porque ahí un proceso cortado con una señal hace que
+    PostgreSQL se reinicie entero.
+    """
+    options = [arg for name, value in env.items() for arg in ("-e", f"{name}={value}")]
+    return subprocess.run(
+        ["docker", "run", "--rm", "-i", f"--network=container:{DB_CONTAINER}", *options]
+        + [BACKUP_IMAGE, "sh", "-c", shell],
+        input=(ROOT / "docker" / "backup.sh").read_bytes(),
+        capture_output=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def run_loop_for(seconds: int, env: dict[str, str], meanwhile: str = "") -> tuple[str, list[str]]:
+    """El modo normal nunca termina porque después de copiar espera al próximo ciclo.
+
+    Por eso se corta con timeout. `meanwhile` corre en segundo plano al mismo tiempo.
+    Devuelve lo que escribió el script y los archivos que dejó.
+    """
+    shell = f"timeout {seconds} sh -s loop; echo '{FILES_MARK}'; ls -A {RETRY_DIR}"
+    if meanwhile:
+        shell = f"({meanwhile}) & {shell}"
+    output, _, files = run_script(shell, env).stdout.decode().partition(FILES_MARK)
+    return output, files.split()
+
+
+@pytest.fixture
+def retry_area() -> Iterator[None]:
+    if not db_service_running():
+        pytest.skip("El servicio db de docker compose no está encendido")
+    in_db("dropdb", "-U", "traza", "--if-exists", "--force", RETRY_DB)
+    yield
+    in_db("dropdb", "-U", "traza", "--if-exists", "--force", RETRY_DB)
+
+
+@pytest.mark.usefixtures("retry_area")
+def test_la_copia_se_intenta_otra_vez_si_la_base_aun_no_responde() -> None:
+    # Como al reiniciar la máquina. La base aparece después del primer intento
+    output, files = run_loop_for(
+        6, {**RETRY_ENV, "BACKUP_RETRIES": "5"}, meanwhile=f"sleep 1; createdb {RETRY_DB}"
+    )
+    assert "La copia falló" in output
+    assert "Intento 2 de 5 en 1 s" in output
+    assert "Copia lista" in output
+    assert "Sin copia en este ciclo" not in output
+    assert len(files) == 1
+    assert files[0].endswith(".dump")
+
+
+@pytest.mark.usefixtures("retry_area")
+def test_la_copia_se_rinde_al_llegar_al_limite_de_intentos() -> None:
+    # La base nunca aparece. No queda ninguna copia y el script espera al próximo ciclo
+    output, files = run_loop_for(3, {**RETRY_ENV, "BACKUP_RETRIES": "2"})
+    assert output.count("La copia falló") == 2
+    assert "Intento 2 de 2 en 1 s" in output
+    assert "Sin copia en este ciclo después de 2 intentos" in output
+    assert files == []
+
+
+@pytest.mark.parametrize("name", ["BACKUP_RETRIES", "BACKUP_RETRY_SECONDS"])
+@pytest.mark.usefixtures("retry_area")
+def test_los_reintentos_deben_ser_numeros_mayores_que_cero(name: str) -> None:
+    result = run_script("sh -s once", {**RETRY_ENV, name: "0"})
+    assert result.returncode == 2
+    message = "BACKUP_RETRIES y BACKUP_RETRY_SECONDS deben ser números mayores que cero"
+    assert message in result.stdout.decode()

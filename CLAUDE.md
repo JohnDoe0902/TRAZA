@@ -36,6 +36,7 @@ iniciar_demo.cmd / detener_demo.cmd            # Windows: arranca o cierra toda 
 docker compose up -d --build                   # todo en Docker: base, migraciones, web y worker
 bash scripts/servidor/desplegar.sh             # servidor con HTTPS (Caddy + DuckDNS), docs/servidor.md
 bash scripts/servidor/restaurar.sh --probar    # restaura la última copia en una base aparte (CP-29)
+bash scripts/servidor/simular_fallo.sh estado  # simulacro de fallos: worker, telegram o gemini con on/off
 python -m backend.scripts.try_classifier       # prueba manual del clasificador configurado
 python -m ml.evaluate                          # mide las reglas con ml/data/tickets_v2.csv
 python -m ml.evaluate --gemini --limite 100    # además, Gemini real (gasta cuota)
@@ -68,7 +69,8 @@ backend/
 migrations/            # Alembic
 scripts/               # arranque y cierre de la demo en Windows
 tests/unit/ tests/integration/ tests/acceptance/
-docs/                  # especificacion.md, decisiones.md, demo.md, evidencias/
+docs/                  # especificacion.md, decisiones.md, demo.md, servidor.md,
+                       # manual_instalacion.md, evidencias/
 ```
 
 Flujo de dependencias: `api` → `services` → `repositories` → `models`. Los routers no tocan la base de datos directamente. Los servicios no importan clientes HTTP externos: usan los adaptadores de `integrations/` a través de una interfaz (Protocol).
