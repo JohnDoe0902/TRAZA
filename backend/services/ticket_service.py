@@ -255,6 +255,8 @@ def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
     if requester.role != Role.REQUESTER:
         raise NotAuthorized("Solo los solicitantes pueden registrar tickets.")
 
+    # La base exige facultad a todo usuario que no sea superadmin (ck_users_unit_required)
+    assert requester.unit_id is not None
     correlation_id = uuid.uuid4()
     with atomic(db):
         ticket = ticket_repository.add(
@@ -262,6 +264,7 @@ def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
             Ticket(
                 public_code=generate_public_code(db),
                 requester_id=requester.id,
+                unit_id=requester.unit_id,
                 title=data.title,
                 description=data.description,
                 location=data.location,

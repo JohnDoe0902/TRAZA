@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, String, false, true
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.models.base import Base, CommonColumnsMixin, str_enum, tz_datetime
@@ -9,6 +9,10 @@ from backend.models.enums import Role
 
 class User(CommonColumnsMixin, Base):
     __tablename__ = "users"
+    # Todo usuario es de una facultad, salvo el superadmin, que las ve todas
+    __table_args__ = (
+        CheckConstraint("unit_id IS NOT NULL OR role = 'SUPERADMIN'", name="unit_required"),
+    )
 
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(254), unique=True)
@@ -17,6 +21,7 @@ class User(CommonColumnsMixin, Base):
     role: Mapped[Role] = mapped_column(str_enum(Role, "role"))
     whatsapp_opt_in: Mapped[bool] = mapped_column(default=False, server_default=false())
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey("units.id"), index=True)
 
     # Telegram no deja escribirle a nadie por su número. La persona abre el bot con su
     # token de vinculación y recién ahí guardamos su chat_id

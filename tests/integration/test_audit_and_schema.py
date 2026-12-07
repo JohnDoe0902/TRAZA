@@ -49,7 +49,7 @@ def test_regla3_bitacora_no_admite_truncate(db: Session, event: TicketEvent) -> 
 def test_check_rechaza_valores_fuera_del_enum(db: Session, make_user: MakeUser) -> None:
     user = make_user(Role.REQUESTER)
     with pytest.raises(IntegrityError, match="ck_users_role"), db.begin_nested():
-        db.execute(text("UPDATE users SET role = 'SUPERADMIN' WHERE id = :id"), {"id": user.id})
+        db.execute(text("UPDATE users SET role = 'INVENTADO' WHERE id = :id"), {"id": user.id})
 
 
 def test_secuencia_ticket_code_seq_existe(db: Session) -> None:

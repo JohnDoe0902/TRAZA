@@ -23,7 +23,7 @@ from backend.models.enums import (
     Role,
     TicketStatus,
 )
-from backend.repositories import outbox_repository
+from backend.repositories import outbox_repository, unit_repository
 from backend.schemas.ticket import TicketCreate
 from backend.services import ticket_service
 from tests.helpers import TEST_PASSWORD_HASH, VALID_TICKET, count_rows
@@ -312,6 +312,7 @@ def test_cp04_codigos_unicos_con_altas_concurrentes(engine: Engine) -> None:
                         email=f"concurrente-{uuid.uuid4().hex}@traza.test",
                         password_hash=TEST_PASSWORD_HASH,
                         role=Role.REQUESTER,
+                        unit_id=unit_repository.get_default(session).id,
                     )
                     session.add(requester)
                     session.flush()

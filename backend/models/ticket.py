@@ -17,6 +17,8 @@ class Ticket(CommonColumnsMixin, Base):
 
     public_code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
     requester_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    # La facultad del solicitante al registrar el ticket
+    unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"), index=True)
     title: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text)
     location: Mapped[str | None] = mapped_column(String(120))

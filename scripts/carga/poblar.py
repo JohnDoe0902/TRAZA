@@ -19,8 +19,8 @@ STATEMENTS = (
     "SELECT setseed(0.42)",
     # Cuentas de solicitante con la misma contraseña del seed
     """
-    INSERT INTO users (full_name, email, password_hash, role)
-    SELECT 'Carga ' || n, 'carga' || n || '@traza.test', u.password_hash, 'REQUESTER'
+    INSERT INTO users (full_name, email, password_hash, role, unit_id)
+    SELECT 'Carga ' || n, 'carga' || n || '@traza.test', u.password_hash, 'REQUESTER', u.unit_id
     FROM generate_series(1, :accounts) n, users u
     WHERE u.email = 'solicitante1@traza.test'
     ON CONFLICT (email) DO NOTHING
@@ -36,12 +36,13 @@ STATEMENTS = (
     FROM generate_series(1, greatest(:total - (SELECT count(*) FROM tickets), 0)) n
     """,
     """
-    INSERT INTO tickets (public_code, requester_id, title, description, location, category,
-        impact, urgency, priority, status, assigned_technician_id, resolution_text,
+    INSERT INTO tickets (public_code, requester_id, unit_id, title, description, location,
+        category, impact, urgency, priority, status, assigned_technician_id, resolution_text,
         reopen_count, created_at, updated_at, first_response_at, closed_at, sla_breached_at,
         escalated_at)
     SELECT 'TRZ-' || lpad(c.code::text, greatest(4, length(c.code::text)), '0'),
         (SELECT id FROM users WHERE email = 'carga' || (n.n % :accounts + 1) || '@traza.test'),
+        (SELECT id FROM units WHERE code = 'FISI'),
         'Solicitud de carga ' || n.n,
         'Solicitud sintética para medir el rendimiento, no atender.',
         'Laboratorio ' || (n.n % 8 + 1),
