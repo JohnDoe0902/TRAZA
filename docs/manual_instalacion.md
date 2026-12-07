@@ -1,0 +1,349 @@
+# Manual de instalación de TRAZA
+
+Aquí está lo necesario para instalar TRAZA, configurarlo y mantenerlo funcionando. Sirve para una PC y para un servidor con HTTPS. Es la tarea B-12 de la hoja de ruta.
+
+TRAZA corre hoy en https://traza-fisi.duckdns.org y su monitoreo en https://estado.traza-fisi.duckdns.org
+
+Hay cuatro formas de correrlo:
+
+| Forma | Para qué sirve | Sección |
+|---|---|---|
+| En tu PC para programar | Cambiar el código y correr las pruebas | 3.1 |
+| Demo en Windows | Mostrar TRAZA con doble clic | 3.2 |
+| Todo en Docker en tu PC | Probar lo mismo que corre en el servidor | 3.3 |
+| Servidor 24/7 con HTTPS | Dejarlo en internet para los usuarios | 3.4 |
+
+## 1. Requisitos
+
+### En tu PC
+
+| Programa | Versión | Para qué |
+|---|---|---|
+| Git | Cualquiera reciente | Bajar el código |
+| Python | 3.13 | Correr la app sin Docker |
+| Docker Desktop | Con Docker Compose 2.24 o más nuevo | La base PostgreSQL 16 y el modo todo en Docker |
+| Telegram | Opcional | Probar el bot y los avisos |
+
+Compose 2.24 es el mínimo porque el compose usa `env_file` con `required`. Con una versión más vieja `docker compose` da error al leer el archivo.
+
+### En el servidor
+
+Esto es lo que usa hoy el servidor de TRAZA en Azure (D-72):
+
+| Recurso | Lo que se usa |
+|---|---|
+| Sistema | Ubuntu 24.04. Los scripts también sirven en 22.04 |
+| CPU y memoria | 2 vCPU y 1 GiB de RAM con 2 GB de swap |
+| Disco | Todo ocupa 8,6 GB contando Ubuntu. Las imágenes de Docker son 4 GB. Conviene dejar al menos 20 GB para copias y actualizaciones |
+| Puertos | 22 para SSH. 80 y 443 para la web |
+| Dominio | Un subdominio que apunte a la IP pública. DuckDNS lo da gratis |
+
+`preparar.sh` instala Docker y agrega el swap. En el servidor quedaron Docker 29.10 y Compose 5.8. Con todo encendido quedan entre 360 y 440 MB de memoria disponible y el swap lleva unos 570 MB en uso.
+
+### Cuentas
+
+- Acceso al repositorio `JohnDoe0902/TRAZA` en GitHub
+- Un bot de Telegram creado con @BotFather. Cada PC o servidor usa su propio bot porque un token solo acepta un lector a la vez
+- Para el servidor una cuenta de DuckDNS y una nube con Ubuntu. Nosotros usamos Azure for Students
+- Una clave de OpenAI solo si eliges ese proveedor
+
+## 2. El archivo `.env`
+
+TRAZA lee toda su configuración de variables de entorno. Se guardan en el archivo `.env` de la carpeta del proyecto y se arma copiando `.env.example`:
+
+```bash
+cp .env.example .env          # Linux o Git Bash
+copy .env.example .env        # PowerShell o cmd
+```
+
+- El `.env` nunca se sube a git. Ya está en `.gitignore`
+- `.env.example` sí está en git así que nunca lleva valores reales
+- Los tokens no se pegan en chats ni aparecen en capturas
+
+Para generar `SECRET_KEY`:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+### Básicas
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `APP_ENV` | `development`, `test` o `production`. En `production` la cookie de sesión solo viaja por HTTPS y el simulador se apaga | `development` |
+| `SECRET_KEY` | Firma la cookie de sesión. Al menos 16 caracteres y en el servidor 32 o más | Obligatoria |
+| `DATABASE_URL` | Conexión a PostgreSQL. En Docker la fija el compose | `postgresql+psycopg://traza:traza@localhost:5432/traza` |
+| `TEST_DATABASE_URL` | Base aparte para las pruebas | La misma con `traza_test` |
+| `TIMEZONE` | Zona horaria para mostrar las fechas | `America/Lima` |
+| `SEED_PASSWORD` | Contraseña común de los usuarios de prueba. Solo se usa la primera vez que corre el seed. En el servidor 12 caracteres o más | Obligatoria para el seed |
+| `SESSION_MAX_AGE_SECONDS` | Cuánto dura una sesión. No está en `.env.example` | `28800` que son 8 horas |
+
+### Proveedores
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `CLASSIFIER_PROVIDER` | `mock`, `rules` u `openai`. El servidor usa `rules` | `mock` |
+| `MESSAGE_COMPOSER` | `templates` u `openai` | `templates` |
+| `NOTIFICATION_PROVIDER` | `simulated` o `telegram`. `whatsapp` todavía no funciona | `simulated` |
+| `OPENAI_API_KEY` y `OPENAI_MODEL` | Solo si algún proveedor es `openai`. Si faltan el proceso no arranca y dice por qué | Vacías |
+| `OPENAI_TIMEOUT_SECONDS` | Segundos máximos de espera a OpenAI | `10` |
+| `WHATSAPP_*` | Quedan para una versión futura. Hoy no se usan | Vacías |
+
+El proveedor de Gemini (tarea C-2) agregará `gemini` a estas opciones y sus variables `GEMINI_*` de la sección 20 de la especificación.
+
+### Telegram
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | Token del bot que da @BotFather | Vacía |
+| `TELEGRAM_BOT_USERNAME` | Nombre del bot. Es opcional porque TRAZA se lo pregunta a Telegram con el token | Vacía |
+| `TELEGRAM_TIMEOUT_SECONDS` | Segundos máximos de espera a Telegram | `10` |
+| `TELEGRAM_LINK_MINUTES` | Minutos que dura el enlace para vincular una cuenta | `30` |
+
+### Cola, avisos y plazos
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `OUTBOX_POLL_SECONDS` | Cada cuántos segundos revisa la cola el worker | `5` |
+| `OUTBOX_MAX_ATTEMPTS` | Intentos de un trabajo antes de darlo por fallido | `5` |
+| `REMINDER_AFTER_MINUTES` | Minutos sin respuesta antes de recordarle al solicitante que confirme | `120` |
+| `ESCALATE_AFTER_REOPENS` | Reaperturas con las que un ticket se escala al administrador | `2` |
+| `SLA_CRITICA_MINUTES` `SLA_ALTA_MINUTES` `SLA_MEDIA_MINUTES` `SLA_BAJA_MINUTES` | Plazo de atención según la prioridad | `15` `30` `120` `1440` |
+| `SLA_BUSINESS_HOURS` | Con `true` los plazos solo corren en horario hábil | `false` |
+| `BUSINESS_DAYS` | Días hábiles donde 1 es lunes y 7 es domingo | `1,2,3,4,5` |
+| `BUSINESS_OPEN` y `BUSINESS_CLOSE` | Horario de atención | `08:00` y `18:00` |
+| `HOLIDAYS` | Feriados separados por comas. Sin esta variable se usan los 16 feriados nacionales de 2026 | Feriados 2026 |
+
+### Docker y servidor
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `COMPOSE_PROFILES` | Con `telegram` Docker también levanta el bot | Vacía |
+| `WEB_PORT` | Puerto de la web cuando corre en Docker en tu PC | `8000` |
+| `DOMAIN` | Dominio del servidor. Por ejemplo `traza-fisi.duckdns.org` | Vacía |
+| `DUCKDNS_SUBDOMAIN` | Solo el nombre. Por ejemplo `traza-fisi` | Vacía |
+| `DUCKDNS_TOKEN` | Token de DuckDNS | Vacía |
+| `BACKUP_KEEP` | Cuántas copias de la base se guardan | `7` |
+| `BACKUP_EVERY_HOURS` | Horas entre una copia y la siguiente | `24` |
+| `BACKUP_PUSH_URL` | Dirección push del monitor de copias en Kuma. Vacía significa sin aviso | Vacía |
+
+`desplegar.sh` no despliega si faltan `SECRET_KEY`, `SEED_PASSWORD`, `DOMAIN`, `DUCKDNS_SUBDOMAIN` o `DUCKDNS_TOKEN`. Con `NOTIFICATION_PROVIDER=telegram` también exige el token del bot.
+
+## 3. Instalación
+
+### 3.1 En tu PC para programar
+
+1. Baja el código:
+
+   ```bash
+   git clone https://github.com/JohnDoe0902/TRAZA.git
+   cd TRAZA
+   ```
+
+2. Crea el `.env` y llena `SECRET_KEY` y `SEED_PASSWORD`. Lo demás puede quedar como viene.
+3. Levanta solo la base con `docker compose up -d db`. La primera vez también crea `traza_test` para las pruebas.
+4. Prepara Python:
+
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate           # Windows
+   source .venv/bin/activate        # Linux o Mac
+   pip install -r requirements.txt
+   ```
+
+5. Crea las tablas y los datos de prueba:
+
+   ```bash
+   alembic upgrade head
+   python -m backend.scripts.seed           # 7 usuarios y 5 tickets
+   python -m backend.scripts.seed --demo    # además unos 35 tickets en varios estados
+   ```
+
+6. Arranca cada proceso en su propia terminal:
+
+   ```bash
+   uvicorn backend.main:app --reload            # web en http://localhost:8000
+   python -m backend.workers.process_outbox     # worker de la cola
+   python -m backend.workers.telegram_bot       # bot. Solo con NOTIFICATION_PROVIDER=telegram
+   ```
+
+Los usuarios de prueba son `admin@traza.test`, `tecnico1@traza.test`, `solicitante1@traza.test` y algunos más. Todos entran con la `SEED_PASSWORD`. El `--demo` solo corre con `APP_ENV` en `development` o `test`.
+
+Para correr las pruebas y el lint:
+
+```bash
+pytest
+ruff check . && ruff format --check .
+```
+
+### 3.2 Demo en Windows con doble clic
+
+`iniciar_demo.cmd` revisa el `.env` y abre Docker Desktop si está cerrado. Luego levanta la base, aplica las migraciones y carga los usuarios de prueba. Después abre la web, el worker y el bot cada uno en su ventana y al final abre el navegador. `detener_demo.cmd` cierra todo.
+
+La PC se prepara una sola vez como dice [`docs/demo.md`](demo.md). Ahí está también la guía de la demo.
+
+No uses el mismo bot en la laptop y en el servidor a la vez. Telegram responde 409 y uno de los dos deja de recibir mensajes.
+
+### 3.3 Todo en Docker en tu PC
+
+```bash
+docker compose up -d --build
+```
+
+Levanta la base y corre las migraciones y el seed. Después deja arriba la web y el worker. Con `COMPOSE_PROFILES=telegram` en el `.env` también levanta el bot. La web queda en `http://localhost:8000` o en el `WEB_PORT` que elijas. Para apagar todo usa `docker compose stop`.
+
+### 3.4 Servidor 24/7 con HTTPS
+
+La guía paso a paso con las pantallas de Azure está en [`docs/servidor.md`](servidor.md). Estos son los pasos:
+
+1. Crea una máquina Ubuntu con los puertos 22, 80 y 443 abiertos.
+2. Pide un subdominio en DuckDNS que apunte a su IP pública.
+3. Entra por SSH, clona el repositorio en `~/traza` y corre `bash scripts/servidor/preparar.sh` una sola vez.
+4. Arma el `.env` del servidor en tu PC fuera de la carpeta del proyecto. Súbelo con `scp` a `~/traza/.env` y déjalo con `chmod 600`.
+5. Corre `bash scripts/servidor/desplegar.sh`. La primera vez tarda unos 10 minutos.
+
+Después configura Uptime Kuma como dice la sección 7 de `docs/servidor.md`.
+
+Estos contenedores quedan corriendo:
+
+| Contenedor | Qué hace |
+|---|---|
+| `traza-caddy` | Es el único abierto a internet. Saca y renueva el certificado HTTPS |
+| `traza-web` | La web y la API |
+| `traza-worker` | Procesa la cola de trabajos y revisa plazos y recordatorios |
+| `traza-bot` | Lee los mensajes que llegan al bot de Telegram |
+| `traza-db` | PostgreSQL 16 |
+| `traza-backup` | Copia diaria de la base |
+| `traza-kuma` | Uptime Kuma |
+| `traza-duckdns` | Mantiene el subdominio apuntando a la IP |
+
+`traza-migrate` aplica las migraciones y el seed en cada despliegue y luego termina.
+
+### 3.5 Actualizar a una versión nueva
+
+Cuando se une un PR a `main` entra al servidor y corre esto dentro de `~/traza`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps backup sh /usr/local/bin/backup.sh once
+bash scripts/servidor/desplegar.sh
+```
+
+La primera línea guarda una copia por si algo sale mal. `desplegar.sh` trae lo último de GitHub y reconstruye la imagen. Las migraciones corren antes de que arranquen la web, el worker, el bot y la copia. Al final espera a que `/health` responda por HTTPS.
+
+## 4. Copias de seguridad
+
+- El servicio `backup` copia la base con `pg_dump` cuando arranca y luego cada 24 horas. Arranca después de las migraciones
+- Guarda las últimas 7 en `~/traza/backups/`. Esa carpeta no entra a git ni a la imagen porque tiene datos reales
+- Si una copia falla la intenta otra vez cada minuto hasta 10 veces. Pasa por ejemplo cuando la máquina se reinicia
+- Después de cada copia buena avisa a Kuma. Si pasan 25 horas sin aviso Kuma alerta por Telegram
+
+Estos comandos se corren dentro de `~/traza`:
+
+| Tarea | Comando |
+|---|---|
+| Probar que la última copia se restaura (CP-29) | `bash scripts/servidor/restaurar.sh --probar` |
+| Hacer una copia a mano | `docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps backup sh /usr/local/bin/backup.sh once` |
+| Volver a una copia | `bash scripts/servidor/restaurar.sh backups/traza-AAAAMMDD-HHMMSS.dump` |
+| Ver las copias guardadas | `ls -lh backups/` |
+| Ver el registro de las copias | `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs backup` |
+
+`--probar` restaura la copia en una base aparte y compara las filas de cinco tablas. Al final borra esa base y la real no se toca. Conviene correrlo cada semana y después de cada migración nueva.
+
+Volver a una copia reemplaza la base real. El script pide escribir `RESTAURAR` y antes guarda una copia de cómo estaba la base. Mientras carga apaga la web, el worker y el bot.
+
+Las copias viven en la misma máquina. De vez en cuando baja una a tu PC desde PowerShell:
+
+```powershell
+scp -i $HOME\.ssh\traza-vm_key.pem azureuser@IP_PUBLICA:traza/backups/traza-AAAAMMDD-HHMMSS.dump .
+```
+
+Guárdala en un lugar privado porque tiene datos de los usuarios.
+
+## 5. Cómo cambiar un token
+
+Cambia un token si se filtró o si alguien que lo conocía deja el equipo. En el servidor siempre son los mismos pasos:
+
+1. Consigue el valor nuevo en el servicio que lo da.
+2. Cámbialo en el `.env` con `nano ~/traza/.env`.
+3. Aplica el cambio:
+
+   ```bash
+   cd ~/traza
+   bash scripts/servidor/desplegar.sh --sin-pull
+   ```
+
+`--sin-pull` revisa el `.env` y vuelve a crear los contenedores que leen esa variable. No trae código nuevo de GitHub. No hace falta reiniciar nada a mano.
+
+### Token del bot de Telegram
+
+1. En Telegram abre @BotFather y escribe `/revoke`. Elige el bot de TRAZA. Te da un token nuevo y el anterior deja de servir en ese momento.
+2. Cambia `TELEGRAM_BOT_TOKEN` en el `.env` y corre `desplegar.sh --sin-pull`. La web lo usa para el enlace de vinculación, el worker para enviar avisos y el bot para leer mensajes.
+3. En Kuma entra a **Configuración → Notificaciones** y edita **Telegram TRAZA**. Pega el token nuevo en **Token de Bot**, presiona **Test** y luego **Guardar**.
+
+Con `/revoke` el bot sigue siendo el mismo así que nadie tiene que volver a vincularse. Si en cambio creas un bot nuevo cada usuario entra a **Telegram** en el menú de la web y se vincula otra vez.
+
+### Token de DuckDNS
+
+1. En https://www.duckdns.org abre el menú de arriba a la derecha y presiona **recreate token**.
+2. Cambia `DUCKDNS_TOKEN` en el `.env` y corre `desplegar.sh --sin-pull`.
+3. Revisa que el subdominio se siga actualizando:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 3 duckdns
+   ```
+
+   Tiene que decir `DuckDNS al día`.
+
+### Clave de sesión `SECRET_KEY`
+
+Dentro de `~/traza` esto genera una clave nueva y la guarda en el `.env` sin mostrarla:
+
+```bash
+nueva=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
+sed -i "s|^SECRET_KEY=.*|SECRET_KEY=${nueva}|" .env && unset nueva
+bash scripts/servidor/desplegar.sh --sin-pull
+```
+
+Todas las sesiones abiertas se cierran y cada usuario vuelve a iniciar sesión. No se pierde ningún dato porque esa clave solo firma la cookie de sesión.
+
+### Clave de OpenAI
+
+1. Crea una clave nueva en la consola de OpenAI y borra la vieja.
+2. Cambia `OPENAI_API_KEY` en el `.env` y corre `desplegar.sh --sin-pull`. La usa el worker para clasificar y redactar.
+
+Si la clave deja de servir TRAZA no se cae. Clasifica con las reglas, registra `CLASSIFICATION_FALLBACK` y redacta con las plantillas fijas (regla 6). Si la variable queda vacía con un proveedor `openai` el worker no arranca y su registro dice qué falta. La clave de Gemini se cambiará igual cuando se una su proveedor.
+
+### Contraseña de Uptime Kuma
+
+En el panel de Kuma entra a **Configuración → Seguridad** y cámbiala ahí. Kuma la guarda en su propia base y no está en el `.env`.
+
+### Contraseña de los usuarios de prueba
+
+`SEED_PASSWORD` solo se usa la primera vez que corre el seed. Si la cambias después los usuarios que ya existen siguen con la anterior. TRAZA todavía no tiene una pantalla para cambiar contraseñas.
+
+## 6. Comprobar que funciona
+
+1. Abre `https://DOMAIN/health` o `http://localhost:8000/health` en tu PC. Debe responder algo así:
+
+   ```json
+   {"status":"ok","database":"ok","worker":{"status":"ok","last_seen_at":"..."},"queue":{"pending":0,"failed":0}}
+   ```
+
+2. Entra a la web con `admin@traza.test` y la `SEED_PASSWORD`.
+3. En el servidor revisa que los dos monitores de Kuma estén en verde.
+
+`status` solo dice `ok` si la base y el worker están bien. Si no dice `degraded`. El worker sale `down` cuando lleva más de 60 segundos sin dar señales y `never_seen` si nunca arrancó. Si la base cae la respuesta es un 503.
+
+## 7. Problemas frecuentes
+
+| Síntoma | Causa y solución |
+|---|---|
+| `docker compose` da error al leer el compose | Tu Docker Compose es anterior a 2.24. Actualiza Docker Desktop o el plugin de Compose |
+| `Elegiste Telegram, pero falta TELEGRAM_BOT_TOKEN en el .env` | Pon el token del bot o usa `NOTIFICATION_PROVIDER=simulated` |
+| `Elegiste OpenAI, pero faltan OPENAI_API_KEY u OPENAI_MODEL` | Complétalas o vuelve a `rules` y `templates` |
+| El bot no responde y su registro muestra 409 | Otro proceso usa el mismo token. Por ejemplo el bot de tu laptop mientras corre el del servidor. Cierra uno |
+| `docker compose up -d db` falla porque el puerto 5432 está ocupado | Otra base PostgreSQL usa ese puerto. Apágala mientras usas TRAZA |
+| La web no abre en el puerto 8000 | Otro programa lo usa. En Docker pon otro `WEB_PORT`. Sin Docker corre `uvicorn` con `--port` |
+| `/health` dice `degraded` | Mira el registro del worker con `docker compose logs worker` o su ventana en la demo |
+
+Los problemas propios del servidor están en la tabla final de [`docs/servidor.md`](servidor.md).
