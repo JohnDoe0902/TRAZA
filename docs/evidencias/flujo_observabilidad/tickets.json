@@ -1,0 +1,226 @@
+{
+  "gemini": {
+    "codigo": "TRZ-0006",
+    "eventos": [
+      {
+        "evento": "TICKET_CREATED",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45",
+        "detalle": {}
+      },
+      {
+        "evento": "TICKET_CLASSIFIED",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45",
+        "detalle": {
+          "ai": {
+            "ok": true,
+            "model": "gemini-3.5-flash-lite",
+            "provider": "gemini",
+            "requests": 1,
+            "latency_ms": 4915,
+            "input_tokens": 402,
+            "total_tokens": 474,
+            "output_tokens": 72
+          },
+          "impact": "EQUIPO",
+          "urgency": "ALTA",
+          "category": "HARDWARE",
+          "priority": "ALTA",
+          "provider": "gemini",
+          "review_required": false
+        }
+      },
+      {
+        "evento": "NOTIFICATION_SENT",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45",
+        "detalle": {
+          "channel": "SIMULATED",
+          "composer": "templates",
+          "message_type": "A1",
+          "notification_id": 8
+        }
+      },
+      {
+        "evento": "TICKET_ASSIGNED",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45",
+        "detalle": {
+          "reason": "Asignación automática por menor carga abierta",
+          "technician_id": 2,
+          "previous_technician_id": null
+        }
+      },
+      {
+        "evento": "TICKET_STATUS_CHANGED",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45",
+        "detalle": {}
+      },
+      {
+        "evento": "NOTIFICATION_SENT",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45",
+        "detalle": {
+          "channel": "SIMULATED",
+          "composer": "templates",
+          "message_type": "A2",
+          "notification_id": 9
+        }
+      }
+    ],
+    "log": [
+      {
+        "time": "2026-12-07T21:05:41.939+00:00",
+        "level": "INFO",
+        "logger": "traza.classification",
+        "message": "La IA (gemini, modelo gemini-3.5-flash-lite) tardó 4915 ms y usó 474 tokens",
+        "ticket_code": "TRZ-0006",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45"
+      },
+      {
+        "time": "2026-12-07T21:05:41.946+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 17 (CLASSIFY_TICKET) completado",
+        "ticket_code": "TRZ-0006",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45"
+      },
+      {
+        "time": "2026-12-07T21:05:41.954+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 18 (SEND_NOTIFICATION) completado",
+        "ticket_code": "TRZ-0006",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45"
+      },
+      {
+        "time": "2026-12-07T21:05:41.971+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 19 (AUTO_ASSIGN) completado",
+        "ticket_code": "TRZ-0006",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45"
+      },
+      {
+        "time": "2026-12-07T21:05:41.980+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 20 (SEND_NOTIFICATION) completado",
+        "ticket_code": "TRZ-0006",
+        "correlation_id": "d479f48b-6ec8-4820-9efe-74ba0c42bd45"
+      }
+    ]
+  },
+  "respaldo": {
+    "codigo": "TRZ-0007",
+    "eventos": [
+      {
+        "evento": "TICKET_CREATED",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108",
+        "detalle": {}
+      },
+      {
+        "evento": "CLASSIFICATION_FALLBACK",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108",
+        "detalle": {
+          "reason": "timeout",
+          "failed_provider": "gemini"
+        }
+      },
+      {
+        "evento": "TICKET_CLASSIFIED",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108",
+        "detalle": {
+          "ai": {
+            "ok": false,
+            "model": "gemini-3.5-flash-lite",
+            "provider": "gemini",
+            "requests": 1,
+            "latency_ms": 331,
+            "input_tokens": 0,
+            "total_tokens": 0,
+            "output_tokens": 0
+          },
+          "impact": "INDIVIDUAL",
+          "urgency": "ALTA",
+          "category": "HARDWARE",
+          "priority": "ALTA",
+          "provider": "rules",
+          "review_required": false
+        }
+      },
+      {
+        "evento": "NOTIFICATION_SENT",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108",
+        "detalle": {
+          "channel": "SIMULATED",
+          "composer": "templates",
+          "message_type": "A1",
+          "notification_id": 10
+        }
+      },
+      {
+        "evento": "TICKET_ASSIGNED",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108",
+        "detalle": {
+          "reason": "Asignación automática por menor carga abierta",
+          "technician_id": 3,
+          "previous_technician_id": null
+        }
+      },
+      {
+        "evento": "TICKET_STATUS_CHANGED",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108",
+        "detalle": {}
+      },
+      {
+        "evento": "NOTIFICATION_SENT",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108",
+        "detalle": {
+          "channel": "SIMULATED",
+          "composer": "templates",
+          "message_type": "A2",
+          "notification_id": 11
+        }
+      }
+    ],
+    "log": [
+      {
+        "time": "2026-12-07T21:05:47.263+00:00",
+        "level": "WARNING",
+        "logger": "traza.classification",
+        "message": "La IA (gemini) falló por timeout (TimeoutError); se clasifica con reglas",
+        "ticket_code": "TRZ-0007",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108"
+      },
+      {
+        "time": "2026-12-07T21:05:47.273+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 21 (CLASSIFY_TICKET) completado",
+        "ticket_code": "TRZ-0007",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108"
+      },
+      {
+        "time": "2026-12-07T21:05:47.280+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 22 (SEND_NOTIFICATION) completado",
+        "ticket_code": "TRZ-0007",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108"
+      },
+      {
+        "time": "2026-12-07T21:05:47.299+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 23 (AUTO_ASSIGN) completado",
+        "ticket_code": "TRZ-0007",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108"
+      },
+      {
+        "time": "2026-12-07T21:05:47.308+00:00",
+        "level": "INFO",
+        "logger": "traza.worker",
+        "message": "Trabajo 24 (SEND_NOTIFICATION) completado",
+        "ticket_code": "TRZ-0007",
+        "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108"
+      }
+    ]
+  }
+}

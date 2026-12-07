@@ -1,0 +1,31 @@
+{
+  "classifications": 1,
+  "fallbacks": 1,
+  "fallback_rate": 0.5,
+  "success_rate": 0.5,
+  "fallbacks_by_reason": {
+    "timeout": 1
+  },
+  "quota_errors": 0,
+  "measured_calls": 2,
+  "requests": 2,
+  "latency_avg_ms": 2623.0,
+  "latency_p50_ms": 2623.0,
+  "latency_p95_ms": 4686.0,
+  "latency_p99_ms": 4869.0,
+  "input_tokens": 402,
+  "output_tokens": 72,
+  "total_tokens": 474,
+  "models": {
+    "gemini-3.5-flash-lite": 2
+  },
+  "recent_errors": [
+    {
+      "ticket_code": "TRZ-0007",
+      "at": "2026-12-07T16:05:46.925819-05:00",
+      "reason": "timeout",
+      "quota": false,
+      "correlation_id": "b9467aaa-a2bd-4828-9d63-eab7b6b9f108"
+    }
+  ]
+}
