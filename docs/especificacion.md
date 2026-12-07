@@ -235,7 +235,7 @@ Respuesta tardía (ticket ya cerrado o reabierto): no cambia nada y se registra 
 |---|---|---|
 | La IA no responde o no hay cuota (clasificación) | Perder el ticket | Reglas locales + `CLASSIFICATION_FALLBACK` |
 | La IA no responde (redacción) | Bloquear el flujo | Plantilla fija |
-| Telegram rechaza el envío | Marcarlo como entregado | `FAILED`, código de error y reintento |
+| Telegram rechaza el envío | Marcarlo como entregado | `FAILED`, código de error y reintento. Si el chat no existe o bloqueó al bot, `FAILED` al primer intento y A6 (D-90) |
 | Update o respuesta duplicada | Cerrar o reabrir dos veces | Clave única + `DUPLICATE_ANSWER_IGNORED` |
 | Acceso a ticket ajeno | Mostrar datos | 403 |
 | Dos cambios simultáneos | Sobrescribir el estado | Versión optimista → 409 |
@@ -325,7 +325,7 @@ Página `/simulador` (solo en entorno de desarrollo o para el administrador) que
 ### 13.5 Worker y outbox (`workers/process_outbox.py`)
 
 - Bucle cada `OUTBOX_POLL_SECONDS`: toma trabajos `PENDING` con `next_run_at <= now()` usando `SELECT … FOR UPDATE SKIP LOCKED`, los marca `RUNNING` y los ejecuta.
-- Éxito → `DONE`. Error → `attempts + 1`, `next_run_at` con espera exponencial (1, 2, 4, 8, 16 min) y `last_error`. Al llegar a `OUTBOX_MAX_ATTEMPTS` → `FAILED`, evento y `ADMIN_ALERT`.
+- Éxito → `DONE`. Error → `attempts + 1`, `next_run_at` con espera exponencial (1, 2, 4, 8, 16 min) y `last_error`. Al llegar a `OUTBOX_MAX_ATTEMPTS` → `FAILED`, evento y `ADMIN_ALERT`. Un error marcado como definitivo (`retryable = False`) pasa a `FAILED` en ese mismo intento (D-90).
 - En cada ciclo también revisa plazos (7.2) y recordatorios de confirmación.
 - Un trabajo `RUNNING` con más de 10 minutos se considera abandonado y vuelve a `PENDING` (recuperación tras reinicio, CP-18).
 

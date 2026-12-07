@@ -207,6 +207,9 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
         case EventType.NOTIFICATION_FAILED:
             return f"Intento {details.get('attempt')}: {details.get('error_code')}"
         case EventType.ADMIN_ALERT:
+            if details.get("permanent"):
+                # Falló al primer intento, no tiene sentido decir que agotó los reintentos (D-90)
+                return "un trabajo automático falló y no se volverá a intentar"
             return ALERT_REASONS.get(details.get("reason"), str(details.get("reason")))
         case EventType.ACCESS_DENIED:
             role = ROLE_LABELS.get(details.get("actor_role"), "usuario").lower()

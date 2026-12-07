@@ -60,16 +60,48 @@ def test_get_updates_pasa_offset_y_espera() -> None:
     assert body["timeout"] == 25
 
 
-def test_error_400_no_se_reintenta() -> None:
-    client, _ = client_with(
-        lambda request: httpx2.Response(400, json={"ok": False, "description": "chat not found"})
+def rejected(status: int, description: str) -> httpx2.Response:
+    """Así contesta Telegram cuando rechaza un pedido."""
+    return httpx2.Response(
+        status, json={"ok": False, "error_code": status, "description": description}
     )
+
+
+@pytest.mark.parametrize(
+    ("status", "description"),
+    [(400, "Bad Request: chat not found"), (403, "Forbidden: bot was blocked by the user")],
+    ids=["400-chat-inexistente", "403-bot-bloqueado"],
+)
+def test_d90_chat_inexistente_o_bot_bloqueado_no_se_reintenta(
+    status: int, description: str
+) -> None:
+    client, _ = client_with(lambda request: rejected(status, description))
 
     with pytest.raises(TelegramError) as error:
         client.send_message(55, "Hola")
 
     assert error.value.retryable is False
-    assert "chat not found" in str(error.value)
+    assert description in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("status", "description"),
+    [
+        (401, "Unauthorized"),
+        (404, "Not Found"),
+        (400, "Bad Request: can't parse entities"),
+        (403, "Forbidden: user is deactivated"),
+    ],
+    ids=["401-token", "404-token", "400-otro", "403-otro"],
+)
+def test_d90_los_demas_rechazos_se_reintentan(status: int, description: str) -> None:
+    # Un token mal puesto (401 o 404) se corrige en el servidor y los avisos deben esperar
+    client, _ = client_with(lambda request: rejected(status, description))
+
+    with pytest.raises(TelegramError) as error:
+        client.send_message(55, "Hola")
+
+    assert error.value.retryable is True
 
 
 def test_error_500_si_se_puede_reintentar() -> None:
