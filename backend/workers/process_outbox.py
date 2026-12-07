@@ -18,6 +18,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from backend.core import monitoring
 from backend.core.clock import utcnow
 from backend.core.config import ConfigurationError, get_settings
 from backend.core.db import SessionLocal
@@ -119,6 +120,7 @@ def run_job(db: Session, job: OutboxJob, providers: Providers, now: datetime) ->
         except Exception as exc:
             db.rollback()
             logger.warning("Trabajo %s falló: %s", job_id, type(exc).__name__)
+            monitoring.report_error(exc)
             outbox_service.mark_failed_attempt(db, job_id, exc, now)
             return False
         logger.info("Trabajo %s (%s) completado", job_id, job.job_type.value)
@@ -132,6 +134,7 @@ def send_heartbeat(db: Session, identity: WorkerIdentity, now: datetime) -> None
     except Exception as exc:
         db.rollback()
         logger.error("No se pudo registrar el latido: %s", type(exc).__name__)
+        monitoring.report_error(exc)
 
 
 def run_time_checks(db: Session, now: datetime) -> None:
@@ -141,6 +144,7 @@ def run_time_checks(db: Session, now: datetime) -> None:
     except Exception as exc:
         db.rollback()
         logger.error("Revisión de plazos y recordatorios falló: %s", type(exc).__name__)
+        monitoring.report_error(exc)
         return
     if result.sla_breached or result.reminders:
         logger.info(
@@ -194,6 +198,7 @@ def main() -> None:
     parser.add_argument("--once", action="store_true", help="procesa un ciclo y termina")
     args = parser.parse_args()
     configure_logging()
+    monitoring.configure_monitoring(get_settings(), "worker")
 
     try:
         providers = Providers()

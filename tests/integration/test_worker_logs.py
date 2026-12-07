@@ -7,10 +7,11 @@ from collections.abc import Iterator
 import pytest
 from sqlalchemy.orm import Session
 
+from backend.core import monitoring
 from backend.core.logging import JsonFormatter
 from backend.integrations.gemini_provider import GeminiProvider
-from backend.models.enums import EventType
-from backend.workers.process_outbox import drain
+from backend.models.enums import EventType, JobType
+from backend.workers.process_outbox import HANDLERS, drain
 from tests.helpers import (
     Actors,
     FakeGeminiClient,
@@ -60,3 +61,20 @@ def test_rnf05_la_caida_de_la_ia_se_puede_rastrear(
     # Ni el título ni la descripción del ticket aparecen en los logs
     written = json.dumps(lines, ensure_ascii=False)
     assert ticket.title not in written and ticket.description not in written
+
+
+def test_c10_un_trabajo_que_falla_se_avisa_a_sentry(
+    db: Session, actors: Actors, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reported: list[Exception] = []
+    monkeypatch.setattr(monitoring, "report_error", reported.append)
+
+    def broken(*_: object) -> None:
+        raise RuntimeError("fallo de prueba")
+
+    monkeypatch.setitem(HANDLERS, JobType.CLASSIFY_TICKET, broken)
+    new_ticket(db, actors.requester)
+
+    drain(db, providers=fake_providers())
+
+    assert [type(error) for error in reported] == [RuntimeError]

@@ -17,8 +17,9 @@ import logging
 import time
 from typing import Any
 
+from backend.core import monitoring
 from backend.core.clock import utcnow
-from backend.core.config import ConfigurationError
+from backend.core.config import ConfigurationError, get_settings
 from backend.core.db import SessionLocal
 from backend.core.logging import configure_logging
 from backend.integrations import factory
@@ -41,6 +42,7 @@ def process_updates(client: TelegramClient, updates: list[dict[str, Any]]) -> in
         except Exception as exc:
             # Un update raro no puede trabar al bot para siempre. Lo saltamos y seguimos
             logger.error("Update %s falló: %s", update.get("update_id"), type(exc).__name__)
+            monitoring.report_error(exc)
         next_offset = int(update["update_id"]) + 1
     return next_offset
 
@@ -73,6 +75,7 @@ def main() -> None:
     parser.add_argument("--once", action="store_true", help="procesa lo pendiente y termina")
     args = parser.parse_args()
     configure_logging()
+    monitoring.configure_monitoring(get_settings(), "bot")
 
     try:
         client = factory.telegram_client()

@@ -6,6 +6,7 @@ con reglas y se registra CLASSIFICATION_FALLBACK (regla 6).
 """
 
 import logging
+import time
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -15,11 +16,13 @@ from sqlalchemy.orm import Session
 from backend.core.errors import ConcurrencyConflict, InvalidState
 from backend.core.permissions import ensure_role
 from backend.integrations.base import (
+    ClassificationExample,
     ClassificationProvider,
     ClassificationResult,
     ProviderOutputError,
     TicketText,
 )
+from backend.integrations.privacy import redact_names, redact_personal_data
 from backend.models import Classification, OutboxJob, Ticket, User
 from backend.models.enums import (
     ActorType,
@@ -32,12 +35,24 @@ from backend.models.enums import (
     Urgency,
 )
 from backend.models.enums import ClassificationProvider as ProviderName
-from backend.repositories import classification_repository, outbox_repository, ticket_repository
+from backend.repositories import (
+    classification_repository,
+    outbox_repository,
+    ticket_repository,
+    user_repository,
+)
 from backend.services import audit_service
 from backend.services.priority_rules import RULES_VERSION, compute_priority, needs_review
 from backend.services.uow import atomic
 
 logger = logging.getLogger("traza.classification")
+
+# Cuántas correcciones del administrador acompañan a cada pedido (C-9)
+MAX_EXAMPLES = 5
+EXAMPLE_DESCRIPTION_LENGTH = 300
+
+# De estos se mide latencia y consumo
+AI_PROVIDERS = (ProviderName.GEMINI, ProviderName.OPENAI)
 
 
 def _fallback_reason(exc: Exception) -> str:
@@ -48,17 +63,74 @@ def _fallback_reason(exc: Exception) -> str:
     return "provider_error"
 
 
+def _admin_examples(db: Session, ticket_id: int) -> tuple[ClassificationExample, ...]:
+    """Correcciones recientes, solo con título, descripción y la clasificación correcta."""
+    rows = classification_repository.recent_validated(
+        db, exclude_ticket_id=ticket_id, limit=MAX_EXAMPLES
+    )
+    if not rows:
+        return ()
+    names = user_repository.list_full_names(db)
+
+    def clean(text: str) -> str:
+        # Correos y números primero: quitar antes el nombre rompe el correo que lo contiene
+        return redact_names(redact_personal_data(text), names)
+
+    return tuple(
+        ClassificationExample(
+            title=clean(title),
+            description=clean(description)[:EXAMPLE_DESCRIPTION_LENGTH],
+            category=classification.category_suggested,
+            impact=classification.impact_suggested,
+            urgency=classification.urgency_suggested,
+        )
+        for classification, title, description in rows
+    )
+
+
+def _call_record(
+    provider: ClassificationProvider, started: float, reason: str | None
+) -> dict[str, object] | None:
+    """Lo que se observa de una llamada a la IA. Sin textos del ticket ni del error."""
+    if provider.name not in AI_PROVIDERS:
+        return None
+    record: dict[str, object] = {
+        "provider": provider.name.value,
+        "model": provider.model_version,
+        "ok": reason is None,
+        "latency_ms": round((time.perf_counter() - started) * 1000),
+        # Pedidos y tokens, si el proveedor los informa
+        **(getattr(provider, "last_usage", None) or {}),
+    }
+    # El fallo ya deja su aviso; aquí solo se anota la respuesta
+    if reason is None:
+        logger.info(
+            "La IA (%s, modelo %s) tardó %s ms y usó %s tokens",
+            record["provider"],
+            record["model"],
+            record["latency_ms"],
+            record.get("total_tokens", 0),
+        )
+    return record
+
+
 def _suggest(
     provider: ClassificationProvider, fallback: ClassificationProvider, text: TicketText
-) -> tuple[ClassificationProvider, ClassificationResult, str | None]:
-    """Devuelve (proveedor usado, resultado validado, motivo del fallback o None)."""
+) -> tuple[
+    ClassificationProvider,
+    ClassificationResult,
+    dict[str, object] | None,
+    dict[str, object] | None,
+]:
+    """(proveedor usado, resultado validado, detalle del fallback, registro de la llamada)."""
+    started = time.perf_counter()
     try:
         raw = provider.classify(text)
         # Se revalida siempre: un proveedor externo no es fuente de verdad.
         result = ClassificationResult.model_validate(
             raw.model_dump() if isinstance(raw, ClassificationResult) else raw
         )
-        return provider, result, None
+        return provider, result, None, _call_record(provider, started, None)
     except Exception as exc:
         if provider.name == fallback.name:
             raise
@@ -70,7 +142,12 @@ def _suggest(
             reason,
             type(exc).__name__,
         )
-        return fallback, fallback.classify(text), reason
+        details = {"reason": reason, "failed_provider": provider.name.value}
+        # El 429 es la cuota agotada; el panel la cuenta aparte (C-10)
+        if getattr(exc, "status_code", None) == 429:
+            details["quota"] = True
+        call = _call_record(provider, started, reason)
+        return fallback, fallback.classify(text), details, call
 
 
 def classify_ticket(
@@ -86,8 +163,14 @@ def classify_ticket(
     if ticket is None or ticket.priority is not None:
         return None
 
-    text = TicketText(title=ticket.title, description=ticket.description, location=ticket.location)
-    used, result, fallback_reason = _suggest(provider, fallback, text)
+    examples = _admin_examples(db, ticket.id) if getattr(provider, "uses_examples", False) else ()
+    text = TicketText(
+        title=ticket.title,
+        description=ticket.description,
+        location=ticket.location,
+        examples=examples,
+    )
+    used, result, fallback_details, call = _suggest(provider, fallback, text)
 
     confidence = (
         result.confidence.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -98,14 +181,14 @@ def classify_ticket(
     review_required = needs_review(result.category, confidence, result.human_review_required)
 
     with atomic(db):
-        if fallback_reason is not None:
+        if fallback_details is not None:
             audit_service.record_event(
                 db,
                 ticket=ticket,
                 event_type=EventType.CLASSIFICATION_FALLBACK,
                 actor=None,
                 correlation_id=correlation_id,
-                details={"reason": fallback_reason, "failed_provider": provider.name.value},
+                details=fallback_details,
             )
         classification = classification_repository.add(
             db,
@@ -138,6 +221,7 @@ def classify_ticket(
                 "urgency": result.urgency.value,
                 "priority": priority.value,
                 "review_required": review_required,
+                **({"ai": call} if call else {}),
             },
         )
         if not review_required:

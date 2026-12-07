@@ -1,0 +1,10 @@
+tickets,usuarios,pedido,pedidos,fallos,media_ms,p50_ms,p95_ms,p99_ms,pedidos_s
+100,10,Aggregated,213,0,24,5,94,290,3.6
+100,25,Aggregated,507,0,20,5,98,270,8.5
+100,50,Aggregated,1048,0,22,5,110,270,17.6
+1000,10,Aggregated,223,0,28,5,98,300,3.7
+1000,25,Aggregated,550,0,27,5,110,310,9.2
+1000,50,Aggregated,1073,0,29,5,130,310,18.0
+10000,10,Aggregated,219,0,94,6,550,600,3.7
+10000,25,Aggregated,538,0,146,31,590,990,9.0
+10000,50,Aggregated,974,0,286,180,950,1600,16.3

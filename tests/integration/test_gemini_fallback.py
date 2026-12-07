@@ -36,14 +36,15 @@ def classify_with(db: Session, actors: Actors, client: FakeGeminiClient) -> Tick
     return ticket
 
 
-def assert_fallback(db: Session, ticket: Ticket, reason: str) -> None:
+def assert_fallback(db: Session, ticket: Ticket, reason: str, **extra: object) -> None:
     classification = classification_repository.latest_for_ticket(db, ticket.id)
     assert classification.provider == ClassificationProvider.RULES
     assert ticket.priority is not None
     assert ticket.status == TicketStatus.ASIGNADO
     fallback = events_of(db, ticket, EventType.CLASSIFICATION_FALLBACK)
     assert len(fallback) == 1
-    assert fallback[0].safe_details_json == {"reason": reason, "failed_provider": "gemini"}
+    expected = {"reason": reason, "failed_provider": "gemini", **extra}
+    assert fallback[0].safe_details_json == expected
 
 
 def test_cp06_gemini_no_responde_a_tiempo(db: Session, actors: Actors) -> None:
@@ -53,7 +54,7 @@ def test_cp06_gemini_no_responde_a_tiempo(db: Session, actors: Actors) -> None:
 
 def test_cp24_cuota_de_gemini_agotada(db: Session, actors: Actors) -> None:
     ticket = classify_with(db, actors, FakeGeminiClient(error=openai_quota_error()))
-    assert_fallback(db, ticket, "provider_error")
+    assert_fallback(db, ticket, "provider_error", quota=True)
 
 
 @pytest.mark.parametrize(

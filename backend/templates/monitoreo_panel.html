@@ -1,0 +1,249 @@
+{# Cifras del panel. Se pinta dentro de la página y también sola, al actualizar #}
+<p class="small text-body-secondary" id="actualizado" data-export="{{ export_url }}">
+  Actualizado el {{ metrics.generated_at | local_datetime("%d/%m/%Y %H:%M:%S") }} ·
+  {% if filtered %}tickets que cumplen el filtro{% else %}todos los tickets{% endif %}.
+  La cola y las alertas son del momento.
+</p>
+{% if warning %}<div class="alert alert-warning py-2">{{ warning }}</div>{% endif %}
+{% if filtered and not metrics.total_tickets %}
+<div class="alert alert-info py-2">No hay tickets con estos filtros.</div>
+{% endif %}
+
+<div class="row g-2 mb-2">
+  {% for label, value, note in tiles %}
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="card shadow-sm h-100">
+      <div class="card-body py-2">
+        <div class="small text-body-secondary">{{ label }}</div>
+        <div class="stat-value">{{ value }}</div>
+        <div class="small text-body-secondary">{{ note }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row row-cols-2 row-cols-lg-5 g-2 mb-3">
+  {% for label, value in rates %}
+  <div class="col">
+    <div class="card shadow-sm h-100">
+      <div class="card-body py-2">
+        <div class="small text-body-secondary">{{ label }}</div>
+        <div class="stat-value">{{ value }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">Alertas activas</div>
+  {% if alerts %}
+  <ul class="list-group list-group-flush">
+    {% for alert in alerts %}
+    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+      <span class="badge text-bg-danger">{{ alert.count }}</span>
+      <span>{{ alert.title }}</span>
+      {% for code in alert.ticket_codes %}
+      <a class="font-monospace small" href="/tickets/{{ code }}">{{ code }}</a>
+      {% endfor %}
+      {% if alert.ticket_codes and alert.count > alert.ticket_codes | length %}
+      <span class="small text-body-secondary">y más</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="card-body text-body-secondary">Sin alertas.</div>
+  {% endif %}
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-header fw-semibold">Registrados y cerrados por día</div>
+  <div class="card-body">
+    {% if metrics.daily %}
+    <div class="chart-box">
+      <canvas id="por-dia" role="img" aria-label="Tickets registrados y cerrados por día">
+        Registrados: {{ daily.created | sum }}. Cerrados: {{ daily.closed | sum }}.
+      </canvas>
+    </div>
+    {% else %}
+    <p class="text-body-secondary mb-0">Sin datos para estas fechas.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for chart in bar_charts %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">{{ chart.title }}</div>
+      <div class="card-body">
+        <div class="chart-box">
+          <canvas id="{{ chart.id }}" role="img" aria-label="{{ chart.title }}">
+            {% for label in chart.labels %}{{ label }}: {{ chart["values"][loop.index0] }}. {% endfor %}
+          </canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<h2 class="h5">Inteligencia artificial en uso</h2>
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Uso de Gemini</div>
+      {% if gemini %}
+      <ul class="list-group list-group-flush">
+        {% for label, value in gemini %}
+        <li class="list-group-item d-flex gap-2">
+          <span>{{ label }}</span>
+          <span class="ms-auto fw-semibold">{{ value }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="card-body text-body-secondary">Todavía no se ha usado Gemini.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-6 col-xl-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Rendimiento de Gemini</div>
+      {% if latency %}
+      <ul class="list-group list-group-flush">
+        {% for label, value in latency %}
+        <li class="list-group-item d-flex flex-wrap gap-2">
+          <span>{{ label }}</span>
+          <span class="ms-auto fw-semibold">{{ value }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="card-body text-body-secondary">Sin llamadas medidas todavía.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-12 col-xl-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Clasificaciones por proveedor</div>
+      <div class="card-body">
+        {% if providers %}
+        <div class="row align-items-center g-3">
+          <div class="col-sm-7">
+            <div class="chart-box">
+              <canvas id="por-proveedor" role="img" aria-label="Clasificaciones por proveedor"></canvas>
+            </div>
+          </div>
+          <ul class="col-sm-5 list-unstyled mb-0">
+            {% for item in providers %}
+            <li class="d-flex align-items-center gap-2 mb-1">
+              <span class="chart-key" style="background: {{ item.color }}"></span>
+              <span>{{ item.label }}</span>
+              <span class="ms-auto fw-semibold">{{ item.value }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% else %}
+        <p class="text-body-secondary mb-0">Todavía no hay clasificaciones.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Comparación de clasificadores</div>
+      {% if metrics.classifiers %}
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Clasificador</th><th>Clasificó</th><th>Revisadas</th><th>Corregidas</th></tr></thead>
+          <tbody>
+            {% for item in metrics.classifiers %}
+            <tr>
+              <td>{{ provider_labels.get(item.provider, item.provider) }}</td>
+              <td>{{ item.classifications }}</td>
+              <td>{{ item.reviewed }}</td>
+              <td>{{ item.corrected }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer small text-body-secondary">
+        Corregida: el administrador cambió la categoría, el impacto o la urgencia.
+      </div>
+      {% else %}
+      <div class="card-body text-body-secondary">Todavía no hay clasificaciones.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Últimos errores de Gemini</div>
+      {% if metrics.ai.recent_errors %}
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Ticket</th><th>Cuándo</th><th>Motivo</th><th>Correlación</th></tr></thead>
+          <tbody>
+            {% for error in metrics.ai.recent_errors %}
+            <tr>
+              <td><a class="font-monospace" href="/tickets/{{ error.ticket_code }}">{{ error.ticket_code }}</a></td>
+              <td class="text-nowrap">{{ error.at | local_datetime("%d/%m %H:%M") }}</td>
+              <td>{{ "cuota agotada" if error.quota else reasons.get(error.reason, error.reason) }}</td>
+              <td class="font-monospace small" title="{{ error.correlation_id }}">{{ error.correlation_id[:8] }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-body-secondary">Sin errores registrados.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<h2 class="h5">Evaluación controlada <span class="badge text-bg-secondary">no es uso real</span></h2>
+<div class="card shadow-sm">
+  {% if evaluation %}
+  <div class="card-header small">
+    {{ evaluation.generated_at }} · {{ evaluation.compared }} solicitudes sintéticas comparadas
+    {% if evaluation.model %}· {{ evaluation.model }}{% endif %} · etiquetas pendientes de revisión
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead>
+        <tr>
+          <th>Clasificador</th><th>Respondidas</th><th>Categoría (exactitud · F1)</th>
+          <th>Prioridad (exactitud · F1)</th><th>Latencia media</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in evaluation.rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.answered }} de {{ row.attempted }}</td>
+          {% for scores in (row.category, row.priority) %}
+          <td>{% if scores %}{{ "%.0f%%" | format(scores[0] * 100) }} · {{ "%.2f" | format(scores[1]) }}{% else %}—{% endif %}</td>
+          {% endfor %}
+          <td>{% if row.latency_ms is not none %}{{ "%.0f" | format(row.latency_ms) }} ms{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-body-secondary">Todavía no hay una evaluación guardada.</div>
+  {% endif %}
+</div>
+
+<script type="application/json" id="datos-graficos">
+  {{ {"bars": bar_charts, "providers": providers, "daily": daily} | tojson }}
+</script>

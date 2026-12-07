@@ -20,6 +20,7 @@ os.environ["MESSAGE_COMPOSER"] = "templates"
 os.environ["NOTIFICATION_PROVIDER"] = "simulated"
 os.environ["OPENAI_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["SENTRY_DSN"] = ""
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

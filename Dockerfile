@@ -17,6 +17,8 @@ RUN pip install -r requirements.txt
 COPY alembic.ini pyproject.toml ./
 COPY migrations ./migrations
 COPY backend ./backend
+# La última evaluación del clasificador, que el panel muestra aparte del uso real
+COPY ml/results ./ml/results
 
 # Nada corre como root dentro del contenedor
 RUN useradd --create-home --uid 10001 traza

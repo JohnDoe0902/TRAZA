@@ -61,3 +61,7 @@ def get_by_telegram_chat_id(db: Session, chat_id: int) -> User | None:
 def list_active_admins(db: Session) -> Sequence[User]:
     query = select(User).where(User.role == Role.ADMIN, User.is_active.is_(True)).order_by(User.id)
     return db.scalars(query).all()
+
+
+def list_full_names(db: Session) -> Sequence[str]:
+    return db.scalars(select(User.full_name)).all()

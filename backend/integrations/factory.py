@@ -14,7 +14,11 @@ from backend.integrations.base import (
     MessageComposer,
     NotificationProvider,
 )
-from backend.integrations.gemini_provider import GEMINI_BASE_URL, GeminiProvider
+from backend.integrations.gemini_provider import (
+    GEMINI_BASE_URL,
+    GeminiComposer,
+    GeminiProvider,
+)
 from backend.integrations.mock_provider import MockProvider
 from backend.integrations.openai_provider import OpenAIComposer, OpenAIProvider
 from backend.integrations.rule_provider import RuleProvider
@@ -41,7 +45,7 @@ def gemini_client(settings: Settings) -> openai.OpenAI:
     if not api_key or not settings.gemini_model:
         raise ConfigurationError(
             "Elegiste Gemini, pero faltan GEMINI_API_KEY o GEMINI_MODEL en el .env. "
-            "Complétalas o usa CLASSIFIER_PROVIDER=mock|rules."
+            "Complétalas o usa CLASSIFIER_PROVIDER=mock|rules y MESSAGE_COMPOSER=templates."
         )
     return openai.OpenAI(
         api_key=api_key,
@@ -68,6 +72,8 @@ def get_fallback_classifier() -> ClassificationProvider:
 
 def get_composer(settings: Settings | None = None) -> MessageComposer:
     settings = settings or get_settings()
+    if settings.message_composer == "gemini":
+        return GeminiComposer(gemini_client(settings), settings.gemini_model or "")
     if settings.message_composer == "openai":
         return OpenAIComposer(openai_client(settings), settings.openai_model or "")
     return TemplateComposer()

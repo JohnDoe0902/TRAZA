@@ -107,6 +107,16 @@ def ticket_prompt(text: TicketText) -> str:
     )
 
 
+def compose_prompt(request: ComposeRequest) -> str:
+    """Datos verificados del ticket que recibe un redactor. La usan OpenAI y Gemini."""
+    return (
+        f"Propósito del mensaje: {request.purpose}\n"
+        f"Código del ticket: {request.ticket_code}\n"
+        f"Estado actual: {request.status_label}\n"
+        f"Mensaje base: {request.base_message}"
+    )
+
+
 def to_result(parsed: OpenAIClassificationOutput) -> ClassificationResult:
     """Convierte la salida del modelo al esquema común. La usan OpenAI y Gemini."""
     # ClassificationResult vuelve a validar: una confianza fuera de [0, 1] no pasa.
@@ -160,17 +170,11 @@ class OpenAIComposer:
         self._model = model
 
     def compose(self, request: ComposeRequest) -> str:
-        prompt = (
-            f"Propósito del mensaje: {request.purpose}\n"
-            f"Código del ticket: {request.ticket_code}\n"
-            f"Estado actual: {request.status_label}\n"
-            f"Mensaje base: {request.base_message}"
-        )
         response = _parse(
             self._client,
             model=self._model,
             instructions=COMPOSER_INSTRUCTIONS,
-            input=prompt,
+            input=compose_prompt(request),
             text_format=ComposedMessage,
         )
         parsed = response.output_parsed

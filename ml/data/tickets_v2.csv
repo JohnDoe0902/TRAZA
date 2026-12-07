@@ -1,0 +1,201 @@
+title,description,location,category,impact,urgency
+Laboratorio sin internet,Ninguna computadora del laboratorio navega y la clase empieza en veinte minutos.,Laboratorio 1,REDES,AREA,ALTA
+Wifi se cae en la biblioteca,La señal inalámbrica se corta cada pocos minutos para todos los que estamos en la sala de lectura.,Biblioteca,REDES,AREA,MEDIA
+Mi cable de red no conecta,Conecté mi computadora a la toma de la pared y sigue diciendo que no hay red. Uso el wifi por ahora.,Oficina de decanato,REDES,INDIVIDUAL,MEDIA
+Internet muy lento en secretaría,Las tres personas de secretaría tardamos varios minutos en abrir cualquier página.,Secretaría académica,REDES,EQUIPO,MEDIA
+Sin conexión durante examen virtual,Se fue la conexión en el aula y los alumnos están rindiendo un examen en línea ahora mismo.,Aula 105,REDES,AREA,ALTA
+No aparece la red de docentes,Mi laptop ya no muestra la red inalámbrica de profesores aunque otros colegas sí la ven.,Sala de profesores,REDES,INDIVIDUAL,MEDIA
+Punto de red dañado,La toma de red junto a la ventana está rota; puedo usar la de al lado sin problema.,Oficina 204,REDES,INDIVIDUAL,BAJA
+Caída total en el pabellón nuevo,No hay internet ni teléfonos por red en ningún piso del pabellón desde las ocho.,Pabellón nuevo,REDES,AREA,ALTA
+La videollamada se congela,En mis reuniones la imagen se queda pegada a ratos. El resto de páginas abre bien.,Oficina de investigación,REDES,INDIVIDUAL,BAJA
+El grupo de tesis no llega al servidor,Los cinco tesistas no podemos conectarnos al servidor del laboratorio desde la red interna.,Laboratorio de investigación,REDES,EQUIPO,MEDIA
+Señal débil al fondo del aula,En las últimas filas el wifi apenas llega y algunos alumnos usan sus datos móviles.,Aula 302,REDES,EQUIPO,BAJA
+Switch con luces apagadas,El equipo de red del gabinete está apagado y toda la oficina quedó desconectada.,Oficina de bienestar,REDES,AREA,ALTA
+No puedo imprimir por red desde mi sitio,Mi equipo perdió la conexión con la red del piso y no llega a la impresora compartida ni a las carpetas.,Mesa de partes,REDES,INDIVIDUAL,MEDIA
+Conexión intermitente antes de sustentación,La red va y viene en el auditorio y en una hora hay sustentaciones transmitidas en vivo.,Auditorio,REDES,AREA,ALTA
+La VPN no conecta desde casa,Intento entrar a la red de la facultad desde mi casa para revisar unos archivos y marca error.,Trabajo remoto,REDES,INDIVIDUAL,MEDIA
+Red de invitados no entrega acceso,Los ponentes externos se conectan a la red de invitados pero no navegan. La charla es mañana.,Sala de conferencias,REDES,EQUIPO,MEDIA
+Cable suelto en el pasillo,Hay un cable de red colgando en el pasillo del segundo piso. Todo funciona pero se ve peligroso.,Pasillo segundo piso,REDES,INDIVIDUAL,BAJA
+Laboratorio con la mitad sin red,Las máquinas de las dos filas de la derecha no tienen internet y hay práctica calificada en la tarde.,Laboratorio 4,REDES,AREA,ALTA
+Descargas bloqueadas por la red,No puedo descargar las herramientas del curso; la red corta la descarga a la mitad.,Oficina de docentes,REDES,INDIVIDUAL,MEDIA
+Sin internet en caja,En la caja no hay conexión y hay cola de estudiantes que necesitan pagar hoy el último día de matrícula.,Caja,REDES,EQUIPO,ALTA
+Pantalla del monitor parpadea,El monitor parpadea cada cierto rato desde ayer. Puedo seguir trabajando aunque cansa la vista.,Oficina de decanato,HARDWARE,INDIVIDUAL,MEDIA
+Impresora sin tóner,La impresora de la oficina imprime muy claro y pide cambiar el tóner.,Secretaría académica,HARDWARE,EQUIPO,BAJA
+La computadora no enciende,Presiono el botón y no pasa nada. Tengo que entregar actas esta mañana.,Oficina de registros,HARDWARE,INDIVIDUAL,ALTA
+Proyector no da imagen,El proyector enciende pero muestra pantalla azul y la clase ya comenzó.,Aula 201,HARDWARE,AREA,ALTA
+Mouse con el clic dañado,El botón izquierdo del mouse a veces hace doble clic solo.,Biblioteca,HARDWARE,INDIVIDUAL,BAJA
+Teclado derramado con café,Se me cayó café en el teclado y varias teclas dejaron de responder.,Sala de profesores,HARDWARE,INDIVIDUAL,MEDIA
+Equipo hace ruido fuerte,El ventilador de la computadora suena como motor y se calienta mucho.,Oficina 108,HARDWARE,INDIVIDUAL,MEDIA
+Impresora atasca todas las hojas,La impresora compartida se atasca en cada impresión y ninguno del área puede imprimir los exámenes de mañana.,Departamento académico,HARDWARE,EQUIPO,ALTA
+Parlantes del auditorio sin sonido,No sale audio por los parlantes y hoy hay ceremonia de graduación.,Auditorio,HARDWARE,AREA,ALTA
+Micrófono con interferencia,El micrófono del aula magna hace un zumbido al usarlo. Se escucha igual.,Aula magna,HARDWARE,AREA,BAJA
+Laptop de préstamo no carga,La laptop prestada no recibe energía con ningún cargador.,Biblioteca,HARDWARE,INDIVIDUAL,MEDIA
+Cinco computadoras reinician solas,En el laboratorio cinco equipos se reinician durante la práctica y los alumnos pierden su avance.,Laboratorio 2,HARDWARE,EQUIPO,ALTA
+Disco hace clic y va lento,Mi computadora tarda diez minutos en abrir y el disco suena. Temo perder mis archivos.,Oficina de investigación,HARDWARE,INDIVIDUAL,ALTA
+Cámara web no se reconoce,La cámara externa no aparece en el equipo; tengo reunión la próxima semana.,Oficina 305,HARDWARE,INDIVIDUAL,BAJA
+Control remoto del proyector perdido,No encontramos el control del proyector. Se puede encender desde el equipo.,Aula 104,HARDWARE,AREA,BAJA
+Monitor con una línea vertical,Apareció una raya verde fija en la pantalla; se puede trabajar.,Mesa de partes,HARDWARE,INDIVIDUAL,BAJA
+Escáner no digitaliza expedientes,El escáner se queda pensando y no entrega el archivo. Hay expedientes que deben salir hoy.,Mesa de partes,HARDWARE,EQUIPO,ALTA
+Estabilizador quemado,Salió olor a quemado del estabilizador y la computadora se apagó.,Oficina de personal,HARDWARE,INDIVIDUAL,ALTA
+Puerto USB no lee memorias,Ninguno de los puertos frontales reconoce mi memoria; los de atrás sí funcionan.,Oficina 212,HARDWARE,INDIVIDUAL,BAJA
+Aire del cuarto de servidores apagado,El equipo de enfriamiento de los servidores no está funcionando y la temperatura sube.,Sala de servidores,HARDWARE,AREA,ALTA
+Pizarra digital no responde al lápiz,La pizarra interactiva no marca donde toco. Dicto usando la pizarra normal mientras tanto.,Aula 106,HARDWARE,AREA,MEDIA
+Batería de laptop dura nada,La batería de mi equipo asignado dura quince minutos desenchufado.,Sala de profesores,HARDWARE,INDIVIDUAL,BAJA
+Tres monitores sin señal,Tres puestos del laboratorio muestran sin señal; los alumnos se sientan de a dos.,Laboratorio 3,HARDWARE,EQUIPO,MEDIA
+Fotocopiadora marca error,La fotocopiadora de la escuela muestra un código de error y no copia nada.,Escuela profesional,HARDWARE,EQUIPO,MEDIA
+Audífonos del laboratorio de idiomas rotos,Varios audífonos tienen el cable roto y hay examen de escucha esta tarde.,Centro de idiomas,HARDWARE,EQUIPO,ALTA
+Reloj de asistencia apagado,El lector de huella no prende y el personal no puede marcar su ingreso.,Hall principal,HARDWARE,AREA,ALTA
+Cargador con cable pelado,"El cargador de mi laptop tiene el cable pelado, todavía carga.",Oficina de calidad,HARDWARE,INDIVIDUAL,MEDIA
+El sistema de matrícula no abre,Al entrar al sistema de matrícula sale error y los alumnos están en fecha límite.,Registros académicos,SOFTWARE,AREA,ALTA
+Excel se cierra al abrir mi archivo,Una hoja de cálculo grande hace que el programa se cierre. Los demás archivos abren bien.,Oficina de planificación,SOFTWARE,INDIVIDUAL,MEDIA
+Instalar compilador para el curso,Necesito que instalen el compilador en las máquinas antes del inicio del ciclo.,Laboratorio 2,SOFTWARE,AREA,BAJA
+Antivirus con licencia vencida,Aparece un aviso de que la licencia del antivirus venció en mi equipo.,Oficina 110,SOFTWARE,INDIVIDUAL,BAJA
+Aula virtual no deja subir notas,Al guardar las notas del parcial la plataforma muestra un error y el plazo vence hoy.,Sala de profesores,SOFTWARE,INDIVIDUAL,ALTA
+El programa de planillas no calcula,El módulo de planillas arroja montos en cero y el equipo debe cerrar el mes mañana.,Oficina de personal,SOFTWARE,EQUIPO,ALTA
+Falta actualizar el navegador,Una página del ministerio pide una versión más nueva del navegador.,Mesa de partes,SOFTWARE,INDIVIDUAL,MEDIA
+Software estadístico no inicia en el laboratorio,El programa estadístico no abre en ninguna máquina y la práctica es en una hora.,Laboratorio 5,SOFTWARE,AREA,ALTA
+Windows pide activación,Sale una marca de agua que dice activar Windows en mi computadora.,Oficina de cooperación,SOFTWARE,INDIVIDUAL,BAJA
+Correo institucional no sincroniza,El programa de correo dejó de traer mensajes nuevos; por la web sí los veo.,Oficina de decanato,SOFTWARE,INDIVIDUAL,MEDIA
+La biblioteca virtual da error 500,Todos los estudiantes reciben un error al buscar libros en el sistema de biblioteca.,Biblioteca,SOFTWARE,AREA,MEDIA
+Lector de PDF no firma,No puedo colocar mi firma digital en el documento que debe salir esta tarde.,Secretaría de dirección,SOFTWARE,INDIVIDUAL,ALTA
+Actualización dejó lenta la máquina,Después de actualizar el sistema operativo todo demora más.,Oficina 207,SOFTWARE,INDIVIDUAL,MEDIA
+Instalar editor de video,Quisiera un editor de video para preparar material del próximo ciclo.,Sala de producción,SOFTWARE,INDIVIDUAL,BAJA
+El sistema de trámites no genera constancias,Nadie en la oficina puede emitir constancias porque el sistema se queda cargando.,Trámite documentario,SOFTWARE,EQUIPO,ALTA
+Máquina virtual no arranca,La máquina virtual del curso de redes falla al iniciar en mi equipo de docente.,Laboratorio 1,SOFTWARE,INDIVIDUAL,MEDIA
+Encuesta docente no envía respuestas,Varios alumnos reportan que al enviar la encuesta aparece un mensaje de error.,Plataforma web,SOFTWARE,EQUIPO,MEDIA
+Fechas mal en el sistema de actas,Las actas salen con el año anterior en el encabezado.,Registros académicos,SOFTWARE,EQUIPO,MEDIA
+Java desactualizado para firma tributaria,La aplicación de impuestos pide actualizar Java y la declaración vence hoy.,Contabilidad,SOFTWARE,INDIVIDUAL,ALTA
+Página de la facultad muestra enlaces rotos,Algunos enlaces del menú de la web llevan a una página vacía.,Plataforma web,SOFTWARE,AREA,BAJA
+Base de datos del curso no levanta,El servicio de base de datos no inicia en las computadoras y los grupos no pueden avanzar el proyecto.,Laboratorio 4,SOFTWARE,AREA,MEDIA
+Idioma del procesador de texto cambiado,El corrector marca todo como error porque está en inglés.,Oficina 115,SOFTWARE,INDIVIDUAL,BAJA
+Programa de diseño pide licencia,El software de planos pide licencia y el equipo de infraestructura no puede abrir sus archivos.,Oficina de infraestructura,SOFTWARE,EQUIPO,MEDIA
+Sistema de notas calcula mal el promedio,El promedio final de un curso aparece distinto al cálculo manual y mañana se publican las notas.,Plataforma web,SOFTWARE,AREA,ALTA
+Olvidé la contraseña del correo,No recuerdo la clave de mi correo institucional y necesito responder hoy una convocatoria.,Oficina de investigación,ACCESOS,INDIVIDUAL,ALTA
+Cuenta bloqueada por intentos,Me equivoqué varias veces y ahora el sistema dice que mi usuario está bloqueado.,Secretaría académica,ACCESOS,INDIVIDUAL,MEDIA
+Crear usuario para practicante,Ingresa una practicante el próximo lunes y necesita cuenta para el sistema de trámites.,Trámite documentario,ACCESOS,INDIVIDUAL,BAJA
+No tengo permiso en la carpeta compartida,Me cambiaron de área y no puedo abrir la carpeta del equipo de calidad.,Oficina de calidad,ACCESOS,INDIVIDUAL,MEDIA
+Los docentes nuevos no entran al aula virtual,Los cuatro profesores contratados no tienen acceso y las clases empiezan mañana.,Departamento académico,ACCESOS,EQUIPO,ALTA
+Clave de administrador del laboratorio,Necesito permisos para instalar paquetes en las prácticas del próximo mes.,Laboratorio 3,ACCESOS,INDIVIDUAL,BAJA
+Todo el salón sin usuario,Ningún alumno puede iniciar sesión en las computadoras y hay examen ahora.,Laboratorio 5,ACCESOS,AREA,ALTA
+El código de verificación no llega,El segundo factor no me envía el código al celular y no puedo entrar al sistema.,Oficina de decanato,ACCESOS,INDIVIDUAL,MEDIA
+Restablecer clave del sistema de asistencia,La contraseña temporal que me dieron ya caducó.,Oficina de personal,ACCESOS,INDIVIDUAL,MEDIA
+Dar acceso al reporte de matrícula,Solicito que las dos asistentes puedan ver los reportes de matrícula.,Registros académicos,ACCESOS,EQUIPO,BAJA
+Usuario de egresado sin acceso,Un egresado no puede entrar para descargar su récord y lo necesita para una postulación mañana.,Atención al estudiante,ACCESOS,INDIVIDUAL,ALTA
+Mi sesión dice sin rol asignado,Entro a la plataforma pero no veo ningún curso a mi cargo.,Sala de profesores,ACCESOS,INDIVIDUAL,MEDIA
+Quitar acceso a personal que salió,Un trabajador ya no labora con nosotros y su cuenta sigue activa.,Oficina de personal,ACCESOS,INDIVIDUAL,MEDIA
+Clave del wifi docente no es aceptada,La red me pide usuario y rechaza la contraseña que usaba. Estoy con datos móviles.,Aula 203,ACCESOS,INDIVIDUAL,MEDIA
+Oficina entera sin acceso al sistema contable,Desde la mañana ninguno puede iniciar sesión en el sistema contable y hay pagos programados hoy.,Contabilidad,ACCESOS,EQUIPO,ALTA
+Cambio de correo de recuperación,Quiero actualizar el correo alterno de mi cuenta.,Oficina 118,ACCESOS,INDIVIDUAL,BAJA
+Acceso a la sala de servidores virtuales,El grupo de investigación necesita credenciales para su máquina en el servidor.,Laboratorio de investigación,ACCESOS,EQUIPO,BAJA
+No puedo entrar a mi computadora,Al volver de vacaciones el equipo rechaza mi contraseña y tengo trabajo urgente.,Oficina de planificación,ACCESOS,INDIVIDUAL,ALTA
+Permiso para publicar noticias,Necesito poder editar la sección de noticias de la web de la escuela.,Escuela profesional,ACCESOS,INDIVIDUAL,BAJA
+Carpeta de actas desapareció de mi perfil,"Ya no veo la carpeta compartida de actas, parece que me retiraron el permiso.",Registros académicos,ACCESOS,INDIVIDUAL,MEDIA
+Cuenta duplicada de estudiante,Un alumno tiene dos usuarios y sus cursos quedaron en el que no puede abrir.,Atención al estudiante,ACCESOS,INDIVIDUAL,MEDIA
+Usuarios para el taller del sábado,Se requieren treinta cuentas temporales para el taller abierto del sábado.,Laboratorio 2,ACCESOS,EQUIPO,BAJA
+Pide clave maestra la impresora,La impresora ahora solicita un código de usuario y no tengo uno.,Departamento académico,ACCESOS,INDIVIDUAL,BAJA
+Correo falso pide mi contraseña,Me llegó un mensaje que imita a la universidad y pide ingresar mi clave en un enlace. No lo hice.,Oficina de decanato,SEGURIDAD,INDIVIDUAL,MEDIA
+Ingresé mis datos en una página falsa,Abrí un enlace del correo y escribí mi usuario y contraseña antes de darme cuenta.,Secretaría académica,SEGURIDAD,INDIVIDUAL,ALTA
+Archivos con extensión extraña,Los documentos de la oficina cambiaron de nombre y hay una nota pidiendo un pago.,Contabilidad,SEGURIDAD,AREA,ALTA
+Ventanas de publicidad solas,Se abren páginas de apuestas aunque no toque nada.,Oficina 209,SEGURIDAD,INDIVIDUAL,MEDIA
+Memoria USB creó accesos directos,Al conectar mi memoria todo se convirtió en accesos directos y pasó lo mismo en otras dos máquinas.,Sala de profesores,SEGURIDAD,EQUIPO,ALTA
+Inicio de sesión desde otro país,Recibí aviso de que alguien entró a mi cuenta desde un lugar donde no estoy.,Oficina de investigación,SEGURIDAD,INDIVIDUAL,ALTA
+La web muestra mensajes de un atacante,La página principal de la facultad aparece reemplazada por una imagen ajena.,Plataforma web,SEGURIDAD,AREA,ALTA
+Alguien dejó un programa espía,Encontramos un programa que registra las teclas en una computadora del laboratorio.,Laboratorio 1,SEGURIDAD,AREA,ALTA
+Mi correo envía mensajes que no escribí,Contactos me avisan que reciben correos raros desde mi dirección.,Escuela profesional,SEGURIDAD,INDIVIDUAL,ALTA
+Llamada pidiendo claves,Una persona llamó diciendo ser de soporte y pidió la contraseña de una compañera. No se la dio.,Mesa de partes,SEGURIDAD,INDIVIDUAL,BAJA
+Equipo desconocido en la red,Apareció un dispositivo que nadie reconoce conectado al gabinete de red.,Pabellón nuevo,SEGURIDAD,AREA,MEDIA
+Antivirus detectó una amenaza,El antivirus avisa que puso un archivo en cuarentena en mi equipo.,Oficina 122,SEGURIDAD,INDIVIDUAL,MEDIA
+Lista de notas visible para cualquiera,Un enlace público muestra las notas y documentos de identidad de los alumnos.,Plataforma web,SEGURIDAD,AREA,ALTA
+Contraseñas pegadas en la pared,En un puesto compartido hay claves escritas en papeles a la vista.,Atención al estudiante,SEGURIDAD,EQUIPO,BAJA
+Robaron una laptop con información,Sustrajeron una laptop de la oficina que tenía la sesión del sistema abierta.,Oficina de planificación,SEGURIDAD,INDIVIDUAL,ALTA
+Varios recibimos un adjunto sospechoso,Todo el departamento recibió una factura adjunta de un remitente desconocido.,Departamento académico,SEGURIDAD,EQUIPO,MEDIA
+Computadora se mueve sola,El puntero se desplazó y abrió carpetas sin que yo tocara el equipo.,Secretaría de dirección,SEGURIDAD,INDIVIDUAL,ALTA
+Perfil falso de la facultad,Hay una cuenta en redes sociales que usa el logo de la facultad y pide pagos.,Imagen institucional,SEGURIDAD,AREA,MEDIA
+Consulta sobre un enlace dudoso,Antes de abrirlo quisiera saber si este enlace de capacitación es legítimo.,Oficina de cooperación,SEGURIDAD,INDIVIDUAL,BAJA
+Cuenta de estudiante usada por otro,Un alumno dice que alguien entregó una tarea desde su usuario.,Atención al estudiante,SEGURIDAD,INDIVIDUAL,MEDIA
+Apoyo para transmisión de ceremonia,Necesitamos ayuda para transmitir en vivo la ceremonia del viernes.,Auditorio,OTROS,AREA,MEDIA
+Traslado de equipos de oficina,Nos mudamos de ambiente y hay que mover y reconectar las computadoras del equipo.,Oficina de calidad,OTROS,EQUIPO,BAJA
+Consulta sobre compra de equipos,Quisiera orientación sobre qué especificaciones pedir para comprar laptops.,Departamento académico,OTROS,INDIVIDUAL,BAJA
+Capacitación en aula virtual,Los docentes de la escuela piden una sesión para aprender a crear cuestionarios.,Escuela profesional,OTROS,EQUIPO,BAJA
+Préstamo de proyector portátil,Requiero un proyector portátil para una reunión de la próxima semana.,Sala de conferencias,OTROS,EQUIPO,BAJA
+Recuperar archivo borrado,Borré sin querer la carpeta de un informe que debo presentar hoy.,Oficina de planificación,OTROS,INDIVIDUAL,ALTA
+Limpieza de equipos del laboratorio,Las computadoras tienen mucho polvo y convendría hacer mantenimiento.,Laboratorio 3,OTROS,AREA,BAJA
+Inventario de equipos del área,Solicitamos apoyo para actualizar la relación de equipos de la oficina.,Oficina de personal,OTROS,EQUIPO,BAJA
+Cableado eléctrico del aula,Los tomacorrientes de las mesas no dan energía y los alumnos no pueden cargar para el examen.,Aula 303,OTROS,AREA,ALTA
+Silla rota frente a la computadora,Una silla del laboratorio está rota y alguien podría caerse.,Laboratorio 5,OTROS,INDIVIDUAL,MEDIA
+Cambio de ubicación de impresora,Pedimos mover la impresora al otro lado de la oficina.,Mesa de partes,OTROS,EQUIPO,BAJA
+Soporte para videoconferencia de jurado,Un jurado externo participará a distancia en una sustentación hoy y no sabemos configurar la sala.,Sala de grados,OTROS,EQUIPO,ALTA
+Respaldo de información antes de formatear,Quiero guardar mis archivos antes de que renueven mi computadora.,Oficina 214,OTROS,INDIVIDUAL,BAJA
+Publicar comunicado en pantallas,Necesitamos mostrar el cronograma de matrícula en las pantallas del hall desde mañana.,Hall principal,OTROS,AREA,MEDIA
+Extensión telefónica sin tono,El teléfono de mi escritorio no tiene tono; atiendo con el celular.,Oficina de bienestar,OTROS,INDIVIDUAL,MEDIA
+Grabación de clase magistral,Pedimos apoyo para grabar la conferencia del próximo mes.,Aula magna,OTROS,AREA,BAJA
+Consulta sobre firma digital,Quiero saber el procedimiento para solicitar mi certificado de firma.,Secretaría académica,OTROS,INDIVIDUAL,BAJA
+Cámaras de vigilancia sin grabar,El monitor de las cámaras muestra que no se está grabando desde ayer.,Portería,OTROS,AREA,ALTA
+Timbre del cambio de hora no suena,El aviso sonoro de cambio de clase dejó de funcionar en el pabellón.,Pabellón antiguo,OTROS,AREA,BAJA
+Apoyo con formulario de inscripción,Necesito ayuda para armar un formulario de inscripción para las jornadas.,Escuela profesional,OTROS,INDIVIDUAL,BAJA
+Sin red en la sala de grados,La sala de grados no tiene internet y la sustentación remota es en media hora.,Sala de grados,REDES,AREA,ALTA
+El internet del decanato va por ratos,En decanato la conexión se pierde varias veces al día para todos.,Oficina de decanato,REDES,AREA,MEDIA
+No carga un solo sitio web,"Una revista académica no abre desde la facultad, desde mi casa sí.",Biblioteca,REDES,INDIVIDUAL,BAJA
+Dos profesores sin conexión en cubículos,En los cubículos nuevos las tomas de red no tienen señal y somos dos sin poder trabajar.,Cubículos docentes,REDES,EQUIPO,MEDIA
+Wifi del comedor no funciona,En el comedor nadie logra conectarse a la red inalámbrica.,Comedor,REDES,AREA,BAJA
+Dirección IP en conflicto,Sale un aviso de conflicto de dirección y pierdo la red a cada momento.,Oficina 216,REDES,INDIVIDUAL,MEDIA
+Corte de red en registros en plena matrícula,Registros quedó sin conexión y hay estudiantes esperando con la matrícula a punto de cerrar.,Registros académicos,REDES,AREA,ALTA
+Antena inalámbrica caída del techo,El punto de acceso del pasillo se desprendió y cuelga del cable.,Pasillo tercer piso,REDES,AREA,MEDIA
+Transferencia de archivos muy lenta,Copiar datos al servidor del grupo tarda horas desde hace una semana.,Laboratorio de investigación,REDES,EQUIPO,BAJA
+Sin red mi equipo antes de clase virtual,Mi computadora perdió internet y dicto en línea en diez minutos.,Cubículos docentes,REDES,INDIVIDUAL,ALTA
+La computadora se apaga en media clase,El equipo del docente se apaga solo mientras dicto.,Aula 202,HARDWARE,AREA,ALTA
+Pantalla rota de laptop institucional,La laptop se cayó y la pantalla quedó quebrada.,Oficina de cooperación,HARDWARE,INDIVIDUAL,MEDIA
+Cambio de mouse gastado,"El mouse ya no se desliza bien, pido reemplazo cuando haya.",Oficina 119,HARDWARE,INDIVIDUAL,BAJA
+Impresora de carnés detenida,La impresora de carnés no avanza y se entregan hoy a los ingresantes.,Atención al estudiante,HARDWARE,EQUIPO,ALTA
+Memoria insuficiente para diseñar,Mi equipo se queda corto de memoria al abrir los planos.,Oficina de infraestructura,HARDWARE,INDIVIDUAL,MEDIA
+Lámpara del proyector tenue,"La imagen del proyector se ve muy opaca, se alcanza a leer con las luces apagadas.",Aula 204,HARDWARE,AREA,MEDIA
+UPS pitando sin parar,El equipo de respaldo eléctrico de la oficina emite un pitido constante.,Registros académicos,HARDWARE,EQUIPO,MEDIA
+Lector de código de barras no lee,En el mostrador no se pueden registrar préstamos porque el lector no responde.,Biblioteca,HARDWARE,EQUIPO,MEDIA
+Adaptador de video faltante,No hay adaptador para conectar mi laptop al proyector y la exposición es ahora.,Sala de conferencias,HARDWARE,EQUIPO,ALTA
+Pantalla táctil del quiosco congelada,El quiosco de consultas no responde al tocarlo.,Hall principal,HARDWARE,AREA,BAJA
+El aula virtual está caída,Nadie puede abrir la plataforma y a las seis cierra la entrega del trabajo final.,Plataforma web,SOFTWARE,AREA,ALTA
+No se instala el lector de planos,El instalador falla por falta de un componente en mi equipo.,Oficina de infraestructura,SOFTWARE,INDIVIDUAL,MEDIA
+Actualizar entorno de programación,Las versiones del entorno en el laboratorio son antiguas para el próximo ciclo.,Laboratorio 2,SOFTWARE,AREA,BAJA
+El sistema de caja no imprime comprobantes,El programa de caja registra el pago pero no genera el comprobante y hay cola.,Caja,SOFTWARE,EQUIPO,ALTA
+Pantalla azul al abrir un programa,Al abrir el programa de simulación mi computadora muestra pantalla azul.,Oficina de investigación,SOFTWARE,INDIVIDUAL,MEDIA
+El calendario no muestra reuniones,El calendario de escritorio dejó de mostrar las citas compartidas del equipo.,Secretaría de dirección,SOFTWARE,EQUIPO,MEDIA
+Traductor instalado quedó en prueba,El complemento de traducción venció su periodo de prueba.,Oficina de cooperación,SOFTWARE,INDIVIDUAL,BAJA
+El repositorio de tesis no deja cargar,Los bachilleres no pueden subir sus tesis y el plazo para sustentar depende de ello.,Biblioteca,SOFTWARE,AREA,ALTA
+Compresor de archivos ausente,No tengo programa para abrir archivos comprimidos.,Oficina 111,SOFTWARE,INDIVIDUAL,BAJA
+Alumno sin acceso en pleno examen,Un alumno no puede iniciar sesión y su evaluación empezó hace cinco minutos.,Laboratorio 1,ACCESOS,INDIVIDUAL,ALTA
+Contraseña por vencer,El sistema avisa que mi clave vence en tres días y no sé cómo cambiarla.,Oficina 213,ACCESOS,INDIVIDUAL,BAJA
+Coordinadores sin permiso de aprobar,Los coordinadores no ven el botón para aprobar sílabos y deben hacerlo esta semana.,Departamento académico,ACCESOS,EQUIPO,MEDIA
+Tarjeta de ingreso al laboratorio no abre,Mi tarjeta dejó de abrir la puerta del laboratorio que tiene control electrónico.,Laboratorio de investigación,ACCESOS,INDIVIDUAL,MEDIA
+Se bloqueó el usuario compartido de mesa de partes,La cuenta que usamos para recibir documentos quedó bloqueada y no se puede atender al público.,Mesa de partes,ACCESOS,EQUIPO,ALTA
+Ransomware en el servidor de archivos,Las carpetas compartidas aparecen cifradas con un mensaje de rescate y nadie puede trabajar.,Sala de servidores,SEGURIDAD,AREA,ALTA
+Adjunto abierto activó una alerta,Abrí un archivo de un remitente raro y la computadora empezó a ir lenta.,Oficina de bienestar,SEGURIDAD,INDIVIDUAL,ALTA
+Intentos fallidos repetidos en mi cuenta,"Recibo avisos de intentos de ingreso que no son míos, todavía no han entrado.",Oficina 208,SEGURIDAD,INDIVIDUAL,MEDIA
+Router de la sala de reuniones reiniciándose,El router se reinicia solo cada hora y el equipo pierde la reunión semanal.,Sala de reuniones,REDES,EQUIPO,MEDIA
+No navega ninguna máquina de la secretaría,Las cuatro computadoras de secretaría quedaron sin internet y hay documentos que enviar antes del mediodía.,Secretaría académica,REDES,EQUIPO,ALTA
+Quiero un punto de red adicional,Solicito una toma más para conectar un segundo equipo cuando se pueda.,Oficina 217,REDES,INDIVIDUAL,BAJA
+Impresora no toma papel,La impresora de mi escritorio no jala las hojas; puedo usar la del pasillo.,Oficina 120,HARDWARE,INDIVIDUAL,BAJA
+Computadoras del aula de cómputo muy calientes,Los equipos se apagan por calor y la práctica de la tarde se interrumpe para todo el salón.,Laboratorio 3,HARDWARE,AREA,ALTA
+Proyector con colores amarillentos,"La imagen sale amarilla, el contenido se entiende.",Aula 107,HARDWARE,AREA,BAJA
+Tableta de firmas no registra,La tableta donde firman los usuarios no marca el trazo.,Trámite documentario,HARDWARE,EQUIPO,MEDIA
+Monitor adicional para el puesto,Pido un segundo monitor para revisar expedientes con más comodidad.,Registros académicos,HARDWARE,INDIVIDUAL,BAJA
+El sistema de reservas duplica horarios,Dos cursos quedaron reservados en el mismo ambiente a la misma hora de mañana.,Plataforma web,SOFTWARE,AREA,ALTA
+No abre la herramienta de modelado,El programa de diagramas se queda en la pantalla de carga en mi laptop.,Sala de profesores,SOFTWARE,INDIVIDUAL,MEDIA
+Instalar paquete de ofimática en equipo nuevo,La computadora nueva llegó sin procesador de texto ni hoja de cálculo.,Oficina de bienestar,SOFTWARE,INDIVIDUAL,MEDIA
+Lenta la plataforma de encuestas,La plataforma tarda en responder para el equipo de calidad.,Oficina de calidad,SOFTWARE,EQUIPO,BAJA
+El simulador de circuitos falla en todas las máquinas,El simulador muestra error al compilar y la evaluación es en la siguiente hora.,Laboratorio 4,SOFTWARE,AREA,ALTA
+Correo masivo no sale,El programa para enviar comunicados a los alumnos deja los mensajes en la bandeja de salida.,Atención al estudiante,SOFTWARE,EQUIPO,MEDIA
+Acceso a la base de revistas,No me deja entrar a la suscripción de revistas con mi usuario.,Biblioteca,ACCESOS,INDIVIDUAL,MEDIA
+Agregar integrante al grupo compartido,Una compañera nueva necesita ver la carpeta del proyecto.,Oficina de investigación,ACCESOS,INDIVIDUAL,BAJA
+La clave temporal no funciona y hoy cierro actas,Me dieron una clave provisional que es rechazada y el cierre de actas vence esta tarde.,Cubículos docentes,ACCESOS,INDIVIDUAL,ALTA
+Delegados sin acceso al foro,Los delegados de aula no pueden publicar en el foro de su curso.,Plataforma web,ACCESOS,EQUIPO,BAJA
+Pérdida del celular con el verificador,Perdí el teléfono donde tenía la app de códigos y no puedo ingresar.,Oficina de decanato,ACCESOS,INDIVIDUAL,ALTA
+Premio falso circula entre alumnos,Varios estudiantes recibieron un mensaje de un sorteo con el logo de la universidad.,Atención al estudiante,SEGURIDAD,EQUIPO,MEDIA
+Extensión rara en el navegador,Apareció un complemento que cambió mi página de inicio.,Oficina 125,SEGURIDAD,INDIVIDUAL,MEDIA
+Archivo confidencial enviado por error,Mandé a una lista externa un documento con datos de estudiantes.,Registros académicos,SEGURIDAD,AREA,ALTA
+Red inalámbrica falsa con nombre de la facultad,Hay una red abierta que imita la nuestra y pide la contraseña institucional.,Patio central,SEGURIDAD,AREA,ALTA
+Pantallas con alerta de virus en el laboratorio,Varias computadoras muestran avisos de infección y los alumnos están usándolas.,Laboratorio 5,SEGURIDAD,AREA,ALTA
+Instalación de pantalla en sala de espera,Quisiéramos colocar una pantalla informativa cuando haya disponibilidad.,Atención al estudiante,OTROS,AREA,BAJA
+Etiquetado de cables del gabinete,Pedimos ordenar y rotular los cables del gabinete de la oficina.,Oficina de infraestructura,OTROS,EQUIPO,BAJA
+Equipo de sonido para actividad de hoy,Necesitamos instalar el sonido para la actividad con ingresantes de esta tarde.,Patio central,OTROS,AREA,ALTA
+Baja de equipos en desuso,Hay computadoras viejas almacenadas que deben darse de baja.,Almacén,OTROS,EQUIPO,BAJA
+Guía para usar la sala híbrida,Soy nuevo y quiero aprender a usar la cámara y el micrófono de la sala.,Sala híbrida,OTROS,INDIVIDUAL,BAJA

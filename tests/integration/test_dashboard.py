@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.core.clock import utcnow
+from backend.integrations.gemini_provider import GeminiProvider
 from backend.models import User
 from backend.models.enums import ConfirmationAnswer, EventType, TicketStatus
 from backend.services import dashboard_service, ticket_service
@@ -16,11 +17,14 @@ from backend.workers.process_outbox import drain
 from tests.helpers import (
     RESOLUTION_TEXT,
     Actors,
+    FakeGeminiClient,
     answer,
     assigned_ticket,
     events_of,
     fake_providers,
     new_ticket,
+    openai_quota_error,
+    openai_timeout,
     pending_confirmation_ticket,
 )
 
@@ -165,3 +169,21 @@ def test_api_y_pagina_muestran_los_datos(db: Session, actors: Actors, login: Log
 
 def test_el_enlace_de_monitoreo_es_solo_del_admin(actors: Actors, login: Login) -> None:
     assert 'href="/monitoreo"' not in login(actors.requester).get("/tickets").text
+
+
+def test_c10_uso_respaldo_y_cuota_de_gemini(db: Session, actors: Actors, login: Login) -> None:
+    admin = login(actors.admin)
+    assert "Todavía no se ha usado Gemini." in admin.get("/monitoreo").text
+
+    for error in (openai_quota_error(), openai_quota_error(), openai_timeout()):
+        new_ticket(db, actors.requester)
+        gemini = GeminiProvider(FakeGeminiClient(error=error), "gemini-falso")
+        drain(db, providers=fake_providers(classifier=gemini))
+
+    result = dashboard_service.metrics(db)
+    page = admin.get("/monitoreo").text
+
+    assert result.gemini_fallbacks == {"provider_error": 2, "timeout": 1}
+    assert result.gemini_quota_errors == 2
+    assert "Por cuota agotada" in page
+    assert "3 (100%)" in page

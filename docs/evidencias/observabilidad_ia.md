@@ -1,0 +1,80 @@
+# Observabilidad de la IA
+
+## Objetivo
+Saber, con datos de uso real, cuánto tarda Gemini, cuánto consume, cuántas veces falla y por qué, sin guardar textos de los tickets ni claves.
+
+## Requisitos cubiertos
+| Pedido | Dónde se ve |
+|---|---|
+| Latencia media, P50, P95 y P99 | Panel «Rendimiento de Gemini» y `ai.latency_*_ms` |
+| Pedidos a Gemini | `ai.requests` y `ai.measured_calls` |
+| Clasificaciones correctas y fallidas | `ai.classifications` y `ai.fallbacks` |
+| Tasa de respaldo | `ai.fallback_rate` |
+| Errores por tiempo, respuesta inválida y cuota | `ai.fallbacks_by_reason` y `ai.quota_errors` |
+| Consumo de tokens | `ai.input_tokens`, `ai.output_tokens`, `ai.total_tokens` |
+| Modelo usado | `ai.models` |
+| Identificadores de correlación | «Últimos errores de Gemini» y `ai.recent_errors` |
+
+«Clasificación correcta» aquí significa que Gemini respondió algo que pasa el esquema. Si acertó o no se mide con la comparación de clasificadores (correcciones del administrador) y con `evaluacion_gemini.md`.
+
+## Arquitectura de la solución
+No hay tablas nuevas ni migración. La medición viaja en la bitácora, que ya es de solo inserción y ya lleva `correlation_id`.
+
+1. `GeminiProvider` anota en `last_usage` los pedidos y tokens que informa la API.
+2. `classification_service` mide el tiempo de la llamada y agrega el campo `ai` al evento `TICKET_CLASSIFIED`: proveedor, modelo, si respondió, milisegundos, pedidos y tokens.
+3. Si Gemini falla, además queda `CLASSIFICATION_FALLBACK` con el motivo y `quota: true` si fue un 429.
+4. `dashboard_repository` calcula los percentiles en PostgreSQL (`percentile_cont`) y `ai_metrics_service` arma las cifras.
+5. El panel y `GET /api/dashboard/metrics` las muestran, solo al administrador.
+
+Ejemplo del campo que se guarda (los valores son ilustrativos del formato):
+
+```json
+{"ai": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "ok": true,
+        "latency_ms": 900, "requests": 1,
+        "input_tokens": 400, "output_tokens": 60, "total_tokens": 460}}
+```
+
+## Funcionalidades implementadas
+- Registro por llamada de tiempo, modelo, pedidos y tokens.
+- Un aviso en el registro JSON por cada respuesta (tiempo y tokens) y otro por cada fallo (motivo y tipo de error).
+- Cifras filtrables por fecha, prioridad y categoría del ticket.
+- Comparación de clasificadores: cuántas clasificó cada uno, cuántas revisó el administrador y en cuántas cambió algo.
+- Exportación de todas las cifras en el CSV del panel.
+
+Protección de datos: no se guardan claves, textos del ticket ni el mensaje de error del proveedor (solo su tipo). Sentry sigue sin recibir datos personales (D-80).
+
+## Procedimiento de ejecución
+1. En `.env`: `CLASSIFIER_PROVIDER=gemini` y la clave de Gemini.
+2. Reiniciar la web y el worker (el registro de la medición está en el código nuevo).
+3. Registrar un ticket y esperar a que el worker lo clasifique.
+4. Entrar como administrador a `/monitoreo`, sección «Inteligencia artificial en uso».
+
+Pruebas automáticas, sin gastar cuota:
+
+```bash
+pytest tests/integration/test_ai_observability.py
+```
+
+## Resultados reales obtenidos
+- Las pruebas automáticas pasan con un cliente de Gemini simulado: registran tiempo y tokens, cuentan respaldos por motivo, marcan la cuota y no guardan el texto del ticket.
+- En la base de desarrollo todavía no hay llamadas medidas: el panel muestra «Sin llamadas medidas todavía». **No hay cifras de uso real de latencia ni de tokens por reportar.** Se obtendrán al usar el sistema con el código nuevo, por ejemplo en el piloto del 13 y 14/12.
+- La latencia de Gemini medida en la evaluación controlada está en `evaluacion_gemini.md`. Es otra cosa: no sale de tickets del sistema.
+
+## Evidencias disponibles
+- `tests/integration/test_ai_observability.py`
+- Código: `backend/services/ai_metrics_service.py`, `backend/services/classification_service.py`, `backend/integrations/gemini_provider.py`
+- Panel `/monitoreo` y `GET /api/dashboard/metrics`
+
+## Limitaciones
+- Solo se miden las clasificaciones. La redacción de mensajes con `MESSAGE_COMPOSER=gemini` no deja medición.
+- Los tickets clasificados antes de este cambio cuentan como respuestas o respaldos, pero sin tiempo ni tokens.
+- Las llamadas fallidas entran en la latencia: un tiempo agotado sube el P95 y el P99.
+- Los tokens son los que informa la API; si no los informa, no se estiman.
+- Si el worker cae entre la llamada y el guardado, esa llamada no queda registrada.
+- No hay alertas automáticas por tasa de respaldo alta.
+
+## Interpretación de resultados
+- Tasa de respaldo alta con motivo «cuota agotada»: el plan gratuito no alcanza para ese volumen; los tickets igual se clasifican con reglas.
+- P99 muy por encima del P50: hay llamadas lentas aisladas; revisar `GEMINI_TIMEOUT_SECONDS`.
+- Muchas correcciones del administrador sobre un clasificador: su calidad es el problema, no su disponibilidad.
+- Con pocas llamadas los percentiles dicen poco: mirar siempre «Llamadas medidas».

@@ -5,7 +5,11 @@ from pydantic import SecretStr
 
 from backend.core.config import ConfigurationError, Settings, get_settings
 from backend.integrations import factory
-from backend.integrations.gemini_provider import GEMINI_BASE_URL, GeminiProvider
+from backend.integrations.gemini_provider import (
+    GEMINI_BASE_URL,
+    GeminiComposer,
+    GeminiProvider,
+)
 from backend.integrations.mock_provider import MockProvider
 from backend.integrations.openai_provider import OpenAIComposer, OpenAIProvider
 from backend.integrations.rule_provider import RuleProvider
@@ -86,3 +90,10 @@ def test_gemini_con_credenciales_crea_el_adaptador_sin_llamar_a_la_red() -> None
     assert str(client.base_url) == GEMINI_BASE_URL
     assert client.max_retries == 0
     assert client.timeout == 7
+
+
+def test_redactor_gemini_usa_su_adaptador_y_exige_la_clave() -> None:
+    config = settings(message_composer="gemini", gemini_api_key=SecretStr("clave-prueba-no-real"))
+    assert isinstance(factory.get_composer(config), GeminiComposer)
+    with pytest.raises(ConfigurationError, match="GEMINI_API_KEY"):
+        factory.get_composer(settings(message_composer="gemini", gemini_api_key=None))
