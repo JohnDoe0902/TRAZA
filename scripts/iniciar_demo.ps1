@@ -96,6 +96,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "    Docker listo"
 
+# Si TRAZA ya corre completo en Docker, otra web y otro bot aquí chocarían con esos
+$enDocker = docker ps --filter "name=^traza-(web|worker|bot)$" --format "{{.Names}}" 2>$null
+if ($enDocker) {
+    Detener "TRAZA ya corre en Docker ($($enDocker -join ', ')). Úsala en $UrlWeb o apágala con: docker compose stop web worker bot"
+}
+
 # 3. La base de datos. Esperamos a que acepte conexiones antes de seguir
 Paso "3/6" "Levantando la base de datos"
 docker compose up -d db
