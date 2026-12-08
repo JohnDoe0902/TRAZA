@@ -26,7 +26,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 alembic upgrade head                           # aplicar migraciones
 python -m backend.scripts.seed                 # usuarios y tickets de prueba
-python -m backend.scripts.seed --demo          # además, ~35 tickets en estados variados (demo y panel)
+python -m backend.scripts.seed --demo          # además, 35 tickets variados, aulas y una 2.ª facultad (FCF)
 python -m backend.scripts.seed_pilot           # cuentas de solicitante para el piloto
 python -m backend.scripts.create_superadmin --correo x@unmsm.edu.pe --nombre "Nombre"  # superadmin en el servidor
 uvicorn backend.main:app --reload              # servidor en http://localhost:8000

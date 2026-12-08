@@ -88,6 +88,8 @@ python -m backend.scripts.seed --demo
 
 Agrega unos 35 tickets (40 con los del seed base) en todos los estados: cerrados, reabiertos, escalados, con plazo vencido, en revisión y sin clasificar. Cada uno pasa por el flujo real, así que su bitácora es auténtica. Clasifica con el mock (no llama a Gemini) y deja los avisos en la cola para el worker. Solo funciona con `APP_ENV=development` o `test`, y si la demo ya está cargada no hace nada.
 
+Además carga 6 aulas con su QR y una segunda facultad, la FCF, con su administrador (`admin.fcf@traza.test`), un técnico, dos solicitantes y 7 tickets propios, para mostrar que cada facultad ve solo lo suyo (D-98).
+
 ### 5. Arrancar el servidor
 
 ```bash

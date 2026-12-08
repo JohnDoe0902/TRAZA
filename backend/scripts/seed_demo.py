@@ -334,7 +334,7 @@ RESOLUTIONS = (
 
 
 @dataclass
-class _Context:
+class DemoContext:
     users: dict[str, User]
     admin: User
     technicians: list[User]
@@ -359,17 +359,17 @@ def seed_demo(db: Session) -> Counter[str] | None:
     return Counter(spec.scenario.value for spec in DEMO_TICKETS)
 
 
-def _load_users(db: Session) -> _Context:
+def _load_users(db: Session) -> DemoContext:
     emails = {S1, S2, S3, "admin@traza.test", "tecnico1@traza.test", "tecnico2@traza.test"}
     users = {email: user_repository.get_by_email(db, email) for email in emails}
     missing = [email for email, user in users.items() if user is None]
     if missing:
         raise RuntimeError(f"Faltan usuarios del seed: {', '.join(sorted(missing))}")
     technicians = [u for u in users.values() if u.role == Role.TECHNICIAN]
-    return _Context(users=users, admin=users["admin@traza.test"], technicians=technicians)
+    return DemoContext(users=users, admin=users["admin@traza.test"], technicians=technicians)
 
 
-def _create_and_advance(db: Session, context: _Context, spec: DemoTicket) -> Ticket:
+def _create_and_advance(db: Session, context: DemoContext, spec: DemoTicket) -> Ticket:
     requester = context.users[spec.requester_email]
     ticket = ticket_service.create_ticket(
         db,
@@ -378,13 +378,13 @@ def _create_and_advance(db: Session, context: _Context, spec: DemoTicket) -> Tic
     )
     if spec.scenario == Scenario.SIN_CLASIFICAR:
         return ticket
-    _classify_and_assign(db, ticket)
-    for step in _steps(spec.scenario):
+    classify_and_assign(db, ticket)
+    for step in steps_for(spec.scenario):
         step(db, context, ticket)
     return ticket
 
 
-def _classify_and_assign(db: Session, ticket: Ticket) -> None:
+def classify_and_assign(db: Session, ticket: Ticket) -> None:
     correlation_id = uuid.uuid4()
     classification_service.classify_ticket(
         db, ticket.id, correlation_id, provider=MockProvider(), fallback=RuleProvider()
@@ -395,24 +395,24 @@ def _classify_and_assign(db: Session, ticket: Ticket) -> None:
 
 # --- Pasos que componen cada escenario --------------------------------------------------------
 
-Step = Callable[[Session, "_Context", Ticket], None]
+Step = Callable[[Session, "DemoContext", Ticket], None]
 
 
-def _technician(context: _Context, ticket: Ticket) -> User:
+def _technician(context: DemoContext, ticket: Ticket) -> User:
     return next(t for t in context.technicians if t.id == ticket.assigned_technician_id)
 
 
-def _start(db: Session, context: _Context, ticket: Ticket) -> None:
+def _start(db: Session, context: DemoContext, ticket: Ticket) -> None:
     ticket_service.start_work(db, ticket, _technician(context, ticket))
 
 
-def _resolve(db: Session, context: _Context, ticket: Ticket) -> None:
+def _resolve(db: Session, context: DemoContext, ticket: Ticket) -> None:
     text = RESOLUTIONS[(ticket.id + ticket.reopen_count) % len(RESOLUTIONS)]
     ticket_service.propose_resolution(db, ticket, _technician(context, ticket), text)
 
 
 def _answer(value: ConfirmationAnswer) -> Step:
-    def step(db: Session, context: _Context, ticket: Ticket) -> None:
+    def step(db: Session, context: DemoContext, ticket: Ticket) -> None:
         context.answer_counter += 1
         # Se alternan respuestas por la web y por el simulador
         if context.answer_counter % 2:
@@ -432,18 +432,18 @@ def _answer(value: ConfirmationAnswer) -> Step:
     return step
 
 
-def _requester_email(context: _Context, ticket: Ticket) -> str:
+def _requester_email(context: DemoContext, ticket: Ticket) -> str:
     return next(email for email, u in context.users.items() if u.id == ticket.requester_id)
 
 
-def _reassign(db: Session, context: _Context, ticket: Ticket) -> None:
+def _reassign(db: Session, context: DemoContext, ticket: Ticket) -> None:
     other = next(t for t in context.technicians if t.id != ticket.assigned_technician_id)
     assignment_service.assign_ticket(
         db, ticket, context.admin, other.id, reason="Redistribución de carga del día"
     )
 
 
-def _validate_and_assign(db: Session, context: _Context, ticket: Ticket) -> None:
+def _validate_and_assign(db: Session, context: DemoContext, ticket: Ticket) -> None:
     assert ticket.category and ticket.impact and ticket.urgency
     classification_service.validate_classification(
         db,
@@ -459,7 +459,7 @@ def _validate_and_assign(db: Session, context: _Context, ticket: Ticket) -> None
 YES, NO = ConfirmationAnswer.YES, ConfirmationAnswer.NO
 
 
-def _steps(scenario: Scenario) -> Sequence[Step]:
+def steps_for(scenario: Scenario) -> Sequence[Step]:
     resolve_cycle: tuple[Step, ...] = (_start, _resolve)
     return {
         Scenario.REVISION: (),
