@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     database_url: str
     test_database_url: str | None = None
     timezone: str = "America/Lima"
+    # Dirección con la que la gente abre TRAZA. Va dentro de los QR de las aulas (A-10)
+    public_base_url: str = "http://localhost:8000"
     seed_password: SecretStr | None = None
 
     classifier_provider: Literal["mock", "rules", "openai", "gemini"] = "mock"
@@ -100,6 +102,14 @@ class Settings(BaseSettings):
         """En el .env van separados por comas. Vacío significa ninguno."""
         if isinstance(value, str):
             return tuple(part.strip() for part in value.split(",") if part.strip())
+        return value
+
+    @field_validator("public_base_url")
+    @classmethod
+    def valid_base_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("PUBLIC_BASE_URL debe empezar con http:// o https://")
         return value
 
     @field_validator("business_days")
