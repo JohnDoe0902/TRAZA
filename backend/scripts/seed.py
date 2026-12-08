@@ -43,6 +43,8 @@ SEED_USERS = (
     SeedUser("Elena Quispe", "solicitante1@traza.test", Role.REQUESTER, "+51900000001", True),
     SeedUser("Fernando Huamán", "solicitante2@traza.test", Role.REQUESTER, "+51900000002", True),
     SeedUser("Gabriela Lozano", "solicitante3@traza.test", Role.REQUESTER),
+    # Sin facultad: ve todas y crea facultades nuevas (A-8)
+    SeedUser("Sofía Medina", "superadmin@traza.test", Role.SUPERADMIN),
 )
 
 # (correo del solicitante, título, descripción, ubicación). Se registran en este orden para que
@@ -100,7 +102,7 @@ def seed(db: Session, password: str) -> bool:
                 role=data.role,
                 whatsapp_opt_in=data.whatsapp_opt_in,
                 is_active=data.is_active,
-                unit_id=unit.id,
+                unit_id=None if data.role == Role.SUPERADMIN else unit.id,
             ),
         )
     db.commit()

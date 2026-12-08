@@ -44,6 +44,9 @@ class DashboardFilters:
     date_to: date | None = None  # incluida
     priority: Priority | None = None
     category: Category | None = None
+    # Facultades que puede ver quien consulta. `None` = todas (superadmin). No sale de la URL:
+    # la pone la API con `visible_unit_ids` (A-8)
+    unit_ids: frozenset[int] | None = None
 
     def __post_init__(self) -> None:
         if self.date_from and self.date_to and self.date_from > self.date_to:
@@ -122,6 +125,7 @@ def _where(filters: DashboardFilters) -> list:
         created_before=_start_of(filters.date_to + timedelta(days=1)) if filters.date_to else None,
         priority=filters.priority,
         category=filters.category,
+        unit_ids=filters.unit_ids,
     )
 
 
@@ -215,9 +219,16 @@ def metrics(
     )
 
 
-def active_alerts(db: Session, now: datetime | None = None) -> list[Alert]:
-    """Lo que pide atención ahora. Los tickets ya cerrados no cuentan."""
+def active_alerts(
+    db: Session, now: datetime | None = None, unit_ids: frozenset[int] | None = None
+) -> list[Alert]:
+    """Lo que pide atención ahora. Los tickets ya cerrados no cuentan.
+
+    Las alertas de tickets solo cuentan los de `unit_ids` (`None` = todas las facultades).
+    La del worker es del sistema y la ven todos los administradores.
+    """
     alerts: list[Alert] = []
+    where = repository.ticket_conditions(unit_ids=unit_ids)
 
     health = health_service.check(db, now)
     if health.worker.state != health_service.WorkerState.OK:
@@ -229,13 +240,15 @@ def active_alerts(db: Session, now: datetime | None = None) -> list[Alert]:
         ("Clasificaciones por revisar", Ticket.review_required.is_(True)),
     )
     for title, condition in open_conditions:
-        count = repository.count_tickets(db, Ticket.status != TicketStatus.CERRADO, condition)
+        count = repository.count_tickets(
+            db, Ticket.status != TicketStatus.CERRADO, condition, *where
+        )
         if count:
-            codes = repository.open_ticket_codes(db, condition, ALERT_CODES_SHOWN)
+            codes = repository.open_ticket_codes(db, condition, ALERT_CODES_SHOWN, where)
             alerts.append(Alert(title, count, tuple(codes)))
 
-    failed = repository.count_failed_notifications(db)
+    failed = repository.count_failed_notifications(db, where)
     if failed:
-        codes = repository.failed_notification_codes(db, ALERT_CODES_SHOWN)
+        codes = repository.failed_notification_codes(db, ALERT_CODES_SHOWN, where)
         alerts.append(Alert("Avisos que no se pudieron enviar", failed, tuple(codes)))
     return alerts

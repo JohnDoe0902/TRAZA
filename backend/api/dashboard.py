@@ -1,6 +1,7 @@
 """Panel de monitoreo: indicadores en JSON, página /monitoreo y CSV (RF-18). Solo ADMIN."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from typing import Annotated
 from urllib.parse import urlencode
@@ -10,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from backend.api.deps import CurrentUser, DbSession
-from backend.core.permissions import ensure_role
+from backend.core.permissions import ensure_admin, visible_unit_ids
 from backend.core.templating import (
     CATEGORY_LABELS,
     FALLBACK_REASONS,
@@ -18,7 +19,8 @@ from backend.core.templating import (
     STATUS_LABELS,
     templates,
 )
-from backend.models.enums import Category, ClassificationProvider, Priority, Role, TicketStatus
+from backend.models import User
+from backend.models.enums import Category, ClassificationProvider, Priority, TicketStatus
 from backend.services import dashboard_export, dashboard_service, evaluation_service
 from backend.services.dashboard_service import UNCLASSIFIED, DashboardFilters, DashboardMetrics
 
@@ -199,14 +201,24 @@ def _page_context(data: DashboardMetrics) -> dict[str, object]:
     }
 
 
-def _panel_context(db: Session, chosen: tuple[DashboardFilters, str | None]) -> dict[str, object]:
+def _scoped(filters: DashboardFilters, user: User) -> DashboardFilters:
+    """Solo las facultades que el usuario puede ver: el admin, la suya (A-8, CP-25)."""
+    ensure_admin(user)
+    units = visible_unit_ids(user)
+    return replace(filters, unit_ids=None if units is None else frozenset(units))
+
+
+def _panel_context(
+    db: Session, user: User, chosen: tuple[DashboardFilters, str | None]
+) -> dict[str, object]:
     filters, warning = chosen
+    filters = _scoped(filters, user)
     context = _page_context(dashboard_service.metrics(db, filters=filters))
     return context | {
         "filters": filters,
-        "filtered": filters != dashboard_service.NO_FILTERS,
+        "filtered": replace(filters, unit_ids=None) != dashboard_service.NO_FILTERS,
         "warning": warning,
-        "alerts": dashboard_service.active_alerts(db),
+        "alerts": dashboard_service.active_alerts(db, unit_ids=filters.unit_ids),
         "evaluation": evaluation_service.latest(),
         "export_url": f"/monitoreo/exportar.csv?{_query(filters)}",
     }
@@ -221,8 +233,8 @@ def dashboard_metrics(
     prioridad: Priority | None = None,
     categoria: Category | None = None,
 ) -> DashboardMetrics:
-    ensure_role(user, Role.ADMIN)
-    filters = DashboardFilters(desde, hasta, prioridad, categoria)
+    ensure_admin(user)
+    filters = _scoped(DashboardFilters(desde, hasta, prioridad, categoria), user)
     return dashboard_service.metrics(db, filters=filters)
 
 
@@ -230,8 +242,7 @@ def dashboard_metrics(
 def monitoring_page(
     request: Request, user: CurrentUser, db: DbSession, chosen: PageFilters
 ) -> Response:
-    ensure_role(user, Role.ADMIN)
-    context = _panel_context(db, chosen) | {
+    context = _panel_context(db, user, chosen) | {
         "user": user,
         "refresh_seconds": REFRESH_SECONDS,
         "priorities": PRIORITY_LABELS,
@@ -245,14 +256,14 @@ def monitoring_panel(
     request: Request, user: CurrentUser, db: DbSession, chosen: PageFilters
 ) -> Response:
     """Solo las cifras, para actualizar la página sin recargarla."""
-    ensure_role(user, Role.ADMIN)
-    return templates.TemplateResponse(request, "monitoreo_panel.html", _panel_context(db, chosen))
+    return templates.TemplateResponse(
+        request, "monitoreo_panel.html", _panel_context(db, user, chosen)
+    )
 
 
 @router.get("/monitoreo/exportar.csv", include_in_schema=False)
 def export_indicators(user: CurrentUser, db: DbSession, chosen: PageFilters) -> Response:
-    ensure_role(user, Role.ADMIN)
-    filters, _ = chosen
+    filters = _scoped(chosen[0], user)
     data = dashboard_service.metrics(db, filters=filters)
     return Response(
         content=dashboard_export.indicators_csv(data, filters),

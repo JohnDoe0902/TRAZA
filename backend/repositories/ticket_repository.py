@@ -1,8 +1,8 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Exists, and_, case, exists, or_, select
+from sqlalchemy import Exists, Select, and_, case, exists, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from backend.models import Confirmation, Ticket, TicketEvent, ticket_code_seq
@@ -32,16 +32,22 @@ def exists_with_title(db: Session, title: str) -> bool:
     return db.scalar(select(exists().where(Ticket.title == title))) or False
 
 
+def _in_units(query: Select, unit_ids: Collection[int] | None) -> Select:
+    """Solo los tickets de esas facultades. `None` = todas (lo que ve el superadmin)."""
+    return query if unit_ids is None else query.where(Ticket.unit_id.in_(unit_ids))
+
+
 def list_tickets(
     db: Session,
     *,
     requester_id: int | None = None,
     technician_id: int | None = None,
+    unit_ids: Collection[int] | None = None,
     status: TicketStatus | None = None,
     priority: Priority | None = None,
     review_required: bool | None = None,
 ) -> Sequence[Ticket]:
-    query = select(Ticket)
+    query = _in_units(select(Ticket), unit_ids)
     if requester_id is not None:
         query = query.where(Ticket.requester_id == requester_id)
     if technician_id is not None:
@@ -77,15 +83,19 @@ _PRIORITY_RANK = case(
 )
 
 
-def list_for_inbox(db: Session, filters: InboxFilters) -> Sequence[Ticket]:
-    """Tickets de la bandeja, lo que pide atención primero.
+def list_for_inbox(
+    db: Session, filters: InboxFilters, *, unit_ids: Collection[int] | None
+) -> Sequence[Ticket]:
+    """Tickets de la bandeja, lo que pide atención primero. `unit_ids=None`: todas las facultades.
 
     Orden: abiertos antes que cerrados; dentro de ellos, escalados, luego con plazo vencido,
     luego por prioridad y por fecha (más reciente primero). Trae solicitante y técnico en
     la misma consulta para no hacer una por fila.
     """
-    query = select(Ticket).options(
-        selectinload(Ticket.requester), selectinload(Ticket.assigned_technician)
+    query = _in_units(select(Ticket), unit_ids).options(
+        selectinload(Ticket.requester),
+        selectinload(Ticket.assigned_technician),
+        selectinload(Ticket.unit),
     )
     if filters.status is not None:
         query = query.where(Ticket.status == filters.status)

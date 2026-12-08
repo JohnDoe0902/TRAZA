@@ -22,7 +22,7 @@ from backend.core.errors import (
     BusinessRuleViolation,
     NotAuthenticated,
 )
-from backend.core.permissions import ensure_role
+from backend.core.permissions import ensure_role, is_admin
 from backend.core.security import SESSION_USER_KEY
 from backend.core.templating import templates
 from backend.models.enums import (
@@ -181,11 +181,13 @@ def ticket_detail_page(request: Request, code: str, user: CurrentUser, db: DbSes
             "users": user_repository.get_many(db, user_ids),
             "actions": actions,
             "technicians": (
-                user_repository.list_active_technicians(db) if actions.can_assign else []
+                user_repository.list_active_technicians(db, {ticket.unit_id})
+                if actions.can_assign
+                else []
             ),
             "classification": (
                 classification_repository.latest_for_ticket(db, ticket.id)
-                if user.role == Role.ADMIN
+                if is_admin(user)
                 else None
             ),
             "flash": pop_flash(request),

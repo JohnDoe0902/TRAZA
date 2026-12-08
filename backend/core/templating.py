@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from backend.core.config import get_settings
 from backend.models import TicketEvent, User
 from backend.models.enums import (
+    ADMIN_ROLES,
     AlertReason,
     Category,
     EventType,
@@ -55,6 +56,7 @@ ROLE_LABELS = {
     Role.REQUESTER: "Solicitante",
     Role.TECHNICIAN: "Técnico",
     Role.ADMIN: "Administrador",
+    Role.SUPERADMIN: "Superadministrador",
 }
 CATEGORY_LABELS = {
     Category.REDES: "Redes",
@@ -236,6 +238,8 @@ templates.env.filters["category_label"] = _label(CATEGORY_LABELS)
 templates.env.filters["impact_label"] = _label(IMPACT_LABELS)
 templates.env.filters["urgency_label"] = _label(URGENCY_LABELS)
 templates.env.globals["STATUS_BADGES"] = STATUS_BADGES
+# Igual que permissions.is_admin; no se importa de ahí porque permissions depende de errors
+templates.env.globals["is_admin"] = lambda user: user.role in ADMIN_ROLES
 templates.env.globals["PRIORITY_BADGES"] = PRIORITY_BADGES
 templates.env.globals["STATUS_LABELS"] = STATUS_LABELS
 templates.env.filters["event_label"] = _label(EVENT_LABELS)

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Facultades{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Facultades</h1>
+{% if flash %}
+<div class="alert alert-{{ flash.kind }} py-2" role="status">{{ flash.text }}</div>
+{% endif %}
+
+<div class="card shadow-sm mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Código</th>
+          <th scope="col">Nombre</th>
+          <th scope="col">Administradores</th>
+          <th scope="col" class="text-end">Usuarios</th>
+          <th scope="col" class="text-end">Tickets</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in units %}
+        <tr>
+          <td class="fw-semibold">{{ item.unit.code }}</td>
+          <td>{{ item.unit.name }}</td>
+          <td>
+            {% for admin in item.admins %}
+            <div>{{ admin.full_name }} <span class="text-body-secondary small">{{ admin.email }}</span>{% if not admin.is_active %} <span class="badge text-bg-secondary">Inactivo</span>{% endif %}</div>
+            {% else %}
+            <span class="text-danger small">Sin administrador: los avisos van a los superadmins.</span>
+            {% endfor %}
+          </td>
+          <td class="text-end">{{ item.users }}</td>
+          <td class="text-end">{{ item.tickets }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2 class="h5 mb-3">Nueva facultad</h2>
+{% if error %}
+<div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+{% elif errors %}
+<div class="alert alert-danger py-2" role="alert">Revisa los campos marcados. No se creó la facultad.</div>
+{% endif %}
+<div class="card shadow-sm">
+  <div class="card-body p-4">
+    <form method="post" action="/superadmin/facultades" novalidate>
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label for="code" class="form-label">Código <span class="text-danger">*</span></label>
+          <input type="text" id="code" name="code" maxlength="20"
+                 class="form-control text-uppercase {% if errors.code %}is-invalid{% endif %}"
+                 value="{{ form.code or '' }}" aria-describedby="code-help" required>
+          {% if errors.code %}<div class="invalid-feedback">{{ errors.code }}</div>{% endif %}
+          <div id="code-help" class="form-text">Letras, números o guiones. Ej.: «FCF».</div>
+        </div>
+        <div class="col-md-9">
+          <label for="name" class="form-label">Nombre <span class="text-danger">*</span></label>
+          <input type="text" id="name" name="name" maxlength="120"
+                 class="form-control {% if errors.name %}is-invalid{% endif %}"
+                 value="{{ form.name or '' }}" required>
+          {% if errors.name %}<div class="invalid-feedback">{{ errors.name }}</div>{% endif %}
+        </div>
+        <div class="col-12"><h3 class="h6 mb-0 mt-2">Su primer administrador</h3></div>
+        <div class="col-md-4">
+          <label for="admin_full_name" class="form-label">Nombre completo <span class="text-danger">*</span></label>
+          <input type="text" id="admin_full_name" name="admin_full_name" maxlength="120"
+                 class="form-control {% if errors.admin_full_name %}is-invalid{% endif %}"
+                 value="{{ form.admin_full_name or '' }}" required>
+          {% if errors.admin_full_name %}<div class="invalid-feedback">{{ errors.admin_full_name }}</div>{% endif %}
+        </div>
+        <div class="col-md-4">
+          <label for="admin_email" class="form-label">Correo <span class="text-danger">*</span></label>
+          <input type="email" id="admin_email" name="admin_email" maxlength="254"
+                 class="form-control {% if errors.admin_email %}is-invalid{% endif %}"
+                 value="{{ form.admin_email or '' }}" autocomplete="off" required>
+          {% if errors.admin_email %}<div class="invalid-feedback">{{ errors.admin_email }}</div>{% endif %}
+        </div>
+        <div class="col-md-4">
+          <label for="admin_password" class="form-label">Contraseña inicial <span class="text-danger">*</span></label>
+          <input type="password" id="admin_password" name="admin_password" maxlength="128"
+                 class="form-control {% if errors.admin_password %}is-invalid{% endif %}"
+                 autocomplete="new-password" aria-describedby="password-help" required>
+          {% if errors.admin_password %}<div class="invalid-feedback">{{ errors.admin_password }}</div>{% endif %}
+          <div id="password-help" class="form-text">Al menos {{ min_password }} caracteres. Entrégasela al administrador por un canal privado.</div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-4">Crear facultad</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

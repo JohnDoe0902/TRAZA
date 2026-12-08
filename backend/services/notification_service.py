@@ -9,6 +9,7 @@
 """
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy.orm import Session
 
@@ -222,10 +223,19 @@ def mark_failed(db: Session, notification_id: int, correlation_id: uuid.UUID) ->
         _alert_admins(db, notification, correlation_id)
 
 
+def admins_to_alert(db: Session, ticket: Ticket) -> Sequence[User]:
+    """Los admins activos de la facultad del ticket; si no hay ninguno, los superadmins.
+
+    Así un aviso para el administrador nunca se pierde (A-8).
+    """
+    admins = user_repository.list_active_admins(db, ticket.unit_id)
+    return admins or user_repository.list_active_superadmins(db)
+
+
 def _alert_admins(db: Session, failed: Notification, correlation_id: uuid.UUID) -> None:
     ticket = db.get(Ticket, failed.ticket_id)
     assert ticket is not None
-    for admin in user_repository.list_active_admins(db):
+    for admin in admins_to_alert(db, ticket):
         enqueue(
             db,
             ticket=ticket,
