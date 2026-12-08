@@ -1,6 +1,6 @@
 # C-7 y filtro por facultad: diseño y contrato pendiente
 
-**Estado al 07/12/2026: no implementado.** La migración 0005 (A-7, Omar) no existe en ninguna rama del repositorio: `alembic heads` da `0004`. Este documento no crea tablas ni código; fija lo que hay que acordar para implementar C-7 y el filtro por facultad de C-10 apenas la 0005 esté en `main`.
+**Estado al 08/12/2026:** la 0006 resolvió los huecos de la sección 2 (D-94) y `rules_service` ya está implementado (D-101). Faltan la pantalla `/admin/reglas` y el selector de facultad del panel. Lo que sigue es el diseño original; donde difiera, mandan D-101 y el código.
 
 ## 1. Lo que la hoja de ruta ya fija
 
@@ -28,8 +28,8 @@ calendar_service.due_at(db, unit_id, start, minutes) -> datetime            (Joh
 ## 3. `rules_service` (cuando exista la 0005)
 
 - `priority_for` y `deadline_minutes`: leen las filas de la unidad; si la unidad no tiene **ninguna**, leen las de la predeterminada. Una matriz a medias no se mezcla con la FISI: la edición guarda siempre las 9 celdas y los 4 plazos juntos.
-- `rules_for(db, unit_id) -> RuleSet`: matriz, plazos, versión y si son heredadas (para la pantalla).
-- `save(db, unit_id, actor, matrix, deadlines, expected_version)`: en una transacción valida, reemplaza, inserta la fila de `rule_changes` y sube la versión. Si `expected_version` no coincide, `ConcurrencyConflict` (409), como en los tickets.
+- `matrix_for(db, unit_id) -> Matrix` (celdas, versión y de qué facultad salen) y `deadlines_for(db, unit_id) -> dict`.
+- `save(db, actor, unit_id, matrix, deadlines, expected_version=…)`: en una transacción valida, reemplaza, inserta la fila de `rule_changes` y sube la versión. Si `expected_version` no coincide, `ConcurrencyConflict` (409), como en los tickets.
 
 Validación:
 

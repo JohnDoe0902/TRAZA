@@ -39,7 +39,7 @@ def test_rf05_clasificacion_guarda_fila_evento_y_prioridad(db: Session, actors: 
     assert classification is not None
     assert classification.provider == ClassificationProvider.MOCK
     assert classification.priority_computed == Priority.CRITICA
-    assert classification.rules_version == "v1"
+    assert classification.rules_version == f"u{ticket.unit_id}-v1"
     assert classification.confidence == Decimal("0.93")
     assert ticket.category == Category.REDES
     assert ticket.priority == Priority.CRITICA
