@@ -4,7 +4,8 @@ Corre docker/backup.sh de verdad dentro del contenedor de la base. Es el mismo s
 el servicio backup del servidor. Luego restaura la copia en una base aparte y cuenta las filas.
 Necesita el servicio db de docker compose encendido con los datos del seed. Si no está se
 salta. Pasa en CI porque allí se usa otro PostgreSQL. También revisa que una copia que falla
-porque la base aún no responde se intente otra vez como pasa al reiniciar la máquina.
+porque la base aún no responde se intente otra vez como pasa al reiniciar la máquina, y que
+las fotos adjuntas se copien al lado de la base con la misma fecha (D-100).
 """
 
 import shutil
@@ -19,6 +20,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DB = "traza"
 RESTORED_DB = "traza_cp29"
 WORK_DIR = "/tmp/traza-cp29"
+# Hace de volumen de las fotos. Los nombres son como los que pone la web (D-99)
+PHOTOS_DIR = "/tmp/traza-cp29-fotos"
+PHOTOS = ("3f2a9c.jpg", "b71e04.png")
 TABLES = ("users", "tickets", "ticket_events", "notifications", "confirmations")
 KEEP = 7
 OLD_COPIES = 8
@@ -31,6 +35,21 @@ class BackupRun:
     before: dict[str, int]
     restored: dict[str, int]
     after: dict[str, int]
+    # Lo que trae el paquete de fotos más nuevo, según tar -tf
+    archived: list[str]
+
+    @property
+    def dumps(self) -> list[str]:
+        return [name for name in self.files if name.endswith(".dump")]
+
+    @property
+    def archives(self) -> list[str]:
+        return [name for name in self.files if name.endswith("-fotos.tar")]
+
+
+def photo_names(listing: list[str]) -> list[str]:
+    """Las fotos de un tar -tf, sin la carpeta raíz ./ y sin el ./ de adelante."""
+    return sorted(line.removeprefix("./") for line in listing if not line.endswith("/"))
 
 
 def in_db(*command: str, stdin: bytes | None = None, env: dict[str, str] | None = None) -> str:
@@ -69,7 +88,7 @@ def db_service_running() -> bool:
 
 def clean_up() -> None:
     in_db("dropdb", "-U", "traza", "--if-exists", "--force", RESTORED_DB)
-    in_db("rm", "-rf", WORK_DIR)
+    in_db("rm", "-rf", WORK_DIR, PHOTOS_DIR)
 
 
 @pytest.fixture(scope="module")
@@ -81,12 +100,15 @@ def backup_run() -> Iterator[BackupRun]:
         pytest.skip("La base traza no tiene tickets. Corre python -m backend.scripts.seed")
 
     clean_up()
-    # Copias viejas de mentira para ver que se borran las que pasan del límite
+    # Copias viejas de mentira, de la base y de las fotos, para ver que se borran las que
+    # pasan del límite
     old = "; ".join(
         f"touch -d '2020-01-0{day} 00:00' {WORK_DIR}/traza-2020010{day}-000000.dump"
+        f" {WORK_DIR}/traza-2020010{day}-000000-fotos.tar"
         for day in range(1, OLD_COPIES + 1)
     )
-    in_db("sh", "-c", f"mkdir -p {WORK_DIR}; {old}")
+    photos = " ".join(f"{PHOTOS_DIR}/{name}" for name in PHOTOS)
+    in_db("sh", "-c", f"mkdir -p {WORK_DIR} {PHOTOS_DIR}; {old}; touch {photos}")
     try:
         output = in_db(
             "sh",
@@ -96,12 +118,16 @@ def backup_run() -> Iterator[BackupRun]:
             env={
                 "BACKUP_DIR": WORK_DIR,
                 "BACKUP_KEEP": str(KEEP),
+                "BACKUP_ATTACHMENTS_DIR": PHOTOS_DIR,
                 "PGUSER": "traza",
                 "PGDATABASE": SOURCE_DB,
             },
         )
         after = count_rows(SOURCE_DB)
         files = sorted(in_db("ls", "-1", WORK_DIR).split())
+        newest_dump = [name for name in files if name.endswith(".dump")][-1]
+        newest_archive = [name for name in files if name.endswith("-fotos.tar")][-1]
+        archived = in_db("tar", "-tf", f"{WORK_DIR}/{newest_archive}").split()
         in_db("createdb", "-U", "traza", RESTORED_DB)
         in_db(
             "pg_restore",
@@ -111,10 +137,10 @@ def backup_run() -> Iterator[BackupRun]:
             RESTORED_DB,
             "--no-owner",
             "--exit-on-error",
-            f"{WORK_DIR}/{files[-1]}",
+            f"{WORK_DIR}/{newest_dump}",
         )
         restored = count_rows(RESTORED_DB)
-        yield BackupRun(output, files, before, restored, after)
+        yield BackupRun(output, files, before, restored, after, archived)
     finally:
         clean_up()
 
@@ -134,14 +160,26 @@ def test_cp29_la_copia_se_restaura_con_tickets_y_bitacora(backup_run: BackupRun)
 
 
 def test_la_copia_deja_solo_las_ultimas_siete(backup_run: BackupRun) -> None:
-    assert len(backup_run.files) == KEEP
-    assert "traza-20200101-000000.dump" not in backup_run.files
-    assert "traza-20200102-000000.dump" not in backup_run.files
+    assert len(backup_run.dumps) == KEEP
+    assert "traza-20200101-000000.dump" not in backup_run.dumps
+    assert "traza-20200102-000000.dump" not in backup_run.dumps
     # La nueva queda con su nombre final y sin temporales a medias
-    assert backup_run.files[-1].startswith("traza-20")
-    assert not backup_run.files[-1].startswith("traza-2020")
-    assert all(name.endswith(".dump") for name in backup_run.files)
+    assert backup_run.dumps[-1].startswith("traza-20")
+    assert not backup_run.dumps[-1].startswith("traza-2020")
+    assert sorted(backup_run.dumps + backup_run.archives) == backup_run.files
     assert "Copia lista" in backup_run.output
+
+
+def test_las_fotos_se_copian_con_la_fecha_de_la_base_y_el_mismo_limite(
+    backup_run: BackupRun,
+) -> None:
+    # Las fotos no están en la base y pg_dump no las ve (D-99). Van en un paquete aparte con
+    # la misma fecha para saber qué fotos van con qué copia de la base (D-100)
+    assert backup_run.archives[-1] == backup_run.dumps[-1].removesuffix(".dump") + "-fotos.tar"
+    assert photo_names(backup_run.archived) == sorted(PHOTOS)
+    assert len(backup_run.archives) == KEEP
+    assert "traza-20200102-000000-fotos.tar" not in backup_run.archives
+    assert f"Fotos listas: {backup_run.archives[-1]} ({len(PHOTOS)} fotos," in backup_run.output
 
 
 # --- Reintentos cuando la base aún no responde -----------------------------------------------
@@ -232,3 +270,38 @@ def test_los_reintentos_deben_ser_numeros_mayores_que_cero(name: str) -> None:
     assert result.returncode == 2
     message = "BACKUP_RETRIES y BACKUP_RETRY_SECONDS deben ser números mayores que cero"
     assert message in result.stdout.decode()
+
+
+# --- Fotos con la imagen del servidor (D-100) -------------------------------------------------
+
+
+@pytest.mark.usefixtures("retry_area")
+def test_con_la_imagen_del_servidor_las_fotos_van_junto_a_la_base() -> None:
+    # El servidor usa el tar de busybox y no el de la imagen de la base
+    photos = " ".join(f"/fotos/{name}" for name in PHOTOS)
+    shell = (
+        f"createdb {RETRY_DB} && mkdir /fotos && touch {photos} && sh -s once;"
+        f" echo '{FILES_MARK}'; ls -A {RETRY_DIR}; echo '{FILES_MARK}';"
+        f" tar -tf {RETRY_DIR}/traza-*-fotos.tar"
+    )
+    result = run_script(shell, {**RETRY_ENV, "BACKUP_ATTACHMENTS_DIR": "/fotos"})
+    output, files, archived = result.stdout.decode().split(FILES_MARK)
+    dump = next(name for name in files.split() if name.endswith(".dump"))
+    assert sorted(files.split()) == sorted([dump, dump.removesuffix(".dump") + "-fotos.tar"])
+    assert photo_names(archived.split()) == sorted(PHOTOS)
+    assert f"({len(PHOTOS)} fotos," in output
+
+
+@pytest.mark.usefixtures("retry_area")
+def test_si_las_fotos_no_se_pueden_copiar_no_queda_ninguna_copia() -> None:
+    # Una copia de la base sin sus fotos parecería completa sin estarlo (D-100)
+    shell = (
+        f'createdb {RETRY_DB} && sh -s once; echo "salida $?";'
+        f" echo '{FILES_MARK}'; ls -A {RETRY_DIR}"
+    )
+    result = run_script(shell, {**RETRY_ENV, "BACKUP_ATTACHMENTS_DIR": "/no-existe"})
+    output, _, files = result.stdout.decode().partition(FILES_MARK)
+    assert "No existe la carpeta de fotos /no-existe" in output
+    assert "La copia de las fotos falló" in output
+    assert "salida 1" in output
+    assert files.split() == []
