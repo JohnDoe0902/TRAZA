@@ -2,6 +2,7 @@
 
 from datetime import date, time
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -95,6 +96,11 @@ class Settings(BaseSettings):
     holidays: Annotated[tuple[date, ...], NoDecode] = PERU_HOLIDAYS_2026
 
     session_max_age_seconds: int = 8 * 60 * 60
+
+    # Fotos adjuntas (A-11). Van en el disco, en un volumen del servidor, nunca en la base
+    attachments_dir: Path = Path("data/adjuntos")
+    attachment_max_bytes: int = Field(default=3 * 1024 * 1024, gt=0)
+    attachments_per_ticket: int = Field(default=5, ge=1)
 
     @field_validator("business_days", "holidays", mode="before")
     @classmethod

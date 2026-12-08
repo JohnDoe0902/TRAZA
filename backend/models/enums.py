@@ -87,6 +87,7 @@ class EventType(StrEnum):
     TICKET_CLOSED_BY_ADMIN = "TICKET_CLOSED_BY_ADMIN"
     TICKET_ESCALATED = "TICKET_ESCALATED"  # segunda reapertura (CP-19)
     ACCESS_DENIED = "ACCESS_DENIED"  # alguien pidió un ticket que no puede ver (CP-03)
+    ATTACHMENT_ADDED = "ATTACHMENT_ADDED"  # foto adjunta al ticket (A-11)
 
 
 class NotificationChannel(StrEnum):

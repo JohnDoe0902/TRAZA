@@ -21,7 +21,8 @@ COPY backend ./backend
 COPY ml/results ./ml/results
 
 # Nada corre como root dentro del contenedor
-RUN useradd --create-home --uid 10001 traza
+RUN useradd --create-home --uid 10001 traza     # Carpeta de las fotos adjuntas (A-11); el volumen toma de aquí su dueño la primera vez
+    && mkdir -p /app/data/adjuntos && chown -R traza:traza /app/data
 USER traza
 
 EXPOSE 8000

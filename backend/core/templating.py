@@ -93,6 +93,7 @@ EVENT_LABELS = {
     EventType.TICKET_CLOSED_BY_ADMIN: "Cierre excepcional del administrador",
     EventType.TICKET_ESCALATED: "Ticket escalado al administrador",
     EventType.ACCESS_DENIED: "Acceso denegado",
+    EventType.ATTACHMENT_ADDED: "Foto adjunta",
 }
 MESSAGE_TYPE_LABELS = {
     MessageType.A1: "Ticket recibido",
@@ -218,6 +219,10 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
         case EventType.ACCESS_DENIED:
             role = ROLE_LABELS.get(details.get("actor_role"), "usuario").lower()
             return f"Un {role} intentó ver este ticket sin permiso (respuesta 403)"
+        case EventType.ATTACHMENT_ADDED:
+            size_kb = max(1, round(int(details.get("size_bytes", 0)) / 1024))
+            kind = "PNG" if details.get("content_type") == "image/png" else "JPG"
+            return f"Foto {kind} de {size_kb} KB"
         case _:
             return ""
 

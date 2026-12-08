@@ -1,12 +1,13 @@
 """Páginas web (Jinja2 + Bootstrap).
 
-/login, /tickets, /tickets/nuevo, /tickets/{code} (detalle, bitácora y acciones), /simulador.
+/login, /tickets, /tickets/nuevo, /tickets/{code} (detalle, bitácora, fotos y acciones),
+/simulador.
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import APIRouter, File, Form, Request, UploadFile, status
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from pydantic import ValidationError
 
 from backend.api.deps import CurrentUser, DbSession, OptionalUser
@@ -18,6 +19,7 @@ from backend.api.page_helpers import (
     redirect,
     safe_return_path,
 )
+from backend.core.config import get_settings
 from backend.core.errors import (
     BusinessRuleViolation,
     NotAuthenticated,
@@ -40,6 +42,7 @@ from backend.schemas.errors import field_errors_es
 from backend.schemas.ticket import ResolveIn, TicketCreate
 from backend.services import (
     assignment_service,
+    attachment_service,
     audit_service,
     auth_service,
     classification_service,
@@ -156,8 +159,23 @@ def new_ticket_page(
         "errors": {},
         "room": room,
         "room_warning": ROOM_NOT_FOUND if (facultad or aula) and room is None else None,
+        **_photo_limits(),
     }
     return templates.TemplateResponse(request, "tickets/new.html", context)
+
+
+def _photo_limits() -> dict[str, object]:
+    return {
+        "photo_types": attachment_service.ACCEPTED_TYPES,
+        "photo_max_mb": attachment_service.max_megabytes(),
+    }
+
+
+def _read_upload(upload: UploadFile | None) -> tuple[str | None, bytes] | None:
+    """Lo subido, sin leer más de un byte por encima del máximo. None si no se eligió archivo."""
+    if upload is None or not upload.filename:
+        return None
+    return upload.filename, upload.file.read(get_settings().attachment_max_bytes + 1)
 
 
 @router.post("/tickets/nuevo", response_class=HTMLResponse)
@@ -170,22 +188,40 @@ def new_ticket_submit(
     location: Annotated[str, Form()] = "",
     facultad: Annotated[str, Form()] = "",
     aula: Annotated[str, Form()] = "",
+    foto: Annotated[UploadFile | None, File()] = None,
 ) -> Response:
     ensure_role(user, Role.REQUESTER)
     # Si el aula se borró mientras se llenaba el formulario, se registra como sin QR
     room = room_service.find_for_qr(db, facultad, aula)
     form = {"title": title, "description": description, "location": location}
+    errors: dict[str, str] = {}
+    data: TicketCreate | None = None
     try:
         data = TicketCreate.model_validate(form)
     except ValidationError as exc:
+        errors = field_errors_es(exc)
+    # La foto se valida antes de registrar: una foto inválida no deja un ticket a medias
+    image = None
+    upload = _read_upload(foto)
+    if upload is not None:
+        try:
+            image = attachment_service.check_image(*upload)
+        except attachment_service.InvalidAttachment as exc:
+            errors["foto"] = exc.message
+    if data is None or errors:
         return templates.TemplateResponse(
             request,
             "tickets/new.html",
-            {"user": user, "form": form, "errors": field_errors_es(exc), "room": room},
+            {"user": user, "form": form, "errors": errors, "room": room, **_photo_limits()},
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
     ticket = ticket_service.create_ticket(db, user, data, room=room)
     flash(request, "success", f"Registramos tu solicitud {ticket.public_code}.")
+    if image is not None:
+        try:
+            attachment_service.add_attachment(db, ticket, user, image)
+        except (*RECOVERABLE_ERRORS, OSError):
+            flash(request, "warning", "Registramos tu solicitud, pero no pudimos guardar la foto.")
     return redirect(f"/tickets/{ticket.public_code}")
 
 
@@ -215,7 +251,50 @@ def ticket_detail_page(request: Request, code: str, user: CurrentUser, db: DbSes
                 if is_admin(user)
                 else None
             ),
+            "attachments": attachment_service.list_for_ticket(db, ticket),
+            "can_add_photo": ticket.status != TicketStatus.CERRADO,
+            **_photo_limits(),
             "flash": pop_flash(request),
+        },
+    )
+
+
+@router.post("/tickets/{code}/fotos")
+def add_photo_submit(
+    request: Request,
+    code: str,
+    user: CurrentUser,
+    db: DbSession,
+    foto: Annotated[UploadFile | None, File()] = None,
+) -> RedirectResponse:
+    """Agrega una foto a un ticket abierto (A-11). Puede hacerlo quien ve el ticket."""
+    ticket = ticket_service.get_ticket_for_user(db, user, code)
+    upload = _read_upload(foto)
+    try:
+        if upload is None:
+            raise attachment_service.InvalidAttachment("Elige una foto para subir.")
+        image = attachment_service.check_image(*upload)
+        attachment_service.add_attachment(db, ticket, user, image)
+        flash(request, "success", "Foto agregada al ticket.")
+    except RECOVERABLE_ERRORS as exc:
+        flash(request, "danger", f"Foto: {exc.message}")
+    return redirect(f"/tickets/{code}")
+
+
+@router.get("/tickets/{code}/fotos/{attachment_id}")
+def photo_file(code: str, attachment_id: int, user: CurrentUser, db: DbSession) -> FileResponse:
+    """La foto, solo para quien puede ver el ticket: si no, 403 y ACCESS_DENIED (A-11)."""
+    ticket = ticket_service.get_ticket_for_user(db, user, code)
+    attachment, path = attachment_service.file_of(db, ticket, attachment_id)
+    extension = path.suffix
+    return FileResponse(
+        path,
+        media_type=attachment.content_type,
+        headers={
+            # Se sirve con el tipo que se comprobó al subirla y sin que el navegador adivine
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": f'inline; filename="foto-{attachment.id}{extension}"',
         },
     )
 
