@@ -1,8 +1,8 @@
 """Clasificación de tickets (RF-05 a RF-07).
 
-La IA (o el mock) sugiere categoría, impacto y urgencia; la prioridad sale de la matriz y la
-revisión humana de RN-04 (regla 4). Si el proveedor falla o su salida no valida, se clasifica
-con reglas y se registra CLASSIFICATION_FALLBACK (regla 6).
+La IA (o el mock) sugiere categoría, impacto y urgencia; la prioridad sale de la matriz de la
+facultad del ticket (C-7) y la revisión humana de RN-04 (regla 4). Si el proveedor falla o su
+salida no valida, se clasifica con reglas y se registra CLASSIFICATION_FALLBACK (regla 6).
 """
 
 import logging
@@ -40,8 +40,8 @@ from backend.repositories import (
     ticket_repository,
     user_repository,
 )
-from backend.services import audit_service
-from backend.services.priority_rules import RULES_VERSION, compute_priority, needs_review
+from backend.services import audit_service, rules_service
+from backend.services.priority_rules import needs_review
 from backend.services.uow import atomic
 
 logger = logging.getLogger("traza.classification")
@@ -176,7 +176,9 @@ def classify_ticket(
         if result.confidence is not None
         else None
     )
-    priority = compute_priority(result.impact, result.urgency)
+    # La matriz de la facultad del ticket (C-7); con ella se guarda su versión
+    matrix = rules_service.matrix_for(db, ticket.unit_id)
+    priority = matrix.priority(result.impact, result.urgency)
     review_required = needs_review(result.category, confidence, result.human_review_required)
 
     with atomic(db):
@@ -201,7 +203,7 @@ def classify_ticket(
                 confidence=confidence,
                 review_required=review_required,
                 rationale=result.rationale,
-                rules_version=RULES_VERSION,
+                rules_version=matrix.label,
                 model_version=used.model_version,
             ),
         )
@@ -283,6 +285,7 @@ def validate_classification(
 
     previous = _snapshot(ticket)
     correlation_id = uuid.uuid4()
+    matrix = rules_service.matrix_for(db, ticket.unit_id)
     with atomic(db):
         classification = classification_repository.add(
             db,
@@ -292,11 +295,11 @@ def validate_classification(
                 category_suggested=category,
                 impact_suggested=impact,
                 urgency_suggested=urgency,
-                priority_computed=compute_priority(impact, urgency),
+                priority_computed=matrix.priority(impact, urgency),
                 confidence=None,
                 review_required=False,
                 rationale=None,
-                rules_version=RULES_VERSION,
+                rules_version=matrix.label,
                 model_version=None,
                 validated_by=admin.id,
             ),
