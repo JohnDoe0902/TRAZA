@@ -6,7 +6,17 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from backend.api import admin, auth, dashboard, health, telegram, tickets, web
+from backend.api import (
+    admin,
+    auth,
+    dashboard,
+    health,
+    rooms,
+    superadmin,
+    telegram,
+    tickets,
+    web,
+)
 from backend.core.config import get_settings
 from backend.core.errors import register_exception_handlers
 from backend.core.logging import configure_logging
@@ -36,6 +46,8 @@ def create_app() -> FastAPI:
     app.include_router(tickets.router)
     app.include_router(web.router)
     app.include_router(admin.router)
+    app.include_router(superadmin.router)
+    app.include_router(rooms.router)
     app.include_router(dashboard.router)
     app.include_router(telegram.router)
     return app

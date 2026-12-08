@@ -25,12 +25,13 @@ Este documento es la fuente de verdad para implementar TRAZA. Resume el document
 | Rol (`users.role`) | Quién es | Puede | No puede |
 |---|---|---|---|
 | `REQUESTER` (solicitante) | Docente, administrativo o encargado de laboratorio | Crear tickets, ver los suyos y su historial, confirmar o rechazar la solución | Ver tickets ajenos, cambiar prioridad, asignar |
-| `TECHNICIAN` (técnico) | Personal de soporte | Ver tickets asignados, iniciar atención, registrar diagnóstico, proponer solución | Ver o actuar sobre tickets no asignados, cerrar, borrar historial |
-| `ADMIN` (administrador) | Supervisor del área | Ver todo, asignar y reasignar, validar o corregir la clasificación, ver monitoreo y auditoría | Borrar o editar eventos, confirmar en nombre del solicitante |
+| `TECHNICIAN` (técnico) | Personal de soporte de una facultad | Ver tickets asignados, iniciar atención, registrar diagnóstico, proponer solución | Ver o actuar sobre tickets no asignados, cerrar, borrar historial |
+| `ADMIN` (administrador) | Supervisor del área de una facultad | Ver todos los tickets de su facultad, asignar y reasignar a técnicos de su facultad, validar o corregir la clasificación, ver monitoreo y auditoría de su facultad | Ver o actuar sobre tickets de otra facultad, borrar o editar eventos, confirmar en nombre del solicitante |
+| `SUPERADMIN` (superadministrador) | Responsable de TRAZA en la universidad, sin facultad | Todo lo del administrador en todas las facultades; crear facultades con su primer administrador (`/superadmin`) | Borrar o editar eventos, confirmar en nombre del solicitante |
 | Sistema | Worker y procesos automáticos | Clasificar, asignar por reglas, notificar, recordar, alertar | Saltarse validaciones de estado o permisos |
 | Servicios externos | Gemini (IA de Google) y Telegram | Sugerir clasificación, redactar mensajes, transportar mensajes | Ser fuente de verdad del estado del ticket |
 
-Permisos por objeto: toda consulta de un ticket comprueba que el usuario sea su solicitante, su técnico asignado o un administrador. Si no, responde 403 (no 404 con datos ni 200 vacío).
+Permisos por objeto y por facultad: toda consulta de un ticket comprueba que el usuario sea su solicitante, su técnico asignado (de la misma facultad), un administrador de la facultad del ticket o el superadministrador. Si no, responde 403 (no 404 con datos ni 200 vacío) y registra `ACCESS_DENIED`. Los listados, la bandeja, la exportación, el panel y sus alertas solo incluyen las facultades que el usuario puede ver (`permissions.visible_unit_ids`; CP-25). La asignación automática y la manual solo usan técnicos de la facultad del ticket. Los avisos para el administrador (A6, A10) van a los administradores activos de la facultad del ticket, o a los superadministradores si no hay ninguno (D-95).
 
 ---
 
@@ -191,6 +192,8 @@ El recordatorio se envía una sola vez por ciclo de confirmación. Si el ticket 
 5. Después, el worker clasifica, calcula la prioridad y, si no hace falta revisión, asigna automáticamente.
 
 Postcondición: el ticket existe aunque la IA y Telegram fallen después.
+
+**Desde el QR de un aula (A-10, D-96).** Cada aula tiene un QR con `PUBLIC_BASE_URL/tickets/nuevo?facultad=<código>&aula=<código>`. El formulario muestra el aula y propone su nombre como ubicación. El ticket va a la facultad del aula, aunque el solicitante sea de otra, y `TICKET_CREATED` guarda `room_code` y `room_unit_id`. Si el aula no existe, el formulario lo avisa y el ticket se registra como cualquier otro. Sin sesión, el login devuelve al formulario del aula (`/login?siguiente=`, solo rutas internas).
 
 ### 9.2 Confirmar o rechazar (CU-09 y CU-10)
 
@@ -364,7 +367,7 @@ Rutas JSON bajo `/api`. Todas exigen sesión salvo login y health.
 | `GET` | `/api/dashboard/metrics` | Admin | Indicadores |
 | `GET` | `/health` | Público | Estado del servicio y de la base |
 
-Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`, `/telegram` (vincular o desvincular el chat con código QR).
+Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`, `/telegram` (vincular o desvincular el chat con código QR), `/admin/aulas` (aulas de la facultad, crear, renombrar y borrar) y `/admin/aulas/imprimir` (una tarjeta con QR por aula), `/superadmin` (facultades).
 
 ## 15. Indicadores (`/api/dashboard/metrics`)
 
@@ -440,7 +443,7 @@ Además: una prueba por cada fila de la matriz 7.1, una por cada transición vá
 
 ## 19. Datos de prueba (seed)
 
-Usuarios (contraseña común de desarrollo definida en `.env`): 1 administrador, 2 técnicos activos y 1 inactivo, 3 solicitantes (uno sin aceptar avisos del simulador). Todos con nombres y correos ficticios (`@traza.test`).
+Usuarios (contraseña común de desarrollo definida en `.env`): 1 administrador, 2 técnicos activos y 1 inactivo, 3 solicitantes (uno sin aceptar avisos del simulador), todos de la FISI, y 1 superadministrador sin facultad (`superadmin@traza.test`). Todos con nombres y correos ficticios (`@traza.test`).
 
 | Ticket | Descripción | Categoría | Impacto | Urgencia | Prioridad esperada |
 |---|---|---|---|---|---|
@@ -459,6 +462,7 @@ DATABASE_URL=postgresql+psycopg://traza:traza@localhost:5432/traza
 TEST_DATABASE_URL=postgresql+psycopg://traza:traza@localhost:5432/traza_test
 TIMEZONE=America/Lima
 SEED_PASSWORD=
+PUBLIC_BASE_URL=http://localhost:8000   # dirección pública para los QR de las aulas
 
 CLASSIFIER_PROVIDER=mock            # mock | rules | gemini | openai
 MESSAGE_COMPOSER=templates          # templates | gemini | openai

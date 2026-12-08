@@ -20,3 +20,6 @@ Thumbs.db
 
 # Copias de seguridad de la base (B-11). Tienen datos reales
 backups/
+
+# Fotos adjuntas de la instalación local (A-11)
+data/adjuntos/

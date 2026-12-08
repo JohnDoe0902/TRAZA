@@ -8,8 +8,9 @@ from typing import Any
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from backend.core.permissions import is_admin
 from backend.models import Ticket, TicketEvent, User
-from backend.models.enums import ActorType, EventType, Role, TicketStatus
+from backend.models.enums import ActorType, EventType, TicketStatus
 from backend.repositories import event_repository
 from backend.services.uow import atomic
 
@@ -75,6 +76,6 @@ def events_visible_to(
 ) -> Sequence[TicketEvent]:
     """Bitácora del ticket en orden cronológico, sin los eventos que solo ve el admin."""
     events = event_repository.list_for_ticket(db, ticket.id, event_type=event_type)
-    if user.role == Role.ADMIN:
+    if is_admin(user):
         return events
     return [event for event in events if event.event_type not in ADMIN_ONLY_EVENTS]

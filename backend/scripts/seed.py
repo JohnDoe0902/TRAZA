@@ -1,7 +1,8 @@
 """Datos de prueba de la sección 19.
 
 Uso: python -m backend.scripts.seed          # usuarios y TRZ-0001 a TRZ-0005
-     python -m backend.scripts.seed --demo   # además, unos 35 tickets de demostración
+     python -m backend.scripts.seed --demo   # además, 35 tickets de demostración, aulas con QR
+                                             # y una segunda facultad (FCF) con 7 tickets
 
 Todos los datos son sintéticos. Es idempotente: si ya hay usuarios, no hace nada.
 """
@@ -19,7 +20,7 @@ from backend.models import User
 from backend.models.enums import Role
 from backend.repositories import unit_repository, user_repository
 from backend.schemas.ticket import TicketCreate
-from backend.scripts import seed_demo
+from backend.scripts import seed_demo, seed_units
 from backend.services import ticket_service
 
 
@@ -43,6 +44,8 @@ SEED_USERS = (
     SeedUser("Elena Quispe", "solicitante1@traza.test", Role.REQUESTER, "+51900000001", True),
     SeedUser("Fernando Huamán", "solicitante2@traza.test", Role.REQUESTER, "+51900000002", True),
     SeedUser("Gabriela Lozano", "solicitante3@traza.test", Role.REQUESTER),
+    # Sin facultad: ve todas y crea facultades nuevas (A-8)
+    SeedUser("Sofía Medina", "superadmin@traza.test", Role.SUPERADMIN),
 )
 
 # (correo del solicitante, título, descripción, ubicación). Se registran en este orden para que
@@ -100,7 +103,7 @@ def seed(db: Session, password: str) -> bool:
                 role=data.role,
                 whatsapp_opt_in=data.whatsapp_opt_in,
                 is_active=data.is_active,
-                unit_id=unit.id,
+                unit_id=None if data.role == Role.SUPERADMIN else unit.id,
             ),
         )
     db.commit()
@@ -119,7 +122,7 @@ def main() -> int:
     parser.add_argument(
         "--demo",
         action="store_true",
-        help="agrega unos 35 tickets en estados variados para la demo y el panel",
+        help="agrega tickets en estados variados, aulas y una segunda facultad para la demo",
     )
     args = parser.parse_args()
 
@@ -138,6 +141,7 @@ def main() -> int:
             print("La base ya tiene usuarios; no se crearon usuarios ni tickets base.")
         if args.demo:
             _load_demo(db)
+            _load_units(db, settings.seed_password.get_secret_value())
     return 0
 
 
@@ -150,6 +154,17 @@ def _load_demo(db: Session) -> None:
     for status, count in sorted(seed_demo.summary_by_status(db).items()):
         print(f"  {status.value:<24} {count}")
     print("Los avisos quedaron en la cola: corre el worker para enviarlos.")
+
+
+def _load_units(db: Session, password: str) -> None:
+    scenarios = seed_units.seed_units(db, password)
+    if scenarios is None:
+        print(f"La facultad {seed_units.SECOND_UNIT_CODE} ya existía; no se creó nada.")
+        return
+    print(
+        f"Facultad {seed_units.SECOND_UNIT_CODE} lista: {len(seed_units.SECOND_UNIT_USERS)}"
+        f" usuarios, {sum(scenarios.values())} tickets y {len(seed_units.ROOMS)} aulas en total."
+    )
 
 
 if __name__ == "__main__":

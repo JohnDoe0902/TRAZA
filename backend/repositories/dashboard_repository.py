@@ -3,7 +3,7 @@
 Las que reciben `where` se limitan a los tickets que cumplen esas condiciones.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date, datetime
 
 from sqlalchemy import ColumnElement, Float, Row, Select, cast, func, select
@@ -28,8 +28,10 @@ def ticket_conditions(
     created_before: datetime | None = None,
     priority: Priority | None = None,
     category: Category | None = None,
+    unit_ids: Collection[int] | None = None,
 ) -> list[ColumnElement[bool]]:
     candidates = (
+        (unit_ids, lambda: Ticket.unit_id.in_(unit_ids)),
         (created_from, lambda: Ticket.created_at >= created_from),
         (created_before, lambda: Ticket.created_at < created_before),
         (priority, lambda: Ticket.priority == priority),
@@ -215,22 +217,24 @@ def count_failed_notifications(db: Session, where: Where = ()) -> int:
     return db.scalar(query) or 0
 
 
-def open_ticket_codes(db: Session, condition: ColumnElement[bool], limit: int) -> Sequence[str]:
+def open_ticket_codes(
+    db: Session, condition: ColumnElement[bool], limit: int, where: Where = ()
+) -> Sequence[str]:
     """Los tickets sin cerrar que cumplen la condición, del más antiguo al más nuevo."""
     query = (
         select(Ticket.public_code)
-        .where(Ticket.status != TicketStatus.CERRADO, condition)
+        .where(Ticket.status != TicketStatus.CERRADO, condition, *where)
         .order_by(Ticket.created_at, Ticket.id)
         .limit(limit)
     )
     return db.scalars(query).all()
 
 
-def failed_notification_codes(db: Session, limit: int) -> Sequence[str]:
+def failed_notification_codes(db: Session, limit: int, where: Where = ()) -> Sequence[str]:
     query = (
         select(Ticket.public_code)
         .join(Notification, Notification.ticket_id == Ticket.id)
-        .where(Notification.status == NotificationStatus.FAILED)
+        .where(Notification.status == NotificationStatus.FAILED, *where)
         .group_by(Ticket.public_code)
         .order_by(Ticket.public_code)
         .limit(limit)

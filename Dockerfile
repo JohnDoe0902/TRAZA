@@ -20,8 +20,10 @@ COPY backend ./backend
 # La última evaluación del clasificador, que el panel muestra aparte del uso real
 COPY ml/results ./ml/results
 
-# Nada corre como root dentro del contenedor
-RUN useradd --create-home --uid 10001 traza
+# Nada corre como root dentro del contenedor.
+# Carpeta de las fotos adjuntas (A-11): el volumen toma de aquí su dueño la primera vez.
+RUN useradd --create-home --uid 10001 traza \
+    && mkdir -p /app/data/adjuntos && chown -R traza:traza /app/data
 USER traza
 
 EXPOSE 8000

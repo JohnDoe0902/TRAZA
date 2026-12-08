@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Aulas{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Aulas</h1>
+  {% if rooms %}
+  <a href="/admin/aulas/imprimir" class="btn btn-outline-primary btn-sm">Imprimir los QR</a>
+  {% endif %}
+</div>
+<p class="text-body-secondary small">
+  Cada aula tiene un código QR. Al escanearlo, el docente abre el formulario de solicitud con la
+  ubicación ya llena, y el ticket llega al soporte de la facultad del aula.
+</p>
+{% if flash %}
+<div class="alert alert-{{ flash.kind }} py-2" role="status">{{ flash.text }}</div>
+{% endif %}
+
+<div class="card shadow-sm mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          {% if user.role == Role.SUPERADMIN %}<th scope="col">Facultad</th>{% endif %}
+          <th scope="col">Código</th>
+          <th scope="col">Nombre</th>
+          <th scope="col"><span class="visually-hidden">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for room in rooms %}
+        <tr>
+          {% if user.role == Role.SUPERADMIN %}<td class="small">{{ room.unit.code }}</td>{% endif %}
+          <td class="font-monospace">{{ room.code }}</td>
+          <td>
+            <form method="post" action="/admin/aulas/{{ room.id }}/renombrar" class="d-flex gap-2">
+              <label for="name-{{ room.id }}" class="visually-hidden">Nombre del aula {{ room.code }}</label>
+              <input type="text" id="name-{{ room.id }}" name="name" value="{{ room.name }}"
+                     maxlength="120" class="form-control form-control-sm" required>
+              <button type="submit" class="btn btn-outline-secondary btn-sm">Guardar</button>
+            </form>
+          </td>
+          <td class="text-end">
+            <form method="post" action="/admin/aulas/{{ room.id }}/eliminar"
+                  onsubmit="return confirm('¿Eliminar el aula {{ room.code }}? Su QR dejará de servir.');">
+              <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-body-secondary small">Todavía no hay aulas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2 class="h5 mb-3">Nueva aula</h2>
+{% if error %}
+<div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+{% elif errors %}
+<div class="alert alert-danger py-2" role="alert">Revisa los campos marcados. No se agregó el aula.</div>
+{% endif %}
+<div class="card shadow-sm">
+  <div class="card-body p-4">
+    <form method="post" action="/admin/aulas" novalidate>
+      <div class="row g-3 align-items-start">
+        {% if user.role == Role.SUPERADMIN %}
+        <div class="col-md-3">
+          <label for="unit_id" class="form-label">Facultad <span class="text-danger">*</span></label>
+          <select id="unit_id" name="unit_id" class="form-select" required>
+            <option value="">Elige una</option>
+            {% for unit in units %}
+            <option value="{{ unit.id }}" {% if form.unit_id == unit.id | string %}selected{% endif %}>{{ unit.code }} · {{ unit.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="col-md-3">
+          <label for="code" class="form-label">Código <span class="text-danger">*</span></label>
+          <input type="text" id="code" name="code" maxlength="30"
+                 class="form-control text-uppercase {% if errors.code %}is-invalid{% endif %}"
+                 value="{{ form.code or '' }}" aria-describedby="code-help" required>
+          {% if errors.code %}<div class="invalid-feedback">{{ errors.code }}</div>{% endif %}
+          <div id="code-help" class="form-text">Letras, números o guiones. Ej.: «LAB-3».</div>
+        </div>
+        <div class="col-md-6">
+          <label for="name" class="form-label">Nombre <span class="text-danger">*</span></label>
+          <input type="text" id="name" name="name" maxlength="120"
+                 class="form-control {% if errors.name %}is-invalid{% endif %}"
+                 value="{{ form.name or '' }}" aria-describedby="name-help" required>
+          {% if errors.name %}<div class="invalid-feedback">{{ errors.name }}</div>{% endif %}
+          <div id="name-help" class="form-text">Es la ubicación que verá el técnico. Ej.: «Laboratorio de cómputo 3».</div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-3">Agregar aula</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

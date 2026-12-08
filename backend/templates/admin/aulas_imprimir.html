@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}QR de las aulas{% endblock %}
+{% block content %}
+<style>
+  .qr-card { break-inside: avoid; page-break-inside: avoid; }
+  .qr-card svg { width: 100%; max-width: 220px; height: auto; }
+  @media print {
+    .container, .container-fluid { max-width: 100% !important; }
+    .qr-card { border: 1px solid #000 !important; box-shadow: none !important; }
+  }
+</style>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+  <h1 class="h3 mb-0">QR de las aulas</h1>
+  <div class="d-flex gap-2">
+    <a href="/admin/aulas" class="btn btn-outline-secondary btn-sm">Volver</a>
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Imprimir</button>
+  </div>
+</div>
+{% if not cards %}
+<p class="text-body-secondary">Todavía no hay aulas. Agrégalas en <a href="/admin/aulas">Aulas</a>.</p>
+{% endif %}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+  {% for card in cards %}
+  <div class="col">
+    <div class="card qr-card h-100 text-center shadow-sm">
+      <div class="card-body">
+        <p class="small text-uppercase text-body-secondary mb-1">{{ card.room.unit.name }}</p>
+        <h2 class="h5 mb-1">{{ card.room.name }}</h2>
+        <p class="font-monospace small mb-3">{{ card.room.code }}</p>
+        {{ card.qr }}
+        <p class="fw-semibold mt-3 mb-1">Escanea para reportar un problema en esta aula</p>
+        <p class="small text-break text-body-secondary mb-0">{{ card.url }}</p>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

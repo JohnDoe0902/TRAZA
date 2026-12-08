@@ -9,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from backend.core.config import get_settings
 from backend.models import TicketEvent, User
 from backend.models.enums import (
+    ADMIN_ROLES,
     AlertReason,
     Category,
     EventType,
@@ -55,6 +56,7 @@ ROLE_LABELS = {
     Role.REQUESTER: "Solicitante",
     Role.TECHNICIAN: "Técnico",
     Role.ADMIN: "Administrador",
+    Role.SUPERADMIN: "Superadministrador",
 }
 CATEGORY_LABELS = {
     Category.REDES: "Redes",
@@ -91,6 +93,7 @@ EVENT_LABELS = {
     EventType.TICKET_CLOSED_BY_ADMIN: "Cierre excepcional del administrador",
     EventType.TICKET_ESCALATED: "Ticket escalado al administrador",
     EventType.ACCESS_DENIED: "Acceso denegado",
+    EventType.ATTACHMENT_ADDED: "Foto adjunta",
 }
 MESSAGE_TYPE_LABELS = {
     MessageType.A1: "Ticket recibido",
@@ -161,6 +164,8 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
         return user.full_name if user else "—"
 
     match event.event_type:
+        case EventType.TICKET_CREATED if details.get("room_code"):
+            return f"Desde el QR del aula {details['room_code']}"
         case (
             EventType.TICKET_STATUS_CHANGED
             | EventType.TICKET_REOPENED
@@ -214,6 +219,10 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
         case EventType.ACCESS_DENIED:
             role = ROLE_LABELS.get(details.get("actor_role"), "usuario").lower()
             return f"Un {role} intentó ver este ticket sin permiso (respuesta 403)"
+        case EventType.ATTACHMENT_ADDED:
+            size_kb = max(1, round(int(details.get("size_bytes", 0)) / 1024))
+            kind = "PNG" if details.get("content_type") == "image/png" else "JPG"
+            return f"Foto {kind} de {size_kb} KB"
         case _:
             return ""
 
@@ -236,6 +245,8 @@ templates.env.filters["category_label"] = _label(CATEGORY_LABELS)
 templates.env.filters["impact_label"] = _label(IMPACT_LABELS)
 templates.env.filters["urgency_label"] = _label(URGENCY_LABELS)
 templates.env.globals["STATUS_BADGES"] = STATUS_BADGES
+# Igual que permissions.is_admin; no se importa de ahí porque permissions depende de errors
+templates.env.globals["is_admin"] = lambda user: user.role in ADMIN_ROLES
 templates.env.globals["PRIORITY_BADGES"] = PRIORITY_BADGES
 templates.env.globals["STATUS_LABELS"] = STATUS_LABELS
 templates.env.filters["event_label"] = _label(EVENT_LABELS)

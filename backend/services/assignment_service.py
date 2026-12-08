@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.clock import utcnow
 from backend.core.errors import BusinessRuleViolation
-from backend.core.permissions import ensure_role
+from backend.core.permissions import ensure_admin, ensure_can_view_ticket
 from backend.models import Assignment, Ticket, User
 from backend.models.enums import AlertReason, EventType, MessageType, Role, TicketStatus
 from backend.repositories import assignment_repository, ticket_repository, user_repository
@@ -17,13 +17,15 @@ AUTO_ASSIGN_REASON = "Asignación automática por menor carga abierta"
 MANUAL_ASSIGN_REASON = "Asignación manual"
 
 
-def _require_active_technician(db: Session, technician_id: int) -> User:
-    """CP-07: solo técnicos activos pueden recibir tickets."""
+def _require_active_technician(db: Session, technician_id: int, ticket: Ticket) -> User:
+    """CP-07: solo técnicos activos, y de la facultad del ticket (A-8), reciben tickets."""
     technician = user_repository.get_by_id(db, technician_id)
     if technician is None or technician.role != Role.TECHNICIAN:
         raise BusinessRuleViolation("El usuario elegido no es un técnico.")
     if not technician.is_active:
         raise BusinessRuleViolation("No se puede asignar un ticket a un técnico inactivo.")
+    if technician.unit_id != ticket.unit_id:
+        raise BusinessRuleViolation("El técnico elegido es de otra facultad.")
     return technician
 
 
@@ -108,7 +110,8 @@ def assign_ticket(
     expected_version: int | None = None,
 ) -> Ticket:
     """Asignación o reasignación manual por el administrador (con motivo si es reasignación)."""
-    ensure_role(admin, Role.ADMIN)
+    ensure_admin(admin)
+    ensure_can_view_ticket(admin, ticket)
     clean_reason = (reason or "").strip()
     # Primero la tabla de estados (409) y el motivo de la reasignación, con lo que envió el admin.
     ticket_service.validate_transition(
@@ -118,7 +121,7 @@ def assign_ticket(
         reason=clean_reason or None,
         expected_version=expected_version,
     )
-    technician = _require_active_technician(db, technician_id)
+    technician = _require_active_technician(db, technician_id, ticket)
     with atomic(db):
         _apply_assignment(
             db,
@@ -133,7 +136,7 @@ def assign_ticket(
 
 
 def auto_assign(db: Session, ticket_id: int, correlation_id: uuid.UUID) -> User | None:
-    """Trabajo AUTO_ASSIGN: técnico activo con menor carga (empate: menor id).
+    """Trabajo AUTO_ASSIGN: técnico activo de su facultad con menor carga (empate: menor id).
 
     Idempotente: si el ticket ya no está PENDIENTE o requiere revisión, no hace nada.
     """
@@ -141,7 +144,7 @@ def auto_assign(db: Session, ticket_id: int, correlation_id: uuid.UUID) -> User 
     if ticket is None or ticket.status != TicketStatus.PENDIENTE or ticket.review_required:
         return None
 
-    technician = assignment_repository.least_loaded_active_technician(db)
+    technician = assignment_repository.least_loaded_active_technician(db, ticket.unit_id)
     with atomic(db):
         if technician is None:
             alert_service.alert_admins(

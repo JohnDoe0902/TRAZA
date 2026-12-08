@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
 </head>
 <body class="bg-body-tertiary">
-  <nav class="navbar navbar-expand-md navbar-dark bg-dark mb-4">
+  <nav class="navbar navbar-expand-md navbar-dark bg-dark mb-4 d-print-none">
     <div class="container">
       <a class="navbar-brand fw-semibold" href="/tickets">TRAZA</a>
       {% if user %}
@@ -25,9 +25,13 @@
           {% if user.role == Role.REQUESTER %}
           <li class="nav-item"><a class="nav-link" href="/tickets/nuevo">Nueva solicitud</a></li>
           {% endif %}
-          {% if user.role == Role.ADMIN %}
+          {% if is_admin(user) %}
           <li class="nav-item"><a class="nav-link" href="/admin">Bandeja</a></li>
           <li class="nav-item"><a class="nav-link" href="/monitoreo">Monitoreo</a></li>
+          <li class="nav-item"><a class="nav-link" href="/admin/aulas">Aulas</a></li>
+          {% endif %}
+          {% if user.role == Role.SUPERADMIN %}
+          <li class="nav-item"><a class="nav-link" href="/superadmin">Facultades</a></li>
           {% endif %}
           <li class="nav-item"><a class="nav-link" href="/telegram">Telegram</a></li>
           {% if SIMULATOR_ENABLED %}

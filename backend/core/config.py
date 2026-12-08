@@ -2,6 +2,7 @@
 
 from datetime import date, time
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -44,6 +45,8 @@ class Settings(BaseSettings):
     database_url: str
     test_database_url: str | None = None
     timezone: str = "America/Lima"
+    # Dirección con la que la gente abre TRAZA. Va dentro de los QR de las aulas (A-10)
+    public_base_url: str = "http://localhost:8000"
     seed_password: SecretStr | None = None
 
     classifier_provider: Literal["mock", "rules", "openai", "gemini"] = "mock"
@@ -94,12 +97,25 @@ class Settings(BaseSettings):
 
     session_max_age_seconds: int = 8 * 60 * 60
 
+    # Fotos adjuntas (A-11). Van en el disco, en un volumen del servidor, nunca en la base
+    attachments_dir: Path = Path("data/adjuntos")
+    attachment_max_bytes: int = Field(default=3 * 1024 * 1024, gt=0)
+    attachments_per_ticket: int = Field(default=5, ge=1)
+
     @field_validator("business_days", "holidays", mode="before")
     @classmethod
     def split_commas(cls, value: object) -> object:
         """En el .env van separados por comas. Vacío significa ninguno."""
         if isinstance(value, str):
             return tuple(part.strip() for part in value.split(",") if part.strip())
+        return value
+
+    @field_validator("public_base_url")
+    @classmethod
+    def valid_base_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("PUBLIC_BASE_URL debe empezar con http:// o https://")
         return value
 
     @field_validator("business_days")

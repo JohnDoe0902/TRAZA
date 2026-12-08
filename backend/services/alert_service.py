@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 
 from backend.models import Notification, Ticket
 from backend.models.enums import AlertReason, EventType, MessageType
-from backend.repositories import user_repository
 from backend.services import audit_service, notification_service
 
 
@@ -40,7 +39,7 @@ def alert_admins(
     if not notify:
         return []
     notifications = []
-    for admin in user_repository.list_active_admins(db):
+    for admin in notification_service.admins_to_alert(db, ticket):
         notification = notification_service.enqueue(
             db,
             ticket=ticket,

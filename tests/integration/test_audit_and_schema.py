@@ -31,7 +31,7 @@ def event(db: Session, make_user: MakeUser) -> TicketEvent:
         "DELETE FROM ticket_events WHERE id = :id",
     ],
 )
-def test_regla3_bitacora_no_admite_update_ni_delete(
+def test_cp20_bitacora_no_admite_update_ni_delete(
     db: Session, event: TicketEvent, statement: str
 ) -> None:
     with pytest.raises(DBAPIError, match="solo de inserción"), db.begin_nested():
@@ -41,7 +41,7 @@ def test_regla3_bitacora_no_admite_update_ni_delete(
     assert db.get(TicketEvent, event.id).event_type == "TICKET_CREATED"
 
 
-def test_regla3_bitacora_no_admite_truncate(db: Session, event: TicketEvent) -> None:
+def test_cp20_bitacora_no_admite_truncate(db: Session, event: TicketEvent) -> None:
     with pytest.raises(DBAPIError, match="solo de inserción"), db.begin_nested():
         db.execute(text("TRUNCATE ticket_events CASCADE"))
 

@@ -34,7 +34,16 @@ def parse_enum[E: StrEnum](enum_cls: type[E], value: str | None) -> E | None:
 
 
 def safe_return_path(path: str | None, allowed_prefixes: tuple[str, ...], default: str) -> str:
-    """Ruta interna a la que volver tras un formulario; nunca otro sitio (open redirect)."""
-    if path and path.startswith(allowed_prefixes) and not path.startswith("//"):
+    """Ruta interna a la que volver tras un formulario; nunca otro sitio (open redirect).
+
+    `//sitio` o una barra invertida los navegadores los leen como otro dominio: se rechazan.
+    """
+    if (
+        path
+        and path.startswith(allowed_prefixes)
+        and not path.startswith("//")
+        and "\\" not in path
+        and not any(ord(char) < 32 for char in path)
+    ):
         return path
     return default

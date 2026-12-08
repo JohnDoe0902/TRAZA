@@ -7,6 +7,12 @@ class Role(StrEnum):
     REQUESTER = "REQUESTER"
     TECHNICIAN = "TECHNICIAN"
     ADMIN = "ADMIN"
+    # Administra todas las facultades: crea facultades y sus administradores (A-8)
+    SUPERADMIN = "SUPERADMIN"
+
+
+# Quienes administran tickets: el admin en su facultad y el superadmin en todas
+ADMIN_ROLES = frozenset({Role.ADMIN, Role.SUPERADMIN})
 
 
 class TicketStatus(StrEnum):
@@ -81,6 +87,7 @@ class EventType(StrEnum):
     TICKET_CLOSED_BY_ADMIN = "TICKET_CLOSED_BY_ADMIN"
     TICKET_ESCALATED = "TICKET_ESCALATED"  # segunda reapertura (CP-19)
     ACCESS_DENIED = "ACCESS_DENIED"  # alguien pidió un ticket que no puede ver (CP-03)
+    ATTACHMENT_ADDED = "ATTACHMENT_ADDED"  # foto adjunta al ticket (A-11)
 
 
 class NotificationChannel(StrEnum):

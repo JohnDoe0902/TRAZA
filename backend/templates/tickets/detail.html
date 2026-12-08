@@ -32,6 +32,41 @@
       </div>
     </div>
 
+    {% if attachments or can_add_photo %}
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Fotos</h2>
+        {% if attachments %}
+        <div class="row g-2 mb-3">
+          {% for attachment in attachments %}
+          {% set photo_url = "/tickets/" ~ ticket.public_code ~ "/fotos/" ~ attachment.id %}
+          <div class="col-6 col-md-4">
+            <a href="{{ photo_url }}" target="_blank" rel="noopener" class="d-block border rounded overflow-hidden">
+              <img src="{{ photo_url }}" alt="Foto adjunta: {{ attachment.file_name }}" class="img-fluid" loading="lazy">
+            </a>
+            <div class="small text-body-secondary text-truncate mt-1" title="{{ attachment.file_name }}">
+              {{ attachment.file_name }} · {{ attachment.created_at | local_datetime }}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-body-secondary small">El ticket todavía no tiene fotos.</p>
+        {% endif %}
+        {% if can_add_photo %}
+        <form method="post" action="/tickets/{{ ticket.public_code }}/fotos" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start">
+          <div class="flex-grow-1">
+            <label for="foto" class="visually-hidden">Foto del problema</label>
+            <input type="file" id="foto" name="foto" accept="{{ photo_types }}" class="form-control form-control-sm" aria-describedby="foto-help" required>
+            <div id="foto-help" class="form-text">JPG o PNG de hasta {{ photo_max_mb }} MB.</div>
+          </div>
+          <button type="submit" class="btn btn-sm btn-outline-primary">Agregar foto</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
     {% if actions.can_confirm %}
     <div class="card shadow-sm border-warning mb-4">
       <div class="card-body">
@@ -176,6 +211,7 @@
       <div class="card-body">
         <h2 class="h6 mb-3">Seguimiento</h2>
         <dl class="row small mb-0">
+          {% if user.role == Role.SUPERADMIN %}<dt class="col-6">Facultad</dt><dd class="col-6">{{ ticket.unit.code }}</dd>{% endif %}
           <dt class="col-6">Solicitante</dt><dd class="col-6">{{ ticket.requester.full_name }}</dd>
           <dt class="col-6">Técnico</dt>
           <dd class="col-6">{{ ticket.assigned_technician.full_name if ticket.assigned_technician else "Sin asignar" }}</dd>

@@ -132,7 +132,9 @@ def test_solucion_sin_texto_422_y_sin_cambios(db: Session, actors: Actors, login
     assert ticket.status == TicketStatus.EN_PROCESO
 
 
-def test_version_desactualizada_responde_409(db: Session, actors: Actors, login: Login) -> None:
+def test_cp21_version_desactualizada_responde_409(
+    db: Session, actors: Actors, login: Login
+) -> None:
     ticket = assigned_ticket(db, actors)
     stale_version = ticket.version - 1
 
@@ -145,7 +147,7 @@ def test_version_desactualizada_responde_409(db: Session, actors: Actors, login:
     assert ticket.status == TicketStatus.ASIGNADO
 
 
-def test_bloqueo_optimista_detecta_escritura_concurrente(db: Session, actors: Actors) -> None:
+def test_cp21_bloqueo_optimista_detecta_escritura_concurrente(db: Session, actors: Actors) -> None:
     """Si otra transacción cambió el ticket después de leerlo, el UPDATE no sobrescribe."""
     ticket = assigned_ticket(db, actors)
     # Simula que otra sesión ya incrementó la versión en la base.

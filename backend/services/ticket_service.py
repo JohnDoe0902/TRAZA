@@ -19,10 +19,13 @@ from backend.core.errors import (
 from backend.core.permissions import (
     VIEW_DENIED_MESSAGE,
     can_view_ticket,
-    ensure_role,
+    ensure_admin,
+    ensure_can_view_ticket,
+    is_admin,
     ticket_scope_for,
+    visible_unit_ids,
 )
-from backend.models import OutboxJob, Ticket, TicketEvent, User
+from backend.models import OutboxJob, Room, Ticket, TicketEvent, User
 from backend.models.enums import (
     AlertReason,
     EventType,
@@ -117,7 +120,8 @@ def _rule_for(ticket: Ticket, to_status: TicketStatus, actor: User | None) -> Tr
 def actor_kinds(ticket: Ticket, actor: User | None) -> frozenset[ActorKind]:
     if actor is None:
         return frozenset({ActorKind.SYSTEM})
-    if actor.role == Role.ADMIN:
+    # El admin solo actúa sobre tickets de su facultad; el superadmin, sobre todos (A-8)
+    if is_admin(actor) and can_view_ticket(actor, ticket):
         return frozenset({ActorKind.ADMIN})
     if actor.role == Role.TECHNICIAN and ticket.assigned_technician_id == actor.id:
         return frozenset({ActorKind.ASSIGNED_TECHNICIAN})
@@ -245,18 +249,26 @@ def _escalate_if_needed(db: Session, ticket: Ticket, correlation_id: uuid.UUID) 
 # --- Alta y consulta -------------------------------------------------------------------------
 
 
-def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
+def create_ticket(
+    db: Session, requester: User, data: TicketCreate, *, room: Room | None = None
+) -> Ticket:
     """Registra un ticket (CU-02, sección 9.1).
 
     En una sola transacción: ticket en PENDIENTE, evento TICKET_CREATED, trabajo de
     clasificación y, si el solicitante aceptó WhatsApp, el mensaje A1. No llama a ningún
     servicio externo; la clasificación y los envíos los hace el worker.
+
+    Con `room` (registrado desde el QR de un aula, A-10) el ticket va a la facultad del aula,
+    que es la que debe atenderlo, y la ubicación vacía toma el nombre del aula (D-96).
     """
     if requester.role != Role.REQUESTER:
         raise NotAuthorized("Solo los solicitantes pueden registrar tickets.")
 
     # La base exige facultad a todo usuario que no sea superadmin (ck_users_unit_required)
     assert requester.unit_id is not None
+    unit_id = room.unit_id if room is not None else requester.unit_id
+    location = data.location or (room.name if room is not None else None)
+    details = {"room_code": room.code, "room_unit_id": room.unit_id} if room is not None else None
     correlation_id = uuid.uuid4()
     with atomic(db):
         ticket = ticket_repository.add(
@@ -264,10 +276,10 @@ def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
             Ticket(
                 public_code=generate_public_code(db),
                 requester_id=requester.id,
-                unit_id=requester.unit_id,
+                unit_id=unit_id,
                 title=data.title,
                 description=data.description,
-                location=data.location,
+                location=location,
                 status=TicketStatus.PENDIENTE,
             ),
         )
@@ -278,6 +290,7 @@ def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
             actor=requester,
             new_state=TicketStatus.PENDIENTE,
             correlation_id=correlation_id,
+            details=details,
         )
         outbox_repository.add(
             db,
@@ -305,12 +318,14 @@ def list_tickets_for_user(
     priority: Priority | None = None,
     review_required: bool | None = None,
 ) -> Sequence[Ticket]:
-    """Lista según el rol (RF-04): solicitante, los suyos; técnico, asignados; admin, todos."""
+    """Lista según el rol (RF-04): solicitante, los suyos; técnico, asignados; admin, los de
+    su facultad; superadmin, todos (A-8)."""
     scope = ticket_scope_for(user)
     return ticket_repository.list_tickets(
         db,
         requester_id=scope.requester_id,
         technician_id=scope.technician_id,
+        unit_ids=scope.unit_ids,
         status=status,
         priority=priority,
         review_required=review_required,
@@ -338,9 +353,9 @@ def get_ticket_for_user(db: Session, user: User, public_code: str) -> Ticket:
 def admin_inbox(
     db: Session, admin: User, filters: ticket_repository.InboxFilters
 ) -> Sequence[Ticket]:
-    """Bandeja del administrador (A-4): todos los tickets, lo urgente primero."""
-    ensure_role(admin, Role.ADMIN)
-    return ticket_repository.list_for_inbox(db, filters)
+    """Bandeja del administrador (A-4): los tickets de su facultad, lo urgente primero."""
+    ensure_admin(admin)
+    return ticket_repository.list_for_inbox(db, filters, unit_ids=visible_unit_ids(admin))
 
 
 # --- Atención técnica ------------------------------------------------------------------------
@@ -376,7 +391,8 @@ def close_by_admin(
     motivo, nunca CONFIRMATION_ACCEPTED ni una fila en `confirmations`: queda claro que no
     lo confirmó el solicitante. Una respuesta tardía del solicitante se ignora.
     """
-    ensure_role(admin, Role.ADMIN)
+    ensure_admin(admin)
+    ensure_can_view_ticket(admin, ticket)
     with atomic(db):
         transition(
             db,
@@ -474,13 +490,11 @@ def available_actions(ticket: Ticket, user: User) -> TicketActions:
     """Qué botones mostrar; la validación real la vuelve a hacer cada operación."""
     can_close = is_transition_allowed(ticket, TicketStatus.CERRADO, user)
     return TicketActions(
-        can_assign=user.role == Role.ADMIN
-        and is_transition_allowed(ticket, TicketStatus.ASIGNADO, user),
+        can_assign=is_admin(user) and is_transition_allowed(ticket, TicketStatus.ASIGNADO, user),
         can_start=is_transition_allowed(ticket, TicketStatus.EN_PROCESO, user),
         can_resolve=is_transition_allowed(ticket, TicketStatus.PENDIENTE_CONFIRMACION, user),
         # Responder Sí/No es del solicitante; el admin solo tiene el cierre excepcional
         can_confirm=user.role == Role.REQUESTER and can_close,
-        can_validate_classification=user.role == Role.ADMIN
-        and ticket.status != TicketStatus.CERRADO,
-        can_close_exceptionally=user.role == Role.ADMIN and can_close,
+        can_validate_classification=is_admin(user) and ticket.status != TicketStatus.CERRADO,
+        can_close_exceptionally=is_admin(user) and can_close,
     )

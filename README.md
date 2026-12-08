@@ -2,7 +2,7 @@
 
 Sistema web para registrar, clasificar, priorizar y dar seguimiento a las solicitudes de soporte técnico del área de TI de la FISI (UNMSM). Un ticket solo se cierra cuando el solicitante confirma que el problema se resolvió.
 
-Proyecto académico del curso Automatización y Control de Software (2026-II), grupo G3. La especificación completa está en [`docs/especificacion.md`](docs/especificacion.md) y las decisiones tomadas durante el desarrollo, en [`docs/decisiones.md`](docs/decisiones.md).
+Proyecto académico del curso Automatización y Control de Software (2026-II), grupo G3. La especificación completa está en [`docs/especificacion.md`](docs/especificacion.md) y las decisiones tomadas durante el desarrollo, en [`docs/decisiones.md`](docs/decisiones.md). Cómo se usa cada pantalla, por rol, está en [`docs/manual_usuario.md`](docs/manual_usuario.md).
 
 Para colaborar (ramas, commits, pull requests y migraciones), lee [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -87,6 +87,8 @@ python -m backend.scripts.seed --demo
 ```
 
 Agrega unos 35 tickets (40 con los del seed base) en todos los estados: cerrados, reabiertos, escalados, con plazo vencido, en revisión y sin clasificar. Cada uno pasa por el flujo real, así que su bitácora es auténtica. Clasifica con el mock (no llama a Gemini) y deja los avisos en la cola para el worker. Solo funciona con `APP_ENV=development` o `test`, y si la demo ya está cargada no hace nada.
+
+Además carga 6 aulas con su QR y una segunda facultad, la FCF, con su administrador (`admin.fcf@traza.test`), un técnico, dos solicitantes y 7 tickets propios, para mostrar que cada facultad ve solo lo suyo (D-98).
 
 ### 5. Arrancar el servidor
 

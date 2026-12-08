@@ -1,5 +1,7 @@
 """Errores de dominio y su traducción a HTTP en un único manejador."""
 
+from urllib.parse import urlencode
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
@@ -52,6 +54,17 @@ class ConcurrencyConflict(DomainError):
     default_message = "El ticket fue modificado por otra persona. Recarga e inténtalo de nuevo."
 
 
+def _login_url(request: Request) -> str:
+    """Tras entrar se vuelve a la página pedida, como la del QR de un aula (A-10).
+
+    Solo para GET: un formulario enviado sin sesión no se puede repetir.
+    """
+    if request.method != "GET" or request.url.path in ("/", "/login"):
+        return "/login"
+    target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    return f"/login?{urlencode({'siguiente': target})}"
+
+
 def _is_api_request(request: Request) -> bool:
     return request.url.path.startswith("/api") or request.url.path.startswith("/webhooks")
 
@@ -61,7 +74,7 @@ async def domain_error_handler(request: Request, exc: Exception) -> Response:
     if _is_api_request(request):
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
     if isinstance(exc, NotAuthenticated):
-        return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(_login_url(request), status_code=status.HTTP_303_SEE_OTHER)
     return templates.TemplateResponse(
         request,
         "error.html",

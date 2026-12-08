@@ -55,6 +55,9 @@ services:
   web:
     <<: *app
     container_name: traza-web
+    volumes:
+      # Fotos adjuntas a los tickets (A-11). No van en la base, así que no están en pg_dump
+      - traza-adjuntos:/app/data/adjuntos
     ports:
       - "${WEB_PORT:-8000}:8000"
     healthcheck:
@@ -84,3 +87,4 @@ services:
 
 volumes:
   traza-db-data:
+  traza-adjuntos:

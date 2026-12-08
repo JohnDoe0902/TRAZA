@@ -14,12 +14,12 @@ from sqlalchemy.orm import Session
 
 from backend.core.config import get_settings
 from backend.core.db import SessionLocal
-from backend.core.security import hash_password
+from backend.core.security import MIN_PASSWORD_LENGTH, hash_password
 from backend.models import User
 from backend.models.enums import Role
 from backend.repositories import unit_repository, user_repository
 
-MIN_PASSWORD = 8
+MIN_PASSWORD = MIN_PASSWORD_LENGTH
 
 
 def password_problem(password: str, seed_password: str) -> str | None:
