@@ -1,6 +1,6 @@
 # C-7 y filtro por facultad: diseño y contrato pendiente
 
-**Estado al 08/12/2026:** la 0006 resolvió los huecos de la sección 2 (D-94) y `rules_service` ya está implementado (D-101). Faltan la pantalla `/admin/reglas` y el selector de facultad del panel. Lo que sigue es el diseño original; donde difiera, mandan D-101 y el código.
+**Estado al 08/12/2026:** la 0006 resolvió los huecos de la sección 2 (D-94) y `rules_service` ya está implementado (D-101). La pantalla `/admin/reglas` y el selector de facultad del panel están hechos (D-103). Lo que sigue es el diseño original; donde difiera, mandan D-101 y el código.
 
 ## 1. Lo que la hoja de ruta ya fija
 

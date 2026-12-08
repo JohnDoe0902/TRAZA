@@ -141,7 +141,7 @@ Si otra persona cambió el ticket mientras lo tenías abierto, TRAZA te pide rec
 
 ## Administrador
 
-El administrador ve todo lo de su facultad. Además de las páginas de los otros roles tiene **Bandeja**, **Monitoreo** y **Aulas**.
+El administrador ve todo lo de su facultad. Además de las páginas de los otros roles tiene **Bandeja**, **Monitoreo**, **Aulas** y **Reglas**.
 
 ### Bandeja
 
@@ -178,6 +178,12 @@ En **Aulas** registras las aulas y laboratorios de tu facultad:
 
 Si borras un aula, sus tickets no cambian, pero su QR deja de funcionar.
 
+### Reglas de prioridad y plazos
+
+En **Reglas** decides qué prioridad recibe cada combinación de impacto y urgencia, y cuántos minutos hay para la primera atención de cada prioridad. Cambia lo que necesites y pulsa **Guardar reglas**. Cada vez que guardas se crea una versión nueva y abajo queda quién cambió qué. Solo afecta a los tickets que se clasifiquen desde ese momento.
+
+Si tu facultad todavía no tiene reglas propias, la página lo avisa y muestra las de la FISI. Si otra persona guardó mientras tenías la página abierta, TRAZA te pide recargar para no pisar su cambio.
+
 ### Monitoreo y alertas
 
 **Monitoreo** muestra los indicadores de tu facultad: tickets registrados y cerrados por día, alertas activas y el uso de la clasificación automática. Se puede filtrar y exportar en CSV.
@@ -186,7 +192,7 @@ TRAZA te avisa (por Telegram, si lo vinculaste) cuando vence el plazo de un tick
 
 ## Superadministrador
 
-El superadministrador no pertenece a ninguna facultad: actúa como administrador en todas (bandeja, asignación, validación, cierre excepcional, aulas y monitoreo) y además gestiona las facultades.
+El superadministrador no pertenece a ninguna facultad: actúa como administrador en todas (bandeja, asignación, validación, cierre excepcional, aulas, reglas y monitoreo) y además gestiona las facultades. En **Reglas** y en **Monitoreo** elige la facultad en el selector de arriba; en Monitoreo también puede ver todas juntas.
 
 ### Crear una facultad
 
