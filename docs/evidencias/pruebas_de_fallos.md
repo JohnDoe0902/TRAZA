@@ -3,7 +3,7 @@
 Qué hace TRAZA cuando algo de afuera falla. Cubre RNF-03 (la gestión de tickets no depende de la IA ni de Telegram) y RNF-10 (reintentos limitados y registrados). En el servidor se repite con fallos de verdad lo que piden CP-06, CP-10 y CP-11. Cada resultado indica el comando que lo produjo.
 
 - **Parte A:** pruebas automáticas en la laptop el 07/12/2026
-- **Parte B:** simulacro en el servidor el 11/12/2026 con la v2.0-rc. Sus resultados se anotan ese día
+- **Parte B:** simulacro en el servidor el 08/12/2026 con la v2.0-rc (`main` en `20a9524`)
 - **Base del código:** rama `feature/pruebas-fallos` con `main` al día en el commit `d084b60` (ya trae el proveedor de Gemini)
 - **Entorno de la parte A:** Windows 11 con Docker Desktop, PostgreSQL 16 en Docker y la base de pruebas `traza_test`
 
@@ -70,7 +70,7 @@ Antes de empezar:
 
 - La v2.0-rc está desplegada con `NOTIFICATION_PROVIDER=telegram` y el bot encendido
 - Hay una cuenta de solicitante con su Telegram vinculado
-- Es antes del piloto porque cada fallo es de verdad para quien use TRAZA en ese momento
+- Cada fallo es de verdad para quien use TRAZA en ese momento
 
 Cada fallo se apaga antes de empezar el siguiente. En otra terminal deja corriendo esto que muestra `/health` con la hora UTC cada 15 segundos. Con eso se miden los tiempos:
 
@@ -111,10 +111,20 @@ Una cuota agotada de verdad (429) no se puede provocar sin gastar la cuota. En e
 
 ### Resultados
 
+Se hizo el 08/12/2026 en https://traza-fisi.duckdns.org con `CLASSIFIER_PROVIDER=gemini` y `NOTIFICATION_PROVIDER=telegram`. Cada solicitud se registró con la cuenta `solicitante2@traza.test`, que tiene su Telegram vinculado. Lo hizo un script fuera del repositorio que inicia sesión y envía el mismo formulario de la web. Otro script encendió y apagó cada fallo con `simular_fallo.sh` y anotó la hora de cada cambio con las tablas `notifications` y `ticket_events`. Las horas son UTC.
+
 | Fallo | Qué se mide | Resultado |
 |---|---|---|
-| Worker caído | Tiempo hasta `degraded` y hasta la alerta de Kuma | Pendiente (11/12) |
-| Worker caído | Solicitudes registradas sin worker y sus avisos al volver | Pendiente (11/12) |
-| Telegram caído corto | Reintentos en los registros y aviso entregado al volver | Pendiente (11/12) |
-| Telegram caído largo | Aviso `FAILED`, un trabajo fallido en `/health` y alerta al administrador | Pendiente (11/12) |
-| Gemini sin respuesta | Clasificación por reglas y `CLASSIFICATION_FALLBACK` | Pendiente (11/12) |
+| Worker caído | Tiempo hasta `degraded` y hasta la alerta de Kuma | Detenido de 06:47:31 a 06:57:48 (10 min 17 s). `/health` marcó `degraded` a los 58 s. Kuma lo dio por caído a las 06:51:17, 3 min 46 s después, y lo vio arriba otra vez a las 06:58:17. Los dos avisos de Kuma llegaron al Telegram del administrador a las 06:51 y a las 06:58. `/health` volvió a `ok` 18 s después de encender el worker |
+| Worker caído | Solicitudes registradas sin worker y sus avisos al volver | TRZ-0008 se registró a las 06:47:53 con el worker detenido. Quedó solo con `TICKET_CREATED` y su A1 en `PENDING` sin intentos. Al encender el worker la cola se vació en 18 s. A1 salió a las 06:57:53 y A2 a las 06:58:03, los dos al primer intento |
+| Telegram caído corto | Reintentos en los registros y aviso entregado al volver | Corte de 19:53:21 a 19:57:00 (3 min 39 s). TRZ-0012 se registró a las 19:53:36. Durante el corte A1 llevaba 3 intentos y A2 llevaba 2, los dos en `RETRYING` y ninguno como enviado. La bitácora tiene un `NOTIFICATION_FAILED` por intento. Al volver Telegram A2 salió a los 10 s. A1 salió a los 3 min 47 s, cuando le tocaba su cuarto intento. No hubo alerta al administrador |
+| Telegram caído largo | Aviso `FAILED`, un trabajo fallido en `/health` y alerta al administrador | Corte de 07:00:24 a 07:33:30 (33 min). TRZ-0010 y TRZ-0011 se registraron, se clasificaron y se asignaron igual. A los 12 min los avisos de TRZ-0010 llevaban 4 intentos. Los A1 y A2 de los dos tickets agotaron sus 5 intentos y quedaron `FAILED`. Las alertas al administrador (A6 y A10) también se reintentaron durante el corte. Dos agotaron sus intentos. Las otras 5 llegaron solas al chat del administrador al volver Telegram, la primera a los 16 s. `/health` siguió en `ok` y contó `failed: 6` en la cola |
+| Gemini sin respuesta | Clasificación por reglas y `CLASSIFICATION_FALLBACK` | Corte de 06:59:25 a 07:00:19. TRZ-0009 se registró a las 06:59:40 y 16 s después quedó clasificado con reglas: `CLASSIFICATION_FALLBACK` con motivo `timeout` y después `TICKET_CLASSIFIED`. Se asignó y sus A1 y A2 salieron al primer intento |
+
+Lo que cambió respecto del plan:
+
+- En 2.1 solo se registró la solicitud de la web. La de `/nueva` en Telegram no se hizo
+- 2.2 y 2.3 iban a salir de un solo corte. El script esperó a que fallaran también las alertas al administrador y el corte duró 33 min. Por eso el corte corto se repitió aparte a las 19:53
+- Los 6 trabajos fallidos son el A1, el A2 y el A6 de TRZ-0010, el A1 y el A2 de TRZ-0011 y el A10 de TRZ-0008 por su plazo vencido. Quedan en la cola como evidencia y `/health` los seguirá contando
+
+El A6 de TRZ-0008 se creó a las 07:33:24, 6 s antes de recrear el worker para quitar el corte. Salió a las 07:43:32 sin intentos fallidos. Esos 10 min son el plazo con que el worker recupera un trabajo que quedó a medias (CP-18). Los registros de ese worker ya no están porque el contenedor se recreó después. TRZ-0011 se registró con el asunto «Telegram caído corto» porque la primera corrida iba a usar un solo corte para 2.2 y 2.3, pero quedó dentro del corte largo.
