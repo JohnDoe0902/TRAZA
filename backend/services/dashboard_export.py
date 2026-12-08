@@ -50,7 +50,10 @@ AI = (
 )
 
 
-def _rows(data: DashboardMetrics, filters: DashboardFilters) -> Iterator[tuple[str, str, object]]:
+def _rows(
+    data: DashboardMetrics, filters: DashboardFilters, units: str
+) -> Iterator[tuple[str, str, object]]:
+    yield "filtro", "facultad", units
     yield "filtro", "desde", filters.date_from
     yield "filtro", "hasta", filters.date_to
     yield "filtro", "prioridad", filters.priority and filters.priority.value
@@ -74,10 +77,11 @@ def _rows(data: DashboardMetrics, filters: DashboardFilters) -> Iterator[tuple[s
         yield "cerrados_por_dia", day.day.isoformat(), day.closed
 
 
-def indicators_csv(data: DashboardMetrics, filters: DashboardFilters) -> str:
+def indicators_csv(data: DashboardMetrics, filters: DashboardFilters, units: str = "todas") -> str:
+    """`units`: códigos de las facultades incluidas, o "todas"."""
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(("seccion", "indicador", "valor"))
-    for row in _rows(data, filters):
+    for row in _rows(data, filters, units):
         writer.writerow([safe_cell(value) for value in row])
     return UTF8_BOM + output.getvalue()

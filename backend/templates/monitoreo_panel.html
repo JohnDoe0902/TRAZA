@@ -1,8 +1,9 @@
 {# Cifras del panel. Se pinta dentro de la página y también sola, al actualizar #}
 <p class="small text-body-secondary" id="actualizado" data-export="{{ export_url }}">
   Actualizado el {{ metrics.generated_at | local_datetime("%d/%m/%Y %H:%M:%S") }} ·
-  {% if filtered %}tickets que cumplen el filtro{% else %}todos los tickets{% endif %}.
-  La cola y las alertas son del momento.
+  {% if filtered %}tickets que cumplen el filtro{% else %}todos los tickets{% endif %}
+  {% if scope.label == "todas" %}de todas las facultades{% else %}de {{ scope.label }}{% endif %}.
+  Las alertas son del momento. La cola de trabajos es de todo el sistema.
 </p>
 {% if warning %}<div class="alert alert-warning py-2">{{ warning }}</div>{% endif %}
 {% if filtered and not metrics.total_tickets %}
