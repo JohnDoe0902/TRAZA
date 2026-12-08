@@ -1,6 +1,6 @@
 # Manual de instalación de TRAZA
 
-Aquí está lo necesario para instalar TRAZA, configurarlo y mantenerlo funcionando. Sirve para una PC y para un servidor con HTTPS. Es la tarea B-12 de la hoja de ruta.
+Aquí está lo necesario para instalar TRAZA, configurarlo y mantenerlo funcionando. Sirve para una PC y para un servidor con HTTPS. Es la tarea B-12 de la hoja de ruta. Ya incluye la versión 2 con facultades, aulas con QR y fotos adjuntas.
 
 TRAZA corre hoy en https://traza-fisi.duckdns.org y su monitoreo en https://estado.traza-fisi.duckdns.org
 
@@ -77,24 +77,35 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `TEST_DATABASE_URL` | Base aparte para las pruebas | La misma con `traza_test` |
 | `TIMEZONE` | Zona horaria para mostrar las fechas | `America/Lima` |
 | `SEED_PASSWORD` | Contraseña común de los usuarios de prueba. Solo se usa la primera vez que corre el seed. En el servidor 12 caracteres o más | Obligatoria para el seed |
-| `PUBLIC_BASE_URL` | Dirección pública de TRAZA, con `http://` o `https://`. Va dentro de los QR de las aulas, así que en el servidor debe ser la de HTTPS | `http://localhost:8000` |
+| `PUBLIC_BASE_URL` | Dirección pública de TRAZA, con `http://` o `https://`. Va dentro de los QR de las aulas. En el servidor no se pone porque `docker-compose.prod.yml` la arma con `DOMAIN` (D-100) | `http://localhost:8000` |
 | `SESSION_MAX_AGE_SECONDS` | Cuánto dura una sesión. No está en `.env.example` | `28800` que son 8 horas |
+
+### Fotos adjuntas
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `ATTACHMENTS_DIR` | Carpeta donde se guardan las fotos de los tickets. En Docker es el volumen `traza-adjuntos` y no hace falta cambiarla | `data/adjuntos` |
+| `ATTACHMENT_MAX_BYTES` | Tamaño máximo de una foto en bytes | `3145728` que son 3 MB |
+| `ATTACHMENTS_PER_TICKET` | Cuántas fotos puede tener un ticket | `5` |
+
+Solo se aceptan fotos JPG o PNG (D-99). La carpeta `data/adjuntos/` no entra a git.
 
 ### Proveedores
 
 | Variable | Para qué | Por defecto |
 |---|---|---|
 | `CLASSIFIER_PROVIDER` | `mock`, `rules`, `gemini` u `openai`. `gemini` es la IA del proyecto y `rules` clasifica sin llamar a ninguna API | `mock` |
-| `MESSAGE_COMPOSER` | `templates` u `openai` | `templates` |
+| `MESSAGE_COMPOSER` | `templates`, `gemini` u `openai`. Con `templates` los mensajes salen de plantillas fijas y no se gasta cuota | `templates` |
 | `NOTIFICATION_PROVIDER` | `simulated` o `telegram`. `whatsapp` todavía no funciona | `simulated` |
-| `GEMINI_API_KEY` | Clave de Google AI Studio. Solo si `CLASSIFIER_PROVIDER=gemini`. Si falta el worker no arranca y dice por qué | Vacía |
-| `GEMINI_MODEL` | Modelo de Gemini que clasifica | `gemini-3.5-flash-lite` |
+| `GEMINI_API_KEY` | Clave de Google AI Studio. Solo si `CLASSIFIER_PROVIDER` o `MESSAGE_COMPOSER` es `gemini`. Si falta el worker no arranca y dice por qué | Vacía |
+| `GEMINI_MODEL` | Modelo de Gemini que clasifica y redacta | `gemini-3.5-flash-lite` |
 | `GEMINI_TIMEOUT_SECONDS` | Segundos máximos de espera a Gemini | `10` |
 | `OPENAI_API_KEY` y `OPENAI_MODEL` | Solo si algún proveedor es `openai`. Si faltan el proceso no arranca y dice por qué | Vacías |
 | `OPENAI_TIMEOUT_SECONDS` | Segundos máximos de espera a OpenAI | `10` |
+| `SENTRY_DSN` | Dirección del proyecto de Sentry que recibe los errores. Vacía significa apagado. No se envían datos personales | Vacía |
 | `WHATSAPP_*` | Quedan para una versión futura. Hoy no se usan | Vacías |
 
-Gemini solo clasifica. `MESSAGE_COMPOSER` no tiene la opción `gemini` así que los mensajes se redactan con `templates`. Si Gemini no responde a tiempo o se acaba la cuota TRAZA clasifica con las reglas y deja `CLASSIFICATION_FALLBACK` en la bitácora (regla 6 y D-73).
+Gemini clasifica las solicitudes. Con `MESSAGE_COMPOSER=gemini` también redacta los mensajes (D-78), pero el valor por defecto es `templates` para no gastar cuota. Si Gemini no responde a tiempo o se acaba la cuota TRAZA clasifica con las reglas y deja `CLASSIFICATION_FALLBACK` en la bitácora. Si falla la redacción se envía la plantilla fija (regla 6 y D-73).
 
 ### Telegram
 
@@ -160,8 +171,8 @@ Gemini solo clasifica. `MESSAGE_COMPOSER` no tiene la opción `gemini` así que 
 
    ```bash
    alembic upgrade head
-   python -m backend.scripts.seed           # 7 usuarios y 5 tickets
-   python -m backend.scripts.seed --demo    # además unos 35 tickets en varios estados
+   python -m backend.scripts.seed           # 8 usuarios y 5 tickets
+   python -m backend.scripts.seed --demo    # además unos 35 tickets, la facultad FCF y 6 aulas con QR
    ```
 
 6. Arranca cada proceso en su propia terminal:
@@ -172,7 +183,9 @@ Gemini solo clasifica. `MESSAGE_COMPOSER` no tiene la opción `gemini` así que 
    python -m backend.workers.telegram_bot       # bot. Solo con NOTIFICATION_PROVIDER=telegram
    ```
 
-Los usuarios de prueba son `admin@traza.test`, `tecnico1@traza.test`, `solicitante1@traza.test` y algunos más. Todos entran con la `SEED_PASSWORD`. El `--demo` solo corre con `APP_ENV` en `development` o `test`.
+Los usuarios de prueba son `admin@traza.test`, `tecnico1@traza.test`, `solicitante1@traza.test` y algunos más. `superadmin@traza.test` es el superadministrador, el que crea facultades. Todos entran con la `SEED_PASSWORD`. El `--demo` solo corre con `APP_ENV` en `development` o `test`.
+
+Si ya tenías TRAZA instalado, después de `git pull` corre `pip install -r requirements.txt` y `alembic upgrade head`. Las migraciones 0005 a 0007 agregan las facultades, las aulas y las fotos. Los usuarios y tickets que ya tenías pasan a la FISI (D-93).
 
 Para correr las pruebas y el lint:
 
@@ -197,6 +210,8 @@ docker compose up -d --build
 
 Levanta la base y corre las migraciones y el seed. Después deja arriba la web y el worker. Con `COMPOSE_PROFILES=telegram` en el `.env` también levanta el bot. La web queda en `http://localhost:8000` o en el `WEB_PORT` que elijas. Para apagar todo usa `docker compose stop`.
 
+La base queda en el volumen `traza-db-data` y las fotos en `traza-adjuntos`. No uses `docker compose down -v` porque borra los dos.
+
 ### 3.4 Servidor 24/7 con HTTPS
 
 La guía paso a paso con las pantallas de Azure está en [`docs/servidor.md`](servidor.md). Estos son los pasos:
@@ -206,8 +221,15 @@ La guía paso a paso con las pantallas de Azure está en [`docs/servidor.md`](se
 3. Entra por SSH, clona el repositorio en `~/traza` y corre `bash scripts/servidor/preparar.sh` una sola vez.
 4. Arma el `.env` del servidor en tu PC fuera de la carpeta del proyecto. Súbelo con `scp` a `~/traza/.env` y déjalo con `chmod 600`.
 5. Corre `bash scripts/servidor/desplegar.sh`. La primera vez tarda unos 10 minutos.
+6. Crea el superadministrador con tu correo. El script pide la contraseña dos veces sin mostrarla. Tiene que tener 8 caracteres o más y ser distinta de la `SEED_PASSWORD`:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml exec web python -m backend.scripts.create_superadmin --correo tu.correo@unmsm.edu.pe --nombre "Tu nombre"
+   ```
 
 Después configura Uptime Kuma como dice la sección 7 de `docs/servidor.md`.
+
+Los QR de las aulas se imprimen desde la web del servidor en **Aulas → Imprimir los QR**, como explica el [manual de usuario](manual_usuario.md). Llevan `https://DOMAIN/tickets/nuevo` porque el compose del servidor arma `PUBLIC_BASE_URL` con `DOMAIN` (D-100). Los que imprimas en tu PC llevan `localhost` y no sirven para pegarlos en las aulas.
 
 Estos contenedores quedan corriendo:
 
@@ -218,7 +240,7 @@ Estos contenedores quedan corriendo:
 | `traza-worker` | Procesa la cola de trabajos y revisa plazos y recordatorios |
 | `traza-bot` | Lee los mensajes que llegan al bot de Telegram |
 | `traza-db` | PostgreSQL 16 |
-| `traza-backup` | Copia diaria de la base |
+| `traza-backup` | Copia diaria de la base y de las fotos |
 | `traza-kuma` | Uptime Kuma |
 | `traza-duckdns` | Mantiene el subdominio apuntando a la IP |
 
@@ -235,34 +257,38 @@ bash scripts/servidor/desplegar.sh
 
 La primera línea guarda una copia por si algo sale mal. `desplegar.sh` trae lo último de GitHub y reconstruye la imagen. Las migraciones corren antes de que arranquen la web, el worker, el bot y la copia. Al final espera a que `/health` responda por HTTPS.
 
+La primera vez que actualices a la versión con facultades corren las migraciones 0005 a 0007. Los usuarios y tickets que ya había pasan a la FISI (D-93). El seed no crea el superadministrador si la base ya tenía usuarios, así que créalo como en el paso 6 de la sección 3.4.
+
 ## 4. Copias de seguridad
 
 - El servicio `backup` copia la base con `pg_dump` cuando arranca y luego cada 24 horas. Arranca después de las migraciones
-- Guarda las últimas 7 en `~/traza/backups/`. Esa carpeta no entra a git ni a la imagen porque tiene datos reales
-- Si una copia falla la intenta otra vez cada minuto hasta 10 veces. Pasa por ejemplo cuando la máquina se reinicia
+- Las fotos no están en la base. Por eso al lado de cada copia deja `traza-AAAAMMDD-HHMMSS-fotos.tar` con las fotos del volumen `traza-adjuntos` (D-100)
+- Guarda las últimas 7 de cada una en `~/traza/backups/`. Esa carpeta no entra a git ni a la imagen porque tiene datos reales
+- Si una copia falla la intenta otra vez cada minuto hasta 10 veces. Pasa por ejemplo cuando la máquina se reinicia. Si fallan las fotos tampoco queda la copia de la base, así nunca queda una sin la otra
 - Después de cada copia buena avisa a Kuma. Si pasan 25 horas sin aviso Kuma alerta por Telegram
 
 Estos comandos se corren dentro de `~/traza`:
 
 | Tarea | Comando |
 |---|---|
-| Probar que la última copia se restaura (CP-29) | `bash scripts/servidor/restaurar.sh --probar` |
+| Probar que la última copia se restaura con sus fotos (CP-29) | `bash scripts/servidor/restaurar.sh --probar` |
 | Hacer una copia a mano | `docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps backup sh /usr/local/bin/backup.sh once` |
 | Volver a una copia | `bash scripts/servidor/restaurar.sh backups/traza-AAAAMMDD-HHMMSS.dump` |
 | Ver las copias guardadas | `ls -lh backups/` |
 | Ver el registro de las copias | `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs backup` |
 
-`--probar` restaura la copia en una base aparte y compara las filas de cinco tablas. Al final borra esa base y la real no se toca. Conviene correrlo cada semana y después de cada migración nueva.
+`--probar` restaura la copia en una base aparte y compara las filas de cinco tablas. También revisa que cada foto de esa base esté en el `-fotos.tar` de la misma fecha y falla si falta alguna. Al final borra esa base y la real no se toca. Conviene correrlo cada semana y después de cada migración nueva.
 
-Volver a una copia reemplaza la base real. El script pide escribir `RESTAURAR` y antes guarda una copia de cómo estaba la base. Mientras carga apaga la web, el worker y el bot.
+Volver a una copia reemplaza la base real. El script pide escribir `RESTAURAR` y antes guarda una copia de cómo estaba la base. Mientras carga apaga la web, el worker y el bot. Las fotos no se tocan porque nunca se borran del volumen.
 
-Las copias viven en la misma máquina. De vez en cuando baja una a tu PC desde PowerShell:
+Las copias viven en la misma máquina. De vez en cuando baja una a tu PC desde PowerShell, junto con sus fotos:
 
 ```powershell
 scp -i $HOME\.ssh\traza-vm_key.pem azureuser@IP_PUBLICA:traza/backups/traza-AAAAMMDD-HHMMSS.dump .
+scp -i $HOME\.ssh\traza-vm_key.pem azureuser@IP_PUBLICA:traza/backups/traza-AAAAMMDD-HHMMSS-fotos.tar .
 ```
 
-Guárdala en un lugar privado porque tiene datos de los usuarios.
+Guárdalas en un lugar privado porque tienen datos de los usuarios.
 
 ## 5. Cómo cambiar un token
 
@@ -349,7 +375,10 @@ En el panel de Kuma entra a **Configuración → Seguridad** y cámbiala ahí. K
    ```
 
 2. Entra a la web con `admin@traza.test` y la `SEED_PASSWORD`.
-3. En el servidor revisa que los dos monitores de Kuma estén en verde.
+3. Entra como superadministrador y abre **Facultades**. Tiene que aparecer la FISI.
+4. Agrega una foto a un ticket de prueba y ábrela desde su detalle.
+5. En el servidor escanea con el celular un QR impreso desde **Aulas**. Tiene que abrir `https://DOMAIN/tickets/nuevo`.
+6. En el servidor revisa que los dos monitores de Kuma estén en verde.
 
 `status` solo dice `ok` si la base y el worker están bien. Si no dice `degraded`. El worker sale `down` cuando lleva más de 60 segundos sin dar señales y `never_seen` si nunca arrancó. Si la base cae la respuesta es un 503.
 
@@ -366,5 +395,10 @@ En el panel de Kuma entra a **Configuración → Seguridad** y cámbiala ahí. K
 | `docker compose up -d db` falla porque el puerto 5432 está ocupado | Otra base PostgreSQL usa ese puerto. Apágala mientras usas TRAZA |
 | La web no abre en el puerto 8000 | Otro programa lo usa. En Docker pon otro `WEB_PORT`. Sin Docker corre `uvicorn` con `--port` |
 | `/health` dice `degraded` | Mira el registro del worker con `docker compose logs worker` o su ventana en la demo |
+| Los QR de las aulas abren `localhost` | Se imprimieron desde tu PC. Imprímelos desde la web del servidor, donde `PUBLIC_BASE_URL` sale de `DOMAIN` |
+| No deja subir una foto | El mensaje dice la causa. Solo se aceptan JPG o PNG de hasta `ATTACHMENT_MAX_BYTES`, hasta `ATTACHMENTS_PER_TICKET` por ticket y nunca en un ticket cerrado |
+| La copia dice `No existe la carpeta de fotos /adjuntos` | Al servicio `backup` le falta el volumen de las fotos. Despliega con el `docker-compose.prod.yml` del repositorio |
+| `restaurar.sh --probar` dice que faltan fotos o que el paquete está dañado | Esa copia de las fotos no sirve. Prueba con la anterior y mira el registro del servicio `backup` |
+| `create_superadmin` dice `Ya existe un usuario con ese correo` | Ese correo ya tiene una cuenta. Usa otro |
 
 Los problemas propios del servidor están en la tabla final de [`docs/servidor.md`](servidor.md).
