@@ -85,12 +85,11 @@ Si prefieres hacerlo en la máquina usa `cp .env.example .env` y luego `nano .en
 | `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME` | los de tu bot |
 | `COMPOSE_PROFILES` | `telegram` para que arranque el bot |
 | `DOMAIN` | `traza-fisi.duckdns.org` |
-| `PUBLIC_BASE_URL` | `https://traza-fisi.duckdns.org`. Sin ella los QR de las aulas apuntarían a `localhost` |
 | `DUCKDNS_SUBDOMAIN` | `traza-fisi` |
 | `DUCKDNS_TOKEN` | el token de DuckDNS |
 | `BACKUP_PUSH_URL` | vacío por ahora. Se llena en el paso 7 |
 
-No hace falta tocar `DATABASE_URL` ni `APP_ENV` porque el compose del servidor los fija.
+No hace falta tocar `DATABASE_URL`, `APP_ENV` ni `PUBLIC_BASE_URL` porque el compose del servidor los fija. La dirección que llevan los QR de las aulas sale de `DOMAIN`, así que nunca apunta a `localhost` (D-100).
 
 La `SEED_PASSWORD` solo se usa en el primer despliegue. Si después la cambias en el `.env` los usuarios que ya existen siguen con la anterior.
 
@@ -110,7 +109,7 @@ Para probar entra a `https://DOMAIN` con `admin@traza.test` y tu `SEED_PASSWORD`
 
 ## 6. Copias de seguridad
 
-El servicio `backup` hace una copia de la base con `pg_dump` al arrancar y luego una cada 24 horas. Arranca después de las migraciones así que la primera copia ya trae datos. Guarda las últimas 7 en la carpeta `backups/` del servidor, que no entra al repositorio ni a la imagen porque tiene datos reales.
+El servicio `backup` hace una copia de la base con `pg_dump` al arrancar y luego una cada 24 horas. Arranca después de las migraciones así que la primera copia ya trae datos. Las fotos adjuntas no están en la base y `pg_dump` no las ve. Por eso al lado de cada `traza-AAAAMMDD-HHMMSS.dump` deja `traza-AAAAMMDD-HHMMSS-fotos.tar` con las fotos del volumen `traza-adjuntos` (D-100). Guarda las últimas 7 de cada una en la carpeta `backups/` del servidor, que no entra al repositorio ni a la imagen porque tiene datos reales.
 
 Para comprobar que las copias sirven (CP-29):
 
@@ -118,7 +117,7 @@ Para comprobar que las copias sirven (CP-29):
 bash scripts/servidor/restaurar.sh --probar
 ```
 
-Restaura la copia más reciente en una base aparte y compara las filas de usuarios, tickets, bitácora, avisos y confirmaciones con la base real. Al final borra la base de prueba y la real no se toca. Conviene correrlo cada semana y después de cada migración nueva. Así salió en el servidor el 07/12/2026:
+Restaura la copia más reciente en una base aparte y compara las filas de usuarios, tickets, bitácora, avisos y confirmaciones con la base real. También revisa que cada foto que conoce la base restaurada esté en el `-fotos.tar` de la misma fecha y falla si falta alguna. Al final borra la base de prueba y la real no se toca. Conviene correrlo cada semana y después de cada migración nueva. Así salió en el servidor el 07/12/2026, antes de que existieran las fotos:
 
 ```text
 Tabla                 Copia     Actual
@@ -142,12 +141,13 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-de
 bash scripts/servidor/restaurar.sh backups/traza-AAAAMMDD-HHMMSS.dump
 ```
 
-Para volver a una copia el script pide escribir `RESTAURAR` y antes guarda cómo estaba la base en `backups/antes-de-restaurar-….dump`. Mientras carga apaga la web, el worker y el bot y al terminar los vuelve a encender.
+Para volver a una copia el script pide escribir `RESTAURAR` y antes guarda cómo estaba la base en `backups/antes-de-restaurar-….dump`. Mientras carga apaga la web, el worker y el bot y al terminar los vuelve a encender. Solo cambia la base: las fotos nunca se borran del volumen, así que siguen ahí.
 
-Las copias viven en la misma máquina. De vez en cuando baja una a tu PC desde PowerShell:
+Las copias viven en la misma máquina. De vez en cuando baja una a tu PC desde PowerShell, con su paquete de fotos:
 
 ```powershell
 scp -i $HOME\.ssh\traza-vm_key.pem azureuser@IP_PUBLICA:traza/backups/traza-AAAAMMDD-HHMMSS.dump .
+scp -i $HOME\.ssh\traza-vm_key.pem azureuser@IP_PUBLICA:traza/backups/traza-AAAAMMDD-HHMMSS-fotos.tar .
 ```
 
 ## 7. Uptime Kuma

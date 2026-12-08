@@ -5,8 +5,11 @@
 #   bash scripts/servidor/restaurar.sh [archivo]            reemplaza la base real (pide confirmación)
 #
 # Sin archivo usa la copia más reciente de backups/. Con --probar no se toca la base real:
-# es la prueba de que las copias sirven (CP-29). Antes de reemplazar la base real se guarda
-# una copia de cómo estaba por si hay que volver atrás.
+# es la prueba de que las copias sirven (CP-29). También revisa que cada foto que conoce la
+# base restaurada esté en traza-AAAAMMDD-HHMMSS-fotos.tar, la copia de las fotos que va con
+# la de la base (D-100). Antes de reemplazar la base real se guarda una copia de cómo estaba
+# por si hay que volver atrás. El modo real solo cambia la base: las fotos nunca se borran
+# del volumen, así que siguen ahí.
 
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -47,6 +50,50 @@ latest_backup() {
     fi
 }
 
+# Se corre con la base restaurada todavía cargada. Escribe el resultado y falla si falta
+# alguna foto que esa base conoce
+check_photos() {
+    local photos has_table registered listed name
+    local total=0 missing=0
+    local -A in_copy=()
+    photos="${1%.dump}-fotos.tar"
+    has_table="$(in_db psql -U traza -d "$TEST_DB" -qtA -c "SELECT to_regclass('attachments') IS NOT NULL")" \
+        || { echo "no se pudo leer la base restaurada."; return 1; }
+    if [[ "$has_table" != "t" ]]; then
+        echo "La copia es de antes de las fotos adjuntas: no hay fotos que revisar."
+        return 0
+    fi
+    registered="$(in_db psql -U traza -d "$TEST_DB" -qtA -c "SELECT storage_path FROM attachments")" \
+        || { echo "no se pudo leer la base restaurada."; return 1; }
+    while IFS= read -r name; do
+        if [[ -n "$name" ]]; then total=$((total + 1)); fi
+    done <<<"$registered"
+    if [[ ! -f "$photos" ]]; then
+        if [[ $total -eq 0 ]]; then
+            echo "La copia no trae fotos y la base restaurada no tiene ninguna."
+            return 0
+        fi
+        echo "la base restaurada tiene ${total} fotos y falta su copia $(basename "$photos")."
+        return 1
+    fi
+    # tar lee desde la entrada igual que pg_restore. Así no importa cómo escribe las rutas cada sistema
+    listed="$(in_db tar -tf - <"$photos")" \
+        || { echo "la copia de las fotos $(basename "$photos") está dañada."; return 1; }
+    # La carpeta raíz sale como ./ y queda vacía al quitarle el ./
+    while IFS= read -r name; do
+        name="${name#./}"
+        if [[ -n "$name" ]]; then in_copy["$name"]=1; fi
+    done <<<"$listed"
+    while IFS= read -r name; do
+        if [[ -n "$name" && -z "${in_copy[$name]:-}" ]]; then missing=$((missing + 1)); fi
+    done <<<"$registered"
+    if [[ $missing -gt 0 ]]; then
+        echo "faltan ${missing} de las ${total} fotos en $(basename "$photos")."
+        return 1
+    fi
+    echo "Las ${total} fotos de la base restaurada están en $(basename "$photos")."
+}
+
 # Contenedores de la app encendidos ahora mismo. Se manejan con docker y no con compose
 # porque compose exige que exista el contenedor de migrate y en una PC puede no estar
 app_containers() {
@@ -77,8 +124,11 @@ if $probar; then
         [[ "$restored" == "$current" ]] || same=false
     done
     restored_users="$(count_rows "$TEST_DB" users)"
+    photos_ok=true
+    photos_result="$(check_photos "$file")" || photos_ok=false
     in_db dropdb -U traza --force "$TEST_DB"
     [[ "$restored_users" -gt 0 ]] || fail "la copia restaurada no tiene usuarios."
+    $photos_ok || fail "$photos_result"
     echo
     echo "La copia se restauró bien en una base aparte, que ya se borró."
     if $same; then
@@ -86,6 +136,7 @@ if $probar; then
     else
         echo "Hay diferencias con la base actual. Es normal si hubo actividad después de la copia."
     fi
+    echo "$photos_result"
     exit 0
 fi
 

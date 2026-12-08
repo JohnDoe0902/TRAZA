@@ -10,7 +10,7 @@ Resultados reales de CP-29 y del monitoreo con Uptime Kuma. Cada resultado indic
 ## Flujo automático
 
 ```text
-backup ─(cada 24 h)─▶ pg_dump ─▶ backups/ (últimas 7) ─▶ restaurar.sh --probar ─▶ base aparte (CP-29)
+backup ─(cada 24 h)─▶ pg_dump y fotos ─▶ backups/ (últimas 7) ─▶ restaurar.sh --probar ─▶ base aparte (CP-29 y D-100)
    │
    └─ aviso push ─▶ Uptime Kuma ─(cada 60 s)─▶ https://DOMAIN/health
                            │
@@ -193,3 +193,44 @@ python -m pytest tests/integration/test_backup_restore.py -v
 Las 6 pruebas del archivo pasan en 14 s y la batería completa queda en **707 aprobadas, 0 fallidas**. `shellcheck` sobre `backup.sh` sigue sin observaciones.
 
 La primera versión de estas pruebas corría el script dentro del contenedor de la base. Al cortar el `sleep` con `timeout` el proceso quedaba colgado de PostgreSQL y PostgreSQL se reiniciaba entero (`server process was terminated by signal 15` en su registro). Por eso ahora corren en un contenedor aparte. La base local se recuperó sola sin perder datos.
+
+## 11. Copia de las fotos adjuntas (D-100)
+
+- **Fecha de la medición:** 08/12/2026. Las horas en los nombres de las copias están en UTC.
+- **Base del código:** rama `feature/despliegue-v2-johan` sobre `feature/qr-adjuntos-omar` en el commit `274eaa0`, con los cambios de D-100 todavía sin commit
+- **Entorno:** la laptop con la base de Docker. `traza_fotos` es una copia desechable de `traza` con 2 filas en `attachments` (`5d1e7a.jpg` y `c09b42.jpg`). La carpeta de fotos de mentira tiene esas 2 y una más (`e4f810.png`) que la base no conoce. Al terminar se borraron `traza_fotos`, las carpetas temporales del contenedor y `backups/`.
+
+Copia con la carpeta de fotos, con `backup.sh once` dentro del contenedor de la base:
+
+```text
+Copia lista: traza-20261208-053650.dump (76K)
+Fotos listas: traza-20261208-053650-fotos.tar (3 fotos, 12K)
+```
+
+`DB_NAME=traza_fotos bash scripts/servidor/restaurar.sh --probar ARCHIVO` en cada caso. Las 5 tablas coincidieron siempre con la base y la base de prueba quedó borrada también cuando falló:
+
+| Caso | Lo que escribe al final | Salida |
+|---|---|---:|
+| Copia con su paquete de fotos | `Las 2 fotos de la base restaurada están en traza-20261208-053650-fotos.tar.` | 0 |
+| Al paquete le falta una foto | `No se pudo restaurar: faltan 1 de las 2 fotos en traza-20261208-053650-fotos.tar.` | 1 |
+| Falta el paquete de fotos | `No se pudo restaurar: la base restaurada tiene 2 fotos y falta su copia traza-20261208-053650-fotos.tar.` | 1 |
+| Paquete cortado en 1000 bytes, justo después de la carpeta raíz | `No se pudo restaurar: faltan 2 de las 2 fotos en traza-20261208-053650-fotos.tar.` | 1 |
+| Paquete cortado en 1200 bytes, dentro de la primera foto | `tar: Unexpected EOF in archive` y luego `No se pudo restaurar: la copia de las fotos traza-20261208-053650-fotos.tar está dañada.` | 1 |
+| Copia de `traza`, que no tiene fotos, hecha sin carpeta de fotos | `La copia no trae fotos y la base restaurada no tiene ninguna.` | 0 |
+| Copia sin la tabla `attachments`, como las de antes de la 0005 | `La copia es de antes de las fotos adjuntas: no hay fotos que revisar.` | 0 |
+
+Cortado en el borde de una cabecera, el `tar` de GNU lista lo que alcanzó a leer y termina con 0. Por eso la revisión no se queda con lo que diga `tar`: busca cada foto de la base en la lista del paquete. En una prueba aparte con otro paquete, el `tar` de busybox, que es el de la imagen del servicio `backup`, sí falló con los dos tipos de corte (`invalid tar magic` y `short read`).
+
+Pruebas automáticas nuevas:
+
+| Prueba | Qué comprueba | Resultado |
+|---|---|---|
+| `test_las_fotos_se_copian_con_la_fecha_de_la_base_y_el_mismo_limite` | En el contenedor de la base el paquete sale con la fecha de la copia, trae las 2 fotos y con 8 paquetes viejos quedan 7 | Aprobada |
+| `test_con_la_imagen_del_servidor_las_fotos_van_junto_a_la_base` | Lo mismo con `postgres:16-alpine` y el `tar` de busybox, como en el servidor | Aprobada |
+| `test_si_las_fotos_no_se_pueden_copiar_no_queda_ninguna_copia` | Con `BACKUP_ATTACHMENTS_DIR=/no-existe` sale `La copia de las fotos falló`, código 1 y ningún archivo, ni la copia de la base | Aprobada |
+| `test_la_copia_lee_las_fotos_del_mismo_volumen_que_la_web` | El servicio `backup` monta `traza-adjuntos` solo para leer y le pasa esa carpeta a `backup.sh` | Aprobada |
+| `test_los_qr_de_las_aulas_llevan_el_dominio_del_servidor` | En el compose del servidor la web recibe `PUBLIC_BASE_URL=https://DOMAIN` | Aprobada |
+
+`test_la_copia_deja_solo_las_ultimas_siete` ahora también revisa que no quede ningún temporal de las fotos. Las 55 pruebas de `test_docker_files.py` y `test_backup_restore.py` pasan en 16 s. Batería completa: **965 aprobadas, 1 xfail (D-89), 0 fallidas y 0 saltadas**, con 97 % de cobertura, en 85,6 s y con una base de pruebas aparte. Repetida sobre `main` en `435f959` (PR #28 de Omar, con su arreglo del Dockerfile) dio lo mismo en 91,6 s. `ruff check .`, `ruff format --check .` y `shellcheck` sobre `backup.sh` y `restaurar.sh` sin observaciones.
+
+**Falta en el servidor (10/12):** después de desplegar, subir una foto de prueba, hacer una copia a mano y correr `restaurar.sh --probar`.

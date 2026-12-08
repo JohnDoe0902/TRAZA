@@ -158,6 +158,11 @@ def test_caddy_toma_el_dominio_del_env_y_reenvia_a_la_web(prod: dict[str, Any]) 
     assert "Strict-Transport-Security" in caddyfile
 
 
+def test_los_qr_de_las_aulas_llevan_el_dominio_del_servidor(prod: dict[str, Any]) -> None:
+    # Sin esto el QR que se imprime en el servidor lleva http://localhost:8000 (D-100)
+    assert prod["web"]["environment"]["PUBLIC_BASE_URL"] == "https://traza-prueba.duckdns.org"
+
+
 def test_duckdns_usa_el_token_del_env_sin_escribirlo(prod: dict[str, Any]) -> None:
     command = " ".join(prod["duckdns"]["command"])
     assert "${DUCKDNS_TOKEN}" in command
@@ -203,6 +208,17 @@ def test_las_copias_quedan_en_el_servidor_y_no_en_git_ni_en_la_imagen(
     assert mounts["backups"] == "/backups"
     assert "backups" in dockerignore()
     assert "backups/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_la_copia_lee_las_fotos_del_mismo_volumen_que_la_web(prod: dict[str, Any]) -> None:
+    # Las fotos no están en la base así que pg_dump no las ve (D-99). La copia monta el
+    # volumen de la web solo para leer y le dice a backup.sh dónde quedó (D-100)
+    web = {v["source"]: v for v in prod["web"]["volumes"]}
+    backup = {v["source"]: v for v in prod["backup"]["volumes"]}
+    assert web["traza-adjuntos"]["target"] == "/app/data/adjuntos"
+    assert backup["traza-adjuntos"]["read_only"] is True
+    target = backup["traza-adjuntos"]["target"]
+    assert prod["backup"]["environment"]["BACKUP_ATTACHMENTS_DIR"] == target
 
 
 def test_el_aviso_de_la_copia_a_kuma_es_opcional(prod: dict[str, Any]) -> None:
