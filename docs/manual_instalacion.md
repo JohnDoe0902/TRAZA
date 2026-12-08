@@ -103,6 +103,9 @@ Solo se aceptan fotos JPG o PNG (D-99). La carpeta `data/adjuntos/` no entra a g
 | `OPENAI_API_KEY` y `OPENAI_MODEL` | Solo si algún proveedor es `openai`. Si faltan el proceso no arranca y dice por qué | Vacías |
 | `OPENAI_TIMEOUT_SECONDS` | Segundos máximos de espera a OpenAI | `10` |
 | `SENTRY_DSN` | Dirección del proyecto de Sentry que recibe los errores. Vacía significa apagado. No se envían datos personales | Vacía |
+| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Login con Google (A-9). Salen de un ID de cliente OAuth de tipo «Aplicación web» en Google Cloud, con la dirección de vuelta `PUBLIC_BASE_URL/auth/google/callback` (en el servidor, `https://DOMAIN/auth/google/callback`). Vacías, no aparece el botón; con una sola, la aplicación no arranca | Vacías |
+| `GOOGLE_ALLOWED_DOMAIN` | Único dominio de correo que puede entrar con Google | `unmsm.edu.pe` |
+| `GOOGLE_TIMEOUT_SECONDS` | Segundos máximos de espera a Google al volver del login | `10` |
 | `WHATSAPP_*` | Quedan para una versión futura. Hoy no se usan | Vacías |
 
 Gemini clasifica las solicitudes. Con `MESSAGE_COMPOSER=gemini` también redacta los mensajes (D-78), pero el valor por defecto es `templates` para no gastar cuota. Si Gemini no responde a tiempo o se acaba la cuota TRAZA clasifica con las reglas y deja `CLASSIFICATION_FALLBACK` en la bitácora. Si falla la redacción se envía la plantilla fija (regla 6 y D-73).

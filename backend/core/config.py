@@ -65,6 +65,13 @@ class Settings(BaseSettings):
     # Errores a Sentry (C-10). Vacío significa apagado
     sentry_dsn: SecretStr | None = None
 
+    # Login con Google (A-9, D-97). Las credenciales salen de Google Cloud y van solo en el .env.
+    # Sin las dos, el botón no aparece y solo queda el login con contraseña
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_allowed_domain: str = "unmsm.edu.pe"
+    google_timeout_seconds: float = 10
+
     whatsapp_token: SecretStr | None = None
     whatsapp_phone_number_id: str | None = None
     whatsapp_app_secret: SecretStr | None = None
@@ -125,15 +132,39 @@ class Settings(BaseSettings):
             raise ValueError("BUSINESS_DAYS necesita al menos un día entre 1 (lunes) y 7 (domingo)")
         return value
 
+    @field_validator("google_allowed_domain")
+    @classmethod
+    def valid_google_domain(cls, value: str) -> str:
+        value = value.strip().lstrip("@").lower()
+        if not value or "@" in value or "." not in value:
+            raise ValueError("GOOGLE_ALLOWED_DOMAIN debe ser un dominio, por ejemplo unmsm.edu.pe")
+        return value
+
     @model_validator(mode="after")
     def open_before_close(self) -> "Settings":
         if self.business_open >= self.business_close:
             raise ValueError("BUSINESS_OPEN debe ser antes que BUSINESS_CLOSE")
         return self
 
+    @model_validator(mode="after")
+    def google_credentials_together(self) -> "Settings":
+        """Con una sola de las dos, el login con Google fallaría recién al usarlo."""
+        secret = self.google_client_secret
+        has_secret = bool(secret and secret.get_secret_value())
+        if bool(self.google_client_id) != has_secret:
+            raise ValueError(
+                "Para entrar con Google hacen falta GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET "
+                "juntos; deja las dos vacías para apagarlo."
+            )
+        return self
+
     @property
     def is_development(self) -> bool:
         return self.app_env in ("development", "test")
+
+    @property
+    def google_login_enabled(self) -> bool:
+        return bool(self.google_client_id)
 
 
 @lru_cache
