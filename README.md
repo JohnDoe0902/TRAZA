@@ -2,7 +2,7 @@
 
 Sistema web para registrar, clasificar, priorizar y dar seguimiento a las solicitudes de soporte técnico del área de TI de la FISI (UNMSM). Un ticket solo se cierra cuando el solicitante confirma que el problema se resolvió.
 
-Proyecto académico del curso Automatización y Control de Software (2026-II), grupo G3. La especificación completa está en [`docs/especificacion.md`](docs/especificacion.md) y las decisiones tomadas durante el desarrollo, en [`docs/decisiones.md`](docs/decisiones.md).
+Proyecto académico del curso Automatización y Control de Software (2026-II), grupo G3. La especificación completa está en [`docs/especificacion.md`](docs/especificacion.md) y las decisiones tomadas durante el desarrollo, en [`docs/decisiones.md`](docs/decisiones.md). Cómo se usa cada pantalla, por rol, está en [`docs/manual_usuario.md`](docs/manual_usuario.md).
 
 Para colaborar (ramas, commits, pull requests y migraciones), lee [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

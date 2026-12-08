@@ -79,7 +79,7 @@ backend/
 migrations/            # Alembic
 scripts/               # arranque y cierre de la demo en Windows
 tests/unit/ tests/integration/ tests/acceptance/
-docs/                  # especificacion.md, decisiones.md, demo.md, servidor.md,
+docs/                  # especificacion.md, decisiones.md, demo.md, servidor.md, manual_usuario.md,
                        # manual_instalacion.md, evidencias/
 ```
 
