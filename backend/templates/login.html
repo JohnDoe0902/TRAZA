@@ -26,6 +26,18 @@
           </div>
           <button type="submit" class="btn btn-primary w-100">Entrar</button>
         </form>
+        {% if google_login %}
+        <div class="d-flex align-items-center my-3 text-body-secondary small">
+          <hr class="flex-grow-1 my-0"><span class="px-2">o</span><hr class="flex-grow-1 my-0">
+        </div>
+        <a class="btn btn-outline-secondary w-100"
+           href="/auth/google{% if next_path and next_path != '/tickets' %}?siguiente={{ next_path|urlencode }}{% endif %}">
+          Entrar con Google
+        </a>
+        <p class="text-body-secondary small text-center mt-2 mb-0">
+          Con tu cuenta institucional @{{ google_domain }}
+        </p>
+        {% endif %}
       </div>
     </div>
   </div>

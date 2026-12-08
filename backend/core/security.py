@@ -22,6 +22,10 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+# Valor de `password_hash` de una cuenta creada al entrar con Google (D-97). No es un hash de
+# argon2, así que ninguna contraseña lo verifica: esa cuenta solo entra con Google.
+NO_LOCAL_PASSWORD = "!google"
+
 # Hash fijo para comparar cuando el correo no existe, y así no revelar por el tiempo
 # de respuesta si una cuenta existe o no.
 DUMMY_PASSWORD_HASH = hash_password("traza-dummy-password")
