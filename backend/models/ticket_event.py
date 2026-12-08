@@ -13,7 +13,11 @@ class TicketEvent(CommonColumnsMixin, Base):
     """Bitácora de auditoría. Solo inserción: un trigger en la base rechaza UPDATE y DELETE."""
 
     __tablename__ = "ticket_events"
-    __table_args__ = (Index("ix_ticket_events_ticket_id_created_at", "ticket_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_ticket_events_ticket_id_created_at", "ticket_id", "created_at"),
+        # El panel cuenta eventos por tipo y por fecha (D-88)
+        Index("ix_ticket_events_event_type_created_at", "event_type", "created_at"),
+    )
 
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"))
     event_type: Mapped[EventType] = mapped_column(str_enum(EventType, "event_type"))

@@ -33,8 +33,9 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from backend.core.config import get_settings  # noqa: E402
 from backend.core.db import get_db  # noqa: E402
-from backend.models import User  # noqa: E402
+from backend.models import Unit, User  # noqa: E402
 from backend.models.enums import Role  # noqa: E402
+from backend.repositories import unit_repository  # noqa: E402
 from tests.helpers import TEST_PASSWORD, TEST_PASSWORD_HASH, Actors  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -126,6 +127,7 @@ def make_user(db: Session) -> Callable[..., User]:
         is_active: bool = True,
         whatsapp_opt_in: bool = False,
         full_name: str | None = None,
+        unit: Unit | None = None,
     ) -> User:
         number = next(_user_counter)
         user = User(
@@ -136,6 +138,7 @@ def make_user(db: Session) -> Callable[..., User]:
             is_active=is_active,
             whatsapp_opt_in=whatsapp_opt_in,
             phone_e164=f"+519{number:08d}" if whatsapp_opt_in else None,
+            unit_id=(unit or unit_repository.get_default(db)).id,
         )
         db.add(user)
         db.flush()

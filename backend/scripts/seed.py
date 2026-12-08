@@ -17,7 +17,7 @@ from backend.core.db import SessionLocal
 from backend.core.security import hash_password
 from backend.models import User
 from backend.models.enums import Role
-from backend.repositories import user_repository
+from backend.repositories import unit_repository, user_repository
 from backend.schemas.ticket import TicketCreate
 from backend.scripts import seed_demo
 from backend.services import ticket_service
@@ -87,6 +87,7 @@ def seed(db: Session, password: str) -> bool:
         return False
 
     password_hash = hash_password(password)
+    unit = unit_repository.get_default(db)
     users: dict[str, User] = {}
     for data in SEED_USERS:
         users[data.email] = user_repository.add(
@@ -99,6 +100,7 @@ def seed(db: Session, password: str) -> bool:
                 role=data.role,
                 whatsapp_opt_in=data.whatsapp_opt_in,
                 is_active=data.is_active,
+                unit_id=unit.id,
             ),
         )
     db.commit()

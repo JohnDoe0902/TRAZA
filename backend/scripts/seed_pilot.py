@@ -17,7 +17,7 @@ from backend.core.db import SessionLocal
 from backend.core.security import hash_password
 from backend.models import User
 from backend.models.enums import Role
-from backend.repositories import user_repository
+from backend.repositories import unit_repository, user_repository
 
 MIN_PASSWORD = 8
 
@@ -33,6 +33,7 @@ def password_problem(password: str, seed_password: str) -> str | None:
 def create_accounts(db: Session, count: int, password: str) -> list[str]:
     """Devuelve los correos que se crearon ahora."""
     password_hash = hash_password(password)
+    unit = unit_repository.get_default(db)
     created = []
     for number in range(1, count + 1):
         email = f"piloto{number}@traza.test"
@@ -45,6 +46,7 @@ def create_accounts(db: Session, count: int, password: str) -> list[str]:
                 email=email,
                 password_hash=password_hash,
                 role=Role.REQUESTER,
+                unit_id=unit.id,
             ),
         )
         created.append(email)

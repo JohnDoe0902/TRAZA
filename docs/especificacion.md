@@ -249,21 +249,33 @@ Respuesta tardía (ticket ya cerrado o reabierto): no cambia nada y se registra 
 
 Todas las tablas con `id` entero autoincremental, `created_at timestamptz default now()`. Enums guardados como texto con `CHECK` (más simple de migrar que los enums nativos).
 
-**`users`**: `id`, `full_name`, `email` (único), `password_hash`, `phone_e164` (nulo), `role` (`REQUESTER` | `TECHNICIAN` | `ADMIN`), `whatsapp_opt_in` (bool, default false, lo usa el simulador), `is_active` (bool), `telegram_chat_id` (bigint, único, nulo), `telegram_link_token` (único, nulo), `telegram_link_expires_at` (nulo), `created_at`.
+**`units`**: `id`, `code` (único, p. ej. `FISI`), `name`, `is_active` (bool), `created_at`. La migración 0005 crea la FISI y le asigna los usuarios y tickets que ya existían (D-93).
 
-**`tickets`**: `id`, `public_code` (único), `requester_id` → users, `title`, `description`, `location` (nulo), `category` (nulo hasta clasificar), `impact`, `urgency`, `priority` (nulos hasta clasificar), `review_required` (bool), `status`, `assigned_technician_id` → users (nulo), `resolution_text` (nulo), `reopen_count` (int, default 0), `version` (int), `created_at`, `updated_at`, `first_response_at`, `closed_at`, `sla_breached_at`. Índices: `public_code`, `status`, `assigned_technician_id`, `requester_id`, `created_at`.
+**`users`**: `id`, `full_name`, `email` (único), `password_hash`, `phone_e164` (nulo), `role` (`REQUESTER` | `TECHNICIAN` | `ADMIN` | `SUPERADMIN`), `unit_id` → units (obligatorio salvo para `SUPERADMIN`), `whatsapp_opt_in` (bool, default false, lo usa el simulador), `is_active` (bool), `telegram_chat_id` (bigint, único, nulo), `telegram_link_token` (único, nulo), `telegram_link_expires_at` (nulo), `created_at`.
+
+**`tickets`**: `id`, `public_code` (único), `requester_id` → users, `unit_id` → units (la facultad del solicitante al registrar), `title`, `description`, `location` (nulo), `category` (nulo hasta clasificar), `impact`, `urgency`, `priority` (nulos hasta clasificar), `review_required` (bool), `status`, `assigned_technician_id` → users (nulo), `resolution_text` (nulo), `reopen_count` (int, default 0), `version` (int), `created_at`, `updated_at`, `first_response_at`, `closed_at`, `sla_breached_at`, `escalated_at` (nulo). Índices: `public_code`, `status`, `assigned_technician_id`, `requester_id`, `unit_id`, `created_at`.
 
 **`classifications`**: `id`, `ticket_id`, `provider` (`gemini` | `openai` | `rules` | `mock` | `manual`), `category_suggested`, `impact_suggested`, `urgency_suggested`, `priority_computed`, `confidence` (nulo), `review_required`, `rationale` (nulo, ≤ 200), `rules_version`, `model_version` (nulo), `validated_by` → users (nulo), `created_at`.
 
 **`assignments`**: `id`, `ticket_id`, `technician_id`, `assigned_by` (nulo si fue el sistema), `reason`, `assigned_at`, `released_at` (nulo).
 
-**`ticket_events`** (solo inserción): `id`, `ticket_id`, `event_type`, `actor_type` (`USER` | `SYSTEM` | `INTEGRATION`), `actor_id` (nulo), `old_state`, `new_state` (nulos), `safe_details_json` (jsonb), `correlation_id` (uuid), `created_at`. Índice `(ticket_id, created_at)`.
+**`ticket_events`** (solo inserción): `id`, `ticket_id`, `event_type`, `actor_type` (`USER` | `SYSTEM` | `INTEGRATION`), `actor_id` (nulo), `old_state`, `new_state` (nulos), `safe_details_json` (jsonb), `correlation_id` (uuid), `created_at`. Índices `(ticket_id, created_at)` y `(event_type, created_at)`.
 
 **`notifications`**: `id`, `ticket_id`, `channel` (`TELEGRAM` | `SIMULATED` | `WHATSAPP`), `recipient_user_id`, `message_type` (A1–A10), `body`, `provider_message_id` (nulo), `status` (`PENDING` | `SENT` | `DELIVERED` | `READ` | `FAILED` | `RETRYING` | `SIMULATED`), `attempt_count`, `last_error_code` (nulo), `idempotency_key` (único), `created_at`, `sent_at`, `delivered_at`.
 
 **`confirmations`**: `id`, `ticket_id`, `requester_id`, `notification_id` (nulo), `answer` (`YES` | `NO`), `source` (`TELEGRAM` | `WEB` | `SIMULATOR` | `WHATSAPP`), `provider_event_id` (único, nulo para web), `confirmation_round` (int: 1 en el primer ciclo, 2 tras una reapertura…), `responded_at`. Restricción única `(ticket_id, confirmation_round)`: una sola respuesta válida por ciclo.
 
 **`outbox_jobs`**: `id`, `ticket_id` (nulo), `job_type` (`CLASSIFY_TICKET` | `AUTO_ASSIGN` | `SEND_NOTIFICATION`), `payload_safe_json` (jsonb), `status` (`PENDING` | `RUNNING` | `DONE` | `FAILED`), `attempts`, `next_run_at`, `last_error` (nulo), `created_at`, `started_at`, `completed_at`.
+
+**`rooms`**: `id`, `unit_id` → units, `code`, `name`, `created_at`. Restricción única `(unit_id, code)`. Su código va en el QR del aula.
+
+**`attachments`**: `id`, `ticket_id` → tickets, `author_id` → users, `file_name` (nombre original), `content_type`, `size_bytes` (> 0), `storage_path` (único), `created_at`. El archivo se guarda en el disco del servidor, no en la base.
+
+**`priority_rules`**: `id`, `unit_id` → units, `impact`, `urgency`, `priority`, `created_at`. Restricción única `(unit_id, impact, urgency)`. La 0006 carga la matriz 7.1 para la FISI (D-94).
+
+**`sla_policies`**: `id`, `unit_id` → units, `priority`, `minutes` (> 0), `created_at`. Restricción única `(unit_id, priority)`. La 0006 carga los plazos `SLA_*_MINUTES` para la FISI.
+
+**`rule_changes`** (solo inserción): `id`, `unit_id` → units, `version` (> 0), `changed_by` → users (nulo si fue el sistema), `before_json` (nulo), `after_json`, `correlation_id`, `created_at`. Restricción única `(unit_id, version)`. La versión vigente de una facultad es la mayor.
 
 **`worker_heartbeats`**: `worker_id` (clave: equipo y pid), `started_at`, `last_seen_at`. Cada worker actualiza su fila en cada ciclo; `/health` la usa para saber si la cola avanza.
 
