@@ -163,6 +163,8 @@ def describe_event(event: TicketEvent, users: dict[int, User]) -> str:
         return user.full_name if user else "—"
 
     match event.event_type:
+        case EventType.TICKET_CREATED if details.get("room_code"):
+            return f"Desde el QR del aula {details['room_code']}"
         case (
             EventType.TICKET_STATUS_CHANGED
             | EventType.TICKET_REOPENED

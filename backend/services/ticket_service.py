@@ -25,7 +25,7 @@ from backend.core.permissions import (
     ticket_scope_for,
     visible_unit_ids,
 )
-from backend.models import OutboxJob, Ticket, TicketEvent, User
+from backend.models import OutboxJob, Room, Ticket, TicketEvent, User
 from backend.models.enums import (
     AlertReason,
     EventType,
@@ -249,18 +249,26 @@ def _escalate_if_needed(db: Session, ticket: Ticket, correlation_id: uuid.UUID) 
 # --- Alta y consulta -------------------------------------------------------------------------
 
 
-def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
+def create_ticket(
+    db: Session, requester: User, data: TicketCreate, *, room: Room | None = None
+) -> Ticket:
     """Registra un ticket (CU-02, sección 9.1).
 
     En una sola transacción: ticket en PENDIENTE, evento TICKET_CREATED, trabajo de
     clasificación y, si el solicitante aceptó WhatsApp, el mensaje A1. No llama a ningún
     servicio externo; la clasificación y los envíos los hace el worker.
+
+    Con `room` (registrado desde el QR de un aula, A-10) el ticket va a la facultad del aula,
+    que es la que debe atenderlo, y la ubicación vacía toma el nombre del aula (D-96).
     """
     if requester.role != Role.REQUESTER:
         raise NotAuthorized("Solo los solicitantes pueden registrar tickets.")
 
     # La base exige facultad a todo usuario que no sea superadmin (ck_users_unit_required)
     assert requester.unit_id is not None
+    unit_id = room.unit_id if room is not None else requester.unit_id
+    location = data.location or (room.name if room is not None else None)
+    details = {"room_code": room.code, "room_unit_id": room.unit_id} if room is not None else None
     correlation_id = uuid.uuid4()
     with atomic(db):
         ticket = ticket_repository.add(
@@ -268,10 +276,10 @@ def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
             Ticket(
                 public_code=generate_public_code(db),
                 requester_id=requester.id,
-                unit_id=requester.unit_id,
+                unit_id=unit_id,
                 title=data.title,
                 description=data.description,
-                location=data.location,
+                location=location,
                 status=TicketStatus.PENDIENTE,
             ),
         )
@@ -282,6 +290,7 @@ def create_ticket(db: Session, requester: User, data: TicketCreate) -> Ticket:
             actor=requester,
             new_state=TicketStatus.PENDIENTE,
             correlation_id=correlation_id,
+            details=details,
         )
         outbox_repository.add(
             db,
