@@ -44,6 +44,7 @@ from backend.services import (
     auth_service,
     classification_service,
     confirmation_service,
+    room_service,
     simulator_service,
     ticket_service,
 )
@@ -66,11 +67,17 @@ def home() -> RedirectResponse:
     return redirect("/tickets")
 
 
+def _after_login(next_path: str | None) -> str:
+    """Solo rutas de TRAZA: nunca otro sitio aunque alguien arme el enlace (open redirect)."""
+    return safe_return_path(next_path, ("/",), "/tickets")
+
+
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, user: OptionalUser) -> Response:
+def login_page(request: Request, user: OptionalUser, siguiente: str = "") -> Response:
     if user is not None:
-        return redirect("/tickets")
-    return templates.TemplateResponse(request, "login.html", {"email": "", "error": None})
+        return redirect(_after_login(siguiente))
+    context = {"email": "", "error": None, "next_path": _after_login(siguiente)}
+    return templates.TemplateResponse(request, "login.html", context)
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -79,19 +86,21 @@ def login_submit(
     db: DbSession,
     email: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
+    siguiente: Annotated[str, Form()] = "",
 ) -> Response:
+    next_path = _after_login(siguiente)
     try:
         user = auth_service.authenticate(db, email.strip(), password)
     except NotAuthenticated as exc:
         return templates.TemplateResponse(
             request,
             "login.html",
-            {"email": email, "error": exc.message},
+            {"email": email, "error": exc.message, "next_path": next_path},
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
     request.session.clear()
     request.session[SESSION_USER_KEY] = user.id
-    return redirect("/tickets")
+    return redirect(next_path)
 
 
 @router.post("/logout")
@@ -131,12 +140,24 @@ def tickets_page(
     )
 
 
+ROOM_NOT_FOUND = "No encontramos el aula de ese código QR. Escribe la ubicación a mano."
+
+
 @router.get("/tickets/nuevo", response_class=HTMLResponse)
-def new_ticket_page(request: Request, user: CurrentUser) -> Response:
+def new_ticket_page(
+    request: Request, user: CurrentUser, db: DbSession, facultad: str = "", aula: str = ""
+) -> Response:
+    """Formulario de solicitud. Desde el QR de un aula llega con `facultad` y `aula` (A-10)."""
     ensure_role(user, Role.REQUESTER)
-    return templates.TemplateResponse(
-        request, "tickets/new.html", {"user": user, "form": {}, "errors": {}}
-    )
+    room = room_service.find_for_qr(db, facultad, aula)
+    context = {
+        "user": user,
+        "form": {"location": room.name} if room else {},
+        "errors": {},
+        "room": room,
+        "room_warning": ROOM_NOT_FOUND if (facultad or aula) and room is None else None,
+    }
+    return templates.TemplateResponse(request, "tickets/new.html", context)
 
 
 @router.post("/tickets/nuevo", response_class=HTMLResponse)
@@ -147,8 +168,12 @@ def new_ticket_submit(
     title: Annotated[str, Form()] = "",
     description: Annotated[str, Form()] = "",
     location: Annotated[str, Form()] = "",
+    facultad: Annotated[str, Form()] = "",
+    aula: Annotated[str, Form()] = "",
 ) -> Response:
     ensure_role(user, Role.REQUESTER)
+    # Si el aula se borró mientras se llenaba el formulario, se registra como sin QR
+    room = room_service.find_for_qr(db, facultad, aula)
     form = {"title": title, "description": description, "location": location}
     try:
         data = TicketCreate.model_validate(form)
@@ -156,10 +181,10 @@ def new_ticket_submit(
         return templates.TemplateResponse(
             request,
             "tickets/new.html",
-            {"user": user, "form": form, "errors": field_errors_es(exc)},
+            {"user": user, "form": form, "errors": field_errors_es(exc), "room": room},
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
-    ticket = ticket_service.create_ticket(db, user, data)
+    ticket = ticket_service.create_ticket(db, user, data, room=room)
     flash(request, "success", f"Registramos tu solicitud {ticket.public_code}.")
     return redirect(f"/tickets/{ticket.public_code}")
 

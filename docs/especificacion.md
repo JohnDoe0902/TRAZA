@@ -193,6 +193,8 @@ El recordatorio se envía una sola vez por ciclo de confirmación. Si el ticket 
 
 Postcondición: el ticket existe aunque la IA y Telegram fallen después.
 
+**Desde el QR de un aula (A-10, D-96).** Cada aula tiene un QR con `PUBLIC_BASE_URL/tickets/nuevo?facultad=<código>&aula=<código>`. El formulario muestra el aula y propone su nombre como ubicación. El ticket va a la facultad del aula, aunque el solicitante sea de otra, y `TICKET_CREATED` guarda `room_code` y `room_unit_id`. Si el aula no existe, el formulario lo avisa y el ticket se registra como cualquier otro. Sin sesión, el login devuelve al formulario del aula (`/login?siguiente=`, solo rutas internas).
+
 ### 9.2 Confirmar o rechazar (CU-09 y CU-10)
 
 Entradas posibles: botón del simulador (`source = SIMULATOR`), formulario web del solicitante (`WEB`) o botón del bot de Telegram (`TELEGRAM`). Las tres llaman a `confirmation_service.register_answer(...)`, que:
@@ -365,7 +367,7 @@ Rutas JSON bajo `/api`. Todas exigen sesión salvo login y health.
 | `GET` | `/api/dashboard/metrics` | Admin | Indicadores |
 | `GET` | `/health` | Público | Estado del servicio y de la base |
 
-Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`, `/telegram` (vincular o desvincular el chat con código QR).
+Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`, `/telegram` (vincular o desvincular el chat con código QR), `/admin/aulas` (aulas de la facultad, crear, renombrar y borrar) y `/admin/aulas/imprimir` (una tarjeta con QR por aula), `/superadmin` (facultades).
 
 ## 15. Indicadores (`/api/dashboard/metrics`)
 
@@ -460,6 +462,7 @@ DATABASE_URL=postgresql+psycopg://traza:traza@localhost:5432/traza
 TEST_DATABASE_URL=postgresql+psycopg://traza:traza@localhost:5432/traza_test
 TIMEZONE=America/Lima
 SEED_PASSWORD=
+PUBLIC_BASE_URL=http://localhost:8000   # dirección pública para los QR de las aulas
 
 CLASSIFIER_PROVIDER=mock            # mock | rules | gemini | openai
 MESSAGE_COMPOSER=templates          # templates | gemini | openai

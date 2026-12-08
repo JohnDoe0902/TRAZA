@@ -85,6 +85,7 @@ Si prefieres hacerlo en la máquina usa `cp .env.example .env` y luego `nano .en
 | `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME` | los de tu bot |
 | `COMPOSE_PROFILES` | `telegram` para que arranque el bot |
 | `DOMAIN` | `traza-fisi.duckdns.org` |
+| `PUBLIC_BASE_URL` | `https://traza-fisi.duckdns.org`. Sin ella los QR de las aulas apuntarían a `localhost` |
 | `DUCKDNS_SUBDOMAIN` | `traza-fisi` |
 | `DUCKDNS_TOKEN` | el token de DuckDNS |
 | `BACKUP_PUSH_URL` | vacío por ahora. Se llena en el paso 7 |

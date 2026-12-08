@@ -77,6 +77,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `TEST_DATABASE_URL` | Base aparte para las pruebas | La misma con `traza_test` |
 | `TIMEZONE` | Zona horaria para mostrar las fechas | `America/Lima` |
 | `SEED_PASSWORD` | Contraseña común de los usuarios de prueba. Solo se usa la primera vez que corre el seed. En el servidor 12 caracteres o más | Obligatoria para el seed |
+| `PUBLIC_BASE_URL` | Dirección pública de TRAZA, con `http://` o `https://`. Va dentro de los QR de las aulas, así que en el servidor debe ser la de HTTPS | `http://localhost:8000` |
 | `SESSION_MAX_AGE_SECONDS` | Cuánto dura una sesión. No está en `.env.example` | `28800` que son 8 horas |
 
 ### Proveedores

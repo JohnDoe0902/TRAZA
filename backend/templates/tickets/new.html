@@ -7,9 +7,21 @@
     {% if errors %}
     <div class="alert alert-danger py-2" role="alert">Revisa los campos marcados. No se guardó la solicitud.</div>
     {% endif %}
+    {% if room_warning %}
+    <div class="alert alert-warning py-2" role="status">{{ room_warning }}</div>
+    {% endif %}
+    {% if room %}
+    <div class="alert alert-info py-2" role="status">
+      Aula: <strong>{{ room.name }}</strong> ({{ room.unit.code }}). La atenderá el soporte de esa facultad.
+    </div>
+    {% endif %}
     <div class="card shadow-sm">
       <div class="card-body p-4">
         <form method="post" action="/tickets/nuevo" novalidate>
+          {% if room %}
+          <input type="hidden" name="facultad" value="{{ room.unit.code }}">
+          <input type="hidden" name="aula" value="{{ room.code }}">
+          {% endif %}
           <div class="mb-3">
             <label for="title" class="form-label">Título <span class="text-danger">*</span></label>
             <input type="text" id="title" name="title" maxlength="120"

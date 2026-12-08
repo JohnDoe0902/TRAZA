@@ -125,7 +125,13 @@ def test_rf01_login_web_invalido_muestra_error(client: TestClient, make_user: Ma
 
 
 def test_paginas_sin_sesion_redirigen_a_login(client: TestClient) -> None:
-    for path in ("/tickets", "/tickets/nuevo", "/tickets/TRZ-0001"):
+    # El login recuerda la página pedida para volver a ella al entrar (A-10)
+    expected = {
+        "/tickets": "/login?siguiente=%2Ftickets",
+        "/tickets/nuevo": "/login?siguiente=%2Ftickets%2Fnuevo",
+        "/tickets/TRZ-0001": "/login?siguiente=%2Ftickets%2FTRZ-0001",
+    }
+    for path, location in expected.items():
         response = client.get(path, follow_redirects=False)
         assert response.status_code == 303, path
-        assert response.headers["location"] == "/login"
+        assert response.headers["location"] == location

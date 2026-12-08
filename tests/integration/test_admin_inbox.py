@@ -51,7 +51,7 @@ def test_bandeja_solo_para_el_admin(
     assert login(actors.technician).get("/admin").status_code == 403
     anonymous = client.get("/admin", follow_redirects=False)
     assert anonymous.status_code == 303
-    assert anonymous.headers["location"] == "/login"
+    assert anonymous.headers["location"] == "/login?siguiente=%2Fadmin"
     with pytest.raises(NotAuthorized):
         ticket_service.admin_inbox(db, actors.technician, InboxFilters())
 
