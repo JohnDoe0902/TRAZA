@@ -10,7 +10,7 @@ Sin migraciones: usa las tablas de la 0006. Sin pantalla: va en el PR siguiente.
 ## Para Johan: conectar el SLA
 ```python
 rules_service.deadline_minutes(db, unit_id, priority)  # -> int, minutos
-rules_service.deadlines_for(db, unit_id)               # -> {prioridad: minutos}, una sola lectura
+rules_service.deadlines_for(db, unit_id)  # -> {prioridad: minutos}, una sola lectura
 ```
 Hoy `sla_service` sigue leyendo `SLA_*_MINUTES`, así que **los plazos editados no se aplican hasta conectarlo**. La 0006 cargó en la FISI los valores que tenía el `.env` al migrar; después de conectarlo, cambiar el `.env` ya no cambiará los plazos. `sla_cutoffs` tendrá que calcular cortes por facultad.
 
