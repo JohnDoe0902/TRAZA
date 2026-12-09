@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     secret_key: SecretStr = Field(min_length=16)
     database_url: str
     test_database_url: str | None = None
+    # Segundos máximos para conectarse con PostgreSQL. Sin límite, si la base no responde la web,
+    # /health y el worker se quedan esperando para siempre (D-109). libpq no acepta menos de 2
+    db_connect_timeout_seconds: int = Field(default=5, ge=2)
     timezone: str = "America/Lima"
     # Dirección con la que la gente abre TRAZA. Va dentro de los QR de las aulas (A-10)
     public_base_url: str = "http://localhost:8000"
