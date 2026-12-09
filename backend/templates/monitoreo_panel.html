@@ -143,7 +143,7 @@
           <ul class="col-sm-5 list-unstyled mb-0">
             {% for item in providers %}
             <li class="d-flex align-items-center gap-2 mb-1">
-              <span class="chart-key" style="background: {{ item.color }}"></span>
+              <span class="chart-key" data-color="{{ item.color }}"></span>
               <span>{{ item.label }}</span>
               <span class="ms-auto fw-semibold">{{ item.value }}</span>
             </li>

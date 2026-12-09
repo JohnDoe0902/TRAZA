@@ -100,6 +100,7 @@ Solo se aceptan fotos JPG o PNG (D-99). La carpeta `data/adjuntos/` no entra a g
 | `GEMINI_API_KEY` | Clave de Google AI Studio. Solo si `CLASSIFIER_PROVIDER` o `MESSAGE_COMPOSER` es `gemini`. Si falta el worker no arranca y dice por qué | Vacía |
 | `GEMINI_MODEL` | Modelo de Gemini que clasifica y redacta | `gemini-3.5-flash-lite` |
 | `GEMINI_TIMEOUT_SECONDS` | Segundos máximos de espera a Gemini | `10` |
+| `FALLBACK_REQUIRES_REVIEW` | Propuesta D-89, sin aprobar: con `true`, lo que clasifica el respaldo por reglas espera la revisión del administrador en vez de asignarse solo | `false` |
 | `OPENAI_API_KEY` y `OPENAI_MODEL` | Solo si algún proveedor es `openai`. Si faltan el proceso no arranca y dice por qué | Vacías |
 | `OPENAI_TIMEOUT_SECONDS` | Segundos máximos de espera a OpenAI | `10` |
 | `SENTRY_DSN` | Dirección del proyecto de Sentry que recibe los errores. Vacía significa apagado. No se envían datos personales | Vacía |

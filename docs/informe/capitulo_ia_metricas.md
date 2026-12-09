@@ -80,7 +80,7 @@ También se observó que Gemini no es determinista: entre dos corridas, la urgen
 
 ## 5. Riesgo encontrado: seguridad cuando Gemini falla
 
-Si Gemini falla, las reglas solo reconocen seguridad con cinco palabras («phishing», «credenciales», «virus», «malware», «sospechoso»). Si las 200 solicitudes cayeran al respaldo, **26 de los 28 incidentes de seguridad** se asignarían sin revisión humana. Esto pasó en la evaluación con un caso real («Computadora se mueve sola»). La propuesta D-89 es que todo ticket clasificado por respaldo pida revisión. Con Gemini sano solo afectaría al 3,5 % de los tickets (fuente: `docs/propuestas/d89_respaldo_con_revision.md`).
+Si Gemini falla, las reglas solo reconocen seguridad con cinco palabras («phishing», «credenciales», «virus», «malware», «sospechoso»). Si las 200 solicitudes cayeran al respaldo, **26 de los 28 incidentes de seguridad** se asignarían sin revisión humana. Esto pasó en la evaluación con un caso real («Computadora se mueve sola»). La propuesta D-89 es que todo ticket clasificado por respaldo pida revisión. Con Gemini sano solo afectaría al 3,5 % de los tickets (fuente: `docs/propuestas/d89_respaldo_con_revision.md`). Quedó en el código detrás de la opción `FALLBACK_REQUIRES_REVIEW`, apagada, porque cambia una regla de negocio y la decide el equipo.
 
 **Estado:** [pendiente: decisión del equipo sobre D-89].
 

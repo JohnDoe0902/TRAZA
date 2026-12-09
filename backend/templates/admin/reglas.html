@@ -44,6 +44,7 @@
 {% endif %}
 
 <form method="post" action="/admin/reglas" novalidate>
+  <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
   <input type="hidden" name="facultad" value="{{ rules.unit.id }}">
   <input type="hidden" name="version" value="{{ rules.version }}">
 
