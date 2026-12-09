@@ -13,6 +13,8 @@ services:
       APP_ENV: production
       # Los QR de las aulas llevan esta dirección (D-100). Sale del mismo DOMAIN que usa Caddy
       PUBLIC_BASE_URL: https://${DOMAIN:?Falta DOMAIN en el .env, por ejemplo traza-fisi.duckdns.org}
+      # Versión que muestra /health (D-107). La exporta desplegar.sh; sin ella queda vacía
+      APP_VERSION: ${APP_VERSION:-}
     ports: !reset []
     # Caddy es el único que le habla a la web. Así se confía en sus encabezados de https
     command:

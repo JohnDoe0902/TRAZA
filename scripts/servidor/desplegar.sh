@@ -57,7 +57,11 @@ if [[ "${1:-}" == "--sin-pull" ]]; then
 else
     git pull --ff-only || fail "git pull no pudo avanzar. Revisa si hay cambios locales con git status."
 fi
-echo "    Versión: $(git log -1 --format='%h %s')"
+# La versión que mostrará /health (D-107): la etiqueta si la hay, si no el commit.
+# Termina en -dirty si alguien cambió archivos del repo en el servidor
+APP_VERSION="$(git describe --tags --always --dirty)"
+export APP_VERSION
+echo "    Versión: ${APP_VERSION} · $(git log -1 --format='%s')"
 
 echo "[3/4] Construyendo y levantando los servicios"
 # Si la crea Docker queda a nombre de root y restaurar.sh no podría escribir en ella
@@ -66,18 +70,30 @@ chmod 700 backups
 "${COMPOSE[@]}" up -d --build --remove-orphans
 docker image prune -f >/dev/null
 
+# Que /health responda no basta: tiene que contestar la web nueva, con la versión de arriba
+has_version() {
+    [[ "$1" == *"\"version\":\"${APP_VERSION}\""* ]]
+}
+
 # La primera vez Caddy pide el certificado y puede tardar un par de minutos
-echo "[4/4] Esperando a https://${domain}/health"
+echo "[4/4] Esperando a https://${domain}/health con la versión ${APP_VERSION}"
+last=""
 for _ in $(seq 1 60); do
     if body="$(curl -fsS --max-time 5 "https://${domain}/health" 2>/dev/null)"; then
-        echo "    ${body}"
-        echo
-        echo "TRAZA está en https://${domain}"
-        echo "Uptime Kuma está en https://estado.${domain}"
-        exit 0
+        last="${body}"
+        if has_version "${body}"; then
+            echo "    ${body}"
+            echo
+            echo "TRAZA ${APP_VERSION} está en https://${domain}"
+            echo "Uptime Kuma está en https://estado.${domain}"
+            exit 0
+        fi
     fi
     sleep 5
 done
 
 "${COMPOSE[@]}" ps
+if [[ -n "${last}" ]]; then
+    fail "la web responde, pero no con la versión ${APP_VERSION}: ${last}"
+fi
 fail "https://${domain}/health no respondió en 5 minutos. Mira los registros con: docker compose logs caddy web"

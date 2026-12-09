@@ -101,9 +101,9 @@ Un token de Telegram solo puede tener un bot escuchando. Mientras el servidor es
 bash scripts/servidor/desplegar.sh
 ```
 
-Revisa el `.env`, trae lo último de GitHub, construye la imagen, levanta todo y espera a que `https://DOMAIN/health` responda. La primera vez tarda unos 10 minutos porque construye la imagen y Caddy pide el certificado a Let's Encrypt. Al final muestra la dirección de TRAZA y la de Kuma.
+Revisa el `.env`, trae lo último de GitHub, construye la imagen, levanta todo y espera a que `https://DOMAIN/health` responda con la versión recién desplegada (D-107). La versión es la etiqueta, por ejemplo `v2.0`, o el commit si no hay etiqueta, y se ve en el campo `version` de `/health`. La primera vez tarda unos 10 minutos porque construye la imagen y Caddy pide el certificado a Let's Encrypt. Al final muestra la versión, la dirección de TRAZA y la de Kuma.
 
-Para actualizar después de un merge a `main` se corre el mismo comando.
+Para actualizar después de un merge a `main` se corre el mismo comando. Para volver a levantar la web sin traer cambios, por ejemplo después de tocar el `.env`, usa `bash scripts/servidor/desplegar.sh --sin-pull`: con un `docker compose up` a mano la web queda sin versión.
 
 Para probar entra a `https://DOMAIN` con `admin@traza.test` y tu `SEED_PASSWORD`. El seed crea 7 usuarios y 5 tickets de prueba y todos los usuarios tienen esa misma contraseña.
 
@@ -165,7 +165,7 @@ Kuma revisa TRAZA cada minuto y avisa por Telegram si algo falla. Su panel se ab
    docker compose exec db psql -U traza -tAc "SELECT telegram_chat_id FROM users WHERE role = 'ADMIN' AND telegram_chat_id IS NOT NULL"
    ```
 
-3. **Monitor de TRAZA.** **Añadir nuevo monitor** de tipo **HTTP(s) - Palabra clave** con URL `https://DOMAIN/health` y palabra clave `"status":"ok"`. Usa 60 segundos de intervalo y 2 reintentos para que un corte de segundos no mande una alerta falsa. En **Avanzado** marca la notificación de caducidad del certificado y desmarca la de expiración de dominio porque el dominio es de DuckDNS. Si la web, la base o el worker fallan la respuesta deja de decir `ok` y llega la alerta.
+3. **Monitor de TRAZA.** **Añadir nuevo monitor** de tipo **HTTP(s) - Palabra clave** con URL `https://DOMAIN/health` y palabra clave `"status":"ok"`. Usa 30 segundos de intervalo y 1 reintento a los 20 segundos: un corte de segundos no manda una alerta falsa y una caída de la web avisa en cerca de un minuto. Si el que cae es el worker tarda cerca de un minuto más, porque `/health` lo da por caído recién tras 60 segundos sin latido. Hasta el 09/12 se usaron 60 segundos y 2 reintentos, y el simulacro tardó 3 min 46 s en avisar. En **Avanzado** marca la notificación de caducidad del certificado y desmarca la de expiración de dominio porque el dominio es de DuckDNS. Si la web, la base o el worker fallan la respuesta deja de decir `ok` y llega la alerta.
 4. **Monitor de las copias.** **Añadir nuevo monitor** de tipo **Push** con `90000` segundos de intervalo, que son 25 horas. Guárdalo y conecta el servicio `backup` desde la máquina:
 
    ```bash
@@ -217,6 +217,7 @@ Todos los servicios se reinician solos si caen y vuelven a arrancar cuando la m�
 |---|---|
 | Azure dice que el tamaño no está disponible | Esa región no tiene cupo para tu suscripción. Prueba otra. A nosotros nos funcionó Chile Central |
 | `desplegar.sh` espera 5 minutos y falla | Caddy no consiguió el certificado. Revisa que el subdominio apunte a la IP con `nslookup` y que 80 y 443 estén abiertos en el grupo de seguridad de red. Mira `logs caddy` |
+| `desplegar.sh` dice «la web responde, pero no con la versión…» | Sigue contestando la web anterior: la nueva no arrancó. Mira `ps` y `logs web` |
 | La página muestra 502 | La web no arrancó. Mira `logs web` y `logs migrate` |
 | El bot no responde y en `logs bot` sale 409 | Hay otro bot con el mismo token, por ejemplo el de tu laptop. Ciérralo |
 | No se puede iniciar sesión | En producción la cookie solo viaja por `https://` así que entra siempre con esa dirección. La contraseña es la `SEED_PASSWORD` del servidor y se ve con `grep ^SEED_PASSWORD= ~/traza/.env` |
