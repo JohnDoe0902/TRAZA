@@ -222,6 +222,8 @@ def classify_ticket(
                 "urgency": result.urgency.value,
                 "priority": priority.value,
                 "review_required": review_required,
+                # Qué matriz decidió la prioridad, aunque después la facultad la cambie
+                "rules_version": matrix.label,
                 **({"ai": call} if call else {}),
             },
         )
@@ -311,7 +313,11 @@ def validate_classification(
             event_type=EventType.CLASSIFICATION_VALIDATED,
             actor=admin,
             correlation_id=correlation_id,
-            details={"previous": previous, "new": _snapshot(ticket)},
+            details={
+                "previous": previous,
+                "new": _snapshot(ticket),
+                "rules_version": matrix.label,
+            },
         )
         if ticket.status == TicketStatus.PENDIENTE and ticket.assigned_technician_id is None:
             outbox_repository.add(
