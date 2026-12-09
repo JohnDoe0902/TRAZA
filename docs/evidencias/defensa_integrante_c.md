@@ -10,7 +10,8 @@ Fabrizio (`FABROX-debug`), integrante C. Estado detallado en `cumplimiento_integ
 | PR #20 | Redacción con Gemini y evidencia de la prueba real |
 | PR #21 | Observabilidad de la IA: latencia, tokens, filtros y CSV |
 | PR #22 | Evaluación de 200 casos, auditoría, privacidad de Sentry, panel optimizado |
-| Rama de cierre | Revisión de etiquetas, validación de Sentry, D-89, piloto (sin PR todavía) |
+| PR #24 | Herramienta de revisión de etiquetas, validación de Sentry, D-89, piloto |
+| PR #30 y #34 | Reglas por facultad (`rules_service`, `/admin/reglas`), selector de facultad del panel, ZAP, Sentry real y capítulo del informe |
 
 ```powershell
 git log --no-merges --author=Fabrizio --oneline
@@ -38,11 +39,11 @@ git log --no-merges --author=Fabrizio --oneline
 | ¿Cómo aseguran que el panel no inventa cifras? | Se comparan con consultas directas | `test_cp17_…` |
 | ¿Cuánto aguanta? | 50 administradores con 10 000 tickets sin errores, en un equipo local | `rendimiento_panel.md` |
 | ¿Qué optimizaste? | Una unión innecesaria con `tickets` y un conteo repetido: 102 → 72 ms en la base | D-88 |
-| ¿Qué falta? | Reglas por facultad (esperan la migración 0005), revisión de etiquetas, Sentry real y piloto | Checklist |
+| ¿Probaron Sentry de verdad? | Sí, el 08/12 con un proyecto de pruebas: llegaron 3 de 3 errores y ninguno de los datos inventados | `prueba_observabilidad.md`, sección C |
+| ¿Qué falta? | El piloto y la decisión sobre D-89. La revisión humana de etiquetas quedó fuera de alcance | Checklist |
 
 ## Qué no afirmar
 
 - Que las etiquetas están validadas por el equipo.
 - Que las latencias de la evaluación son de producción.
-- Que Sentry está probado contra un proyecto real.
-- Que hay reglas por facultad.
+- Que el servidor ya envía errores a Sentry: la prueba real fue con un proyecto de pruebas desde este equipo.

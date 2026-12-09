@@ -99,7 +99,7 @@ Todo se puede filtrar por fecha, prioridad y categoría y exportar en CSV. Cada 
 
 **Cifras de uso real:** [pendiente: piloto del 13 y 14/12]. Para el informe se toman del panel del servidor: llamadas medidas, tasa de éxito, latencia P50/P95 y respaldos por motivo.
 
-**Sentry:** configurado en la web, el worker y el bot, con limpieza de datos probada de forma simulada. [pendiente: prueba con un proyecto real de Sentry].
+**Sentry:** configurado en la web, el worker y el bot. El 08/12/2026 se probó con un proyecto real: se provocó un error en cada proceso con datos personales y claves inventados. Llegaron los 3 eventos con el tipo de error, el archivo, la línea y el proceso, y **ninguno de los datos inventados** (fuente: `prueba_observabilidad.md`, sección C).
 
 ## 7. Rendimiento
 

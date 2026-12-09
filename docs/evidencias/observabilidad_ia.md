@@ -56,7 +56,7 @@ Protección de datos: no se guardan claves, textos del ticket ni el mensaje de e
 | `test_c10_un_log_de_error_no_envia_su_mensaje_ni_sus_argumentos` | `logger.error` con el texto del ticket |
 | `test_c10_sentry_no_lleva_usuario_extra_ni_rastro` | `set_user`, `set_extra` y breadcrumbs con datos personales |
 
-Sí viajan el tipo de la excepción, el archivo, la línea y el código fuente alrededor del error (el código del repositorio, no datos). No se comprobó con un proyecto real de Sentry: no hay `SENTRY_DSN` en el entorno local. `python scripts/sentry/validar.py` recorre los tres procesos sin enviar nada y con `--enviar` hace la prueba real (`prueba_observabilidad.md`).
+Sí viajan el tipo de la excepción, el archivo, la línea y el código fuente alrededor del error (el código del repositorio, no datos). El 08/12/2026 se comprobó con un proyecto real de Sentry: llegaron los 3 eventos sin ningún señuelo (`prueba_observabilidad.md`, sección C). `python scripts/sentry/validar.py` recorre los tres procesos sin enviar nada y con `--enviar` hace la prueba real (`prueba_observabilidad.md`).
 
 ## Procedimiento de ejecución
 1. En `.env`: `CLASSIFIER_PROVIDER=gemini` y la clave de Gemini.
