@@ -3,7 +3,7 @@
 Generado por `python -m ml.evaluate` el 07/12/2026 15:22 (hora de Lima). Es una evaluación controlada: no son cifras de uso del sistema.
 
 - Datos: `ml/data/tickets_v2.csv` (sha256 `9e78cb0a9797`), 200 solicitudes evaluadas (filas 1 a 200 en el orden intercalado) y 193 comparadas: las que todos los clasificadores respondieron.
-- Las solicitudes son sintéticas y sus etiquetas se redactaron con ayuda de IA. Falta que el equipo las revise (`ml/data/revision_humana.csv`): hasta entonces las cifras son preliminares.
+- Las solicitudes son sintéticas y sus etiquetas se redactaron con ayuda de IA. **No tienen revisión humana**: el equipo la dejó fuera del alcance (08/12). Las cifras miden el acuerdo con esas etiquetas, no un acierto validado por expertos. La herramienta (`python -m ml.review_dataset`) queda para quien quiera hacerla.
 - Modelo de Gemini: `gemini-3.5-flash-lite`.
 
 ## Ejecución

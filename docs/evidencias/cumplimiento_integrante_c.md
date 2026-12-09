@@ -1,6 +1,6 @@
 # Cumplimiento del integrante C (Fabrizio · IA y monitoreo)
 
-Matriz de trazabilidad de las tareas C-1 a C-10 de la hoja de ruta V2 (`TRAZA_vFinal.md`, secciones 11.2, 12.4 y 13.3), verificada el 07/12/2026 sobre la rama `feature/cierre-integrante-c-fabrizio` (sale de `main` en `b2be34e`, que ya incluye los PR #18, #20, #21 y #22). C-7 y C-10 se actualizaron el 08/12 sobre `feature/reglas-facultad-fabrizio` (`rules_service`, PR #30) y `feature/reglas-pantalla-fabrizio` (pantalla y selector), con las migraciones 0005 a 0007 ya en `main`.
+Matriz de trazabilidad de las tareas C-1 a C-10 de la hoja de ruta V2 (`TRAZA_vFinal.md`, secciones 11.2, 12.4 y 13.3), verificada el 07/12/2026 sobre la rama `feature/cierre-integrante-c-fabrizio` (sale de `main` en `b2be34e`, que ya incluye los PR #18, #20, #21 y #22). C-7 y C-10 se actualizaron el 08/12 sobre `feature/reglas-facultad-fabrizio` (`rules_service`, PR #30) y `feature/reglas-pantalla-fabrizio` (pantalla y selector), con las migraciones 0005 a 0007 ya en `main`. **Revisada el 08/12 por la noche** sobre `feature/seguridad-calidad-final-fabrizio`, que sale de `main` en `51e1705` (con el PR #34 unido: pantalla de reglas, selector, ZAP y Sentry).
 
 Una tarea cuenta como **Cumplida** solo si su código está en `main` o en esta rama, tiene pruebas automáticas que pasan y la evidencia que pide la hoja de ruta existe. **Parcial** = hecho lo que no depende de otros, con algo pendiente. **Bloqueada** = no se puede hacer sin un trabajo de otro integrante.
 
@@ -14,7 +14,7 @@ Una tarea cuenta como **Cumplida** solo si su código está en `main` o en esta 
 | C-4 | CP-17 | `GET /api/dashboard/metrics` (solo ADMIN) con todas las cifras de la hoja de ruta, calculadas con consultas | `services/dashboard_service.py`, `repositories/dashboard_repository.py`, `api/dashboard.py` | `test_cp17_metricas_iguales_a_consulta_directa`, `test_dashboard.py` | `dashboard_monitoreo.md` | Cumplida | — |
 | C-5 | Panel | `/monitoreo` con tarjetas, Chart.js, alertas y actualización cada 30 s sin recargar | `templates/monitoreo*.html`, `static/js/monitoreo.js` | `test_dashboard.py`, `test_dashboard_filters.py`, `test_pages.py` | `dashboard_monitoreo.md` | Cumplida | — |
 | C-6 | RNF-02, RNF-05, CP-22 | Logs JSON con `ticket_code` y `correlation_id`, sin claves ni textos; prueba de seguridad → revisión | `core/logging.py` | `test_logging.py`, `test_worker_logs.py`, `test_cp22_seguridad_pide_revision_y_no_autoasigna` | `ia_v1.md` | Cumplida | — |
-| C-7 | CP-31 · reglas editables por facultad | `rules_service` (matriz y plazos por facultad, FISI por defecto, versión e historial, permisos) y prioridad de las clasificaciones según la facultad. Pantalla `/admin/reglas` con 403 para técnicos, solicitantes y admins de otra facultad | `services/rules_service.py`, `repositories/rules_repository.py`, `services/classification_service.py`, `api/rules.py`, `templates/admin/reglas.html` | `test_rules_service.py` (19), `test_rules_page.py` (23) | D-101, D-103, `docs/diseno/c7_reglas_por_facultad.md` | Cumplida | Que el SLA use los plazos por facultad es de Johan |
+| C-7 | CP-31 · reglas editables por facultad | `rules_service` (matriz y plazos por facultad, FISI por defecto, versión e historial, permisos) y prioridad de las clasificaciones según la facultad. Pantalla `/admin/reglas` con 403 para técnicos, solicitantes y admins de otra facultad | `services/rules_service.py`, `repositories/rules_repository.py`, `services/classification_service.py`, `api/rules.py`, `templates/admin/reglas.html` | `test_rules_service.py` (19), `test_rules_page.py` (28, con CSRF), `acceptance/test_multifacultad.py` (2) | D-101, D-103, D-106, `docs/diseno/c7_reglas_por_facultad.md` | Cumplida | El SLA usa los plazos de cada facultad desde el PR #35 de Johan (D-105), revisado por Fabrizio y unido el 08/12 (`f51b31f`) |
 | C-8 | Evaluación del clasificador | Dataset de 200, auditoría, evaluación reanudable con exactitud, precisión, recall, F1 macro y ponderado, matrices, errores por tipo, latencias P50/P95/P99 y tokens | `ml/data/tickets_v2.csv`, `ml/evaluate.py`, `ml/metrics.py`, `ml/audit_dataset.py`, `ml/review_dataset.py`, `ml/recalculate.py` | `test_evaluate.py`, `test_audit_dataset.py`, `test_review_dataset.py` | `modelo_v2.md` (Gemini 89,6 % de categoría frente a 52,8 % de reglas en 193 casos), `modelo_v2_validacion.md`, `evaluacion_gemini.md`, `auditoria_dataset.md`, `revision_etiquetas.md` | Cumplida | La revisión humana de etiquetas se deja fuera por decisión de Fabrizio (08/12): las métricas usan las etiquetas tal como se redactaron, con ayuda de IA, y el informe debe decirlo. La herramienta de revisión queda para quien quiera hacerla |
 | C-9 | Ejemplos del administrador | Hasta 5 correcciones (`CLASSIFICATION_VALIDATED`) recientes como ejemplos, sin datos personales; medido con ejemplos fuera de lo evaluado | `services/classification_service.py`, `integrations/gemini_provider.py`, `ml/data/ejemplos_v1.csv` | `test_gemini_examples.py` (3), `test_c9_los_ejemplos_no_estan_entre_lo_que_se_evalua`, `test_c9_las_instrucciones_v2_solo_cambian_las_categorias` | `modelo_v2_validacion.md` | Cumplida | — (medida: no mejora de forma medible; ver D-87) |
 | C-10 | RNF-02 · Sentry y panel por facultad | Sentry en web, worker y bot sin datos personales; panel con uso, respaldos, cuota, tasa de éxito y latencias de Gemini; selector de facultad del superadmin en página, API y CSV | `core/monitoring.py`, `main.py`, `workers/*.py`, `services/ai_metrics_service.py`, `scripts/sentry/validar.py`, `api/dashboard.py` | `test_monitoring.py`, `test_sentry_validation.py`, `test_ai_observability.py`, `test_c10_uso_respaldo_y_cuota_de_gemini`, `test_c10_un_trabajo_que_falla_se_avisa_a_sentry`, `test_dashboard_units.py` (7) | `observabilidad_ia.md`, `prueba_observabilidad.md` (sección C, Sentry real), `flujo_observabilidad/`, D-103 | Cumplida | Prueba real hecha el 08/12 con un proyecto de pruebas: 3 de 3 eventos, sin datos personales. Que el servidor tenga su propio DSN es de Johan |
@@ -32,21 +32,21 @@ Cada tarea vale lo mismo (1/10). Cumplida = 1; Parcial = 0,5; Bloqueada o no ini
 | C-10 | Cumplida | 1 |
 | **Total** | | **10 de 10 = 100 %** |
 
-Las diez tareas tienen evidencia. Quedan pasos del equipo que no son de C-1 a C-10: el piloto, D-89 y el `SENTRY_DSN` del servidor. El porcentaje cuenta las dos ramas de C-7 y C-10; no vale como «en `main`» hasta que se fusionen.
+Las diez tareas tienen evidencia. Quedan pasos del equipo que no son de C-1 a C-10: aprobar o no D-89, el `SENTRY_DSN` del servidor y la validación operativa (`validacion_operativa.md`). C-7 y C-10 están en `main` desde el PR #34. El piloto se descartó en el PR #35 de Johan (exposición en su lugar).
 
 ## Alcance de C-7
 
-La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la matriz y los plazos de cada facultad (con la FISI por defecto), y la clasificación usando esa matriz, con una versión que cambia en cada edición. La pantalla `/admin/reglas` está en `feature/reglas-pantalla-fabrizio` (D-103).
+La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la matriz y los plazos de cada facultad (con la FISI por defecto), y la clasificación usando esa matriz, con una versión que cambia en cada edición. La pantalla `/admin/reglas` está en `main` (PR #34, D-103) y desde D-106 exige token anti-CSRF.
 
 ## Otras verificaciones del cierre
 
 | Tema | Resultado | Evidencia |
 |---|---|---|
-| Pruebas | 821 aprobadas (con `main` en `1759c4c` integrado), 39 omitidas, 1 falla esperada (D-89); cobertura 97 %; `ruff check` y `ruff format --check` limpios | `pruebas_omitidas.md` |
-| Migraciones | Sube, baja y sube; `alembic check` sin diferencias; cabeza `0004` | `pruebas_omitidas.md` |
+| Pruebas | 1032 aprobadas, 44 omitidas (necesitan Docker), 1 falla esperada (D-89), 0 fallidas; cobertura de `backend` 97 %; `ruff check` y `ruff format --check` limpios (08/12, `feature/seguridad-calidad-final-fabrizio` sobre `main` en `f51b31f`) | `pruebas_omitidas.md` |
+| Migraciones | En una base vacía: sube, baja hasta el inicio y sube; `alembic check` sin diferencias; cabeza `0007`. Esta rama no agrega migraciones | — |
 | Flujo de observabilidad | 7 de 7 comprobaciones, local, con 1 pedido real a Gemini | `flujo_observabilidad/resumen.md` |
 | Memoria en las pruebas de carga | Corregida y repetible: mediana 125 MB; pico 446 MB por argon2 | `rendimiento_panel.md` |
-| Seguridad del respaldo (D-89) | Reproducida y comparada; **sin implementar**, espera al equipo | `docs/propuestas/d89_respaldo_con_revision.md` |
+| Seguridad del respaldo (D-89) | Reproducida y comparada; preparada detrás de `FALLBACK_REQUIRES_REVIEW`, **apagada**: RN-04 no cambia hasta que el equipo apruebe | `docs/propuestas/d89_respaldo_con_revision.md`, `test_security_fallback.py` |
 | Piloto | Checklist, plantillas y cálculo listos; **sin ejecutar** | `docs/piloto/` |
 
 ## Checklist final
@@ -67,20 +67,22 @@ La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la ma
 
 ### Código pendiente, ya sin bloqueos
 - [x] `rules_service` y prioridad por facultad
-- [x] Pantalla `/admin/reglas` con CP-31 (en rama, falta unir)
-- [x] Selector de facultad del superadmin en el panel (en rama, falta unir)
+- [x] Pantalla `/admin/reglas` con CP-31 (PR #34, en `main`)
+- [x] Selector de facultad del superadmin en el panel (PR #34, en `main`)
 
 ### Con Johan
-- [ ] Prueba de observabilidad en el servidor (propuesta: 10/12)
+- [ ] Validación operativa en el servidor (`validacion_operativa.md`, pasos 1 a 9)
 - [ ] `SENTRY_DSN` en el servidor
-- [ ] Conectar el SLA a `rules_service` (Johan, después del PR #30)
-- [ ] Correr las 6 pruebas de copias con Docker sobre la versión final
+- [x] PR #35 (SLA por facultad, D-105): revisado y unido el 08/12 (`f51b31f`)
+- [ ] Correr las 44 pruebas que necesitan Docker sobre la versión final
 
 ### Hoja de ruta fuera de C-1 a C-10
 - [x] Escaneo base de OWASP ZAP en el servidor (08/12): 0 altas, 2 medias (CSRF ya conocido en D-07 y falta de CSP), 3 informativas. Solo páginas públicas (`zap/README.md`)
+- [x] ZAP con sesión de los 4 roles y escaneo activo, **solo en una copia local** (08/12): 0 altas confirmadas (2 falsos positivos verificados), CSRF y CSP como medias, y la cookie de sesión que sigue valiendo tras salir como baja. Control de acceso: 39 de 39 (`zap/autenticado.md`)
+- [ ] CSRF en el resto de formularios y CSP (Omar y Johan, `docs/propuestas/seguridad_csrf_csp.md`)
 - [ ] Locust con 100 usuarios en el servidor. Hay Locust local (`carga.md`)
 - [ ] Informe (marco teórico, IA, métricas, SUS), presentación y README (15 y 16/12)
 
 ### Presencial
-- [ ] Piloto con 5 a 8 personas (13 y 14/12)
+- [ ] ~~Piloto con 5 a 8 personas~~: descartado por el equipo (D-104): el sistema se muestra en la exposición
 - [ ] Ensayo y demo (16 y 17/12)
