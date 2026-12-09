@@ -1,0 +1,874 @@
+/* ==========================================================================
+   TRAZA: pages.css
+   Estilos que solo usa una página. Cada bloque indica su plantilla.
+   ========================================================================== */
+
+/* ==========================================================================
+   Inicio de sesión (login.html)
+   Desde 992 px: a la izquierda el panel azul con el borde derecho curvo y tres
+   esferas; a la derecha el formulario sobre blanco. En el celular el panel azul
+   queda arriba, más bajo, con el borde inferior curvo, y el formulario debajo.
+   ========================================================================== */
+.auth {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;  /* las esferas salen de su columna: sin esto aparece desplazamiento lateral */
+  background: var(--tz-surface);
+}
+
+@media (min-width: 62em) {
+  .auth {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  }
+}
+
+.auth-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem var(--tz-page-pad) 3rem;
+  overflow: hidden;
+  background: var(--tz-panel);
+  color: #fff;
+  /* Borde inferior curvo: el panel es el pedazo de un círculo muy grande */
+  border-radius: 0 0 50% 50% / 0 0 2.5rem 2.5rem;
+}
+
+@media (min-width: 62em) {
+  .auth-brand {
+    padding: 2.75rem clamp(4rem, 9vw, 9rem) 2.75rem clamp(2.5rem, 5vw, 5.5rem);
+    overflow: visible;  /* la esfera del medio cruza al lado blanco */
+    /* Borde derecho curvo, como en la referencia */
+    border-radius: 0 14% 14% 0 / 0 50% 50% 0;
+  }
+}
+
+/* El texto va por encima de las esferas */
+.auth-brand > :not(.auth-orb) {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-brand .brand,
+.auth-brand .brand:hover { color: #fff; }
+
+/* Esferas: la luz llega desde arriba a la izquierda, como en la referencia */
+.auth-orb {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tz-orb);
+  box-shadow: 0 1.5rem 3rem rgba(4, 30, 80, 0.3);
+  pointer-events: none;
+}
+
+/* En el celular solo asoma una, arriba a la derecha */
+.auth-orb--a {
+  width: 8rem;
+  top: -2.5rem;
+  right: -2.5rem;
+}
+
+.auth-orb--b,
+.auth-orb--c { display: none; }
+
+@media (min-width: 62em) {
+  /* La del medio: en el borde curvo, cruza al lado blanco */
+  .auth-orb--a {
+    top: auto;
+    right: calc(-1 * clamp(2rem, 3.5vw, 3.75rem));
+    bottom: 13%;
+    width: clamp(9rem, 15vw, 16rem);
+  }
+
+  /* La de abajo a la izquierda, cortada por el borde de la pantalla */
+  .auth-orb--b {
+    display: block;
+    left: -9%;
+    bottom: -18%;
+    width: clamp(13rem, 24vw, 24rem);
+    filter: brightness(0.9);
+  }
+
+  /* La de la esquina del lado blanco */
+  .auth-orb--c {
+    display: block;
+    right: -3.5rem;
+    bottom: -3.5rem;
+    width: clamp(7rem, 10vw, 11rem);
+  }
+}
+
+.auth-pitch { max-width: 32rem; }
+
+/* En escritorio la bienvenida queda centrada en el alto del panel; abajo
+   solo está la esfera, sin texto encima que pierda contraste */
+@media (min-width: 62em) {
+  .auth-pitch { margin-block: auto; }
+}
+
+/* «Bienvenido»: la palabra grande de la portada */
+.auth-welcome {
+  margin: 0;
+  font-size: clamp(2rem, 1.1rem + 3.4vw, 4rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.auth-tagline {
+  margin: 0.85rem 0 0;
+  font-size: clamp(0.875rem, 0.75rem + 0.6vw, 1.25rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.auth-lead {
+  margin: 1.25rem 0 0;
+  max-width: 40ch;
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.75;
+}
+
+@media (max-width: 35.99em) {
+  .auth-lead { display: none; }
+}
+
+.auth-foot {
+  margin: 2.25rem 0 0;
+  font-size: var(--tz-text-sm);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+@media (max-width: 61.99em) {
+  .auth-foot { display: none; }
+}
+
+/* Columna del formulario */
+.auth-form {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 2.25rem var(--tz-page-pad) 3rem;
+}
+
+@media (min-width: 62em) {
+  .auth-form { align-items: center; padding: 3rem clamp(2rem, 5vw, 5rem); }
+}
+
+.auth-card {
+  position: relative;
+  z-index: 1;  /* por encima de la esfera que cruza desde el panel azul */
+  width: 100%;
+  max-width: 25rem;
+}
+
+.auth-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.auth-intro {
+  margin: 0.4rem 0 2rem;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+/* Campos más altos, como en la referencia */
+.auth .form-control { padding-top: 0.85rem; padding-bottom: 0.85rem; }
+
+/* «Entrar con Google»: contorno azul marino, como el botón secundario de la referencia */
+.auth .btn-outline-secondary {
+  --bs-btn-color: var(--tz-navy);
+  --bs-btn-border-color: var(--tz-navy);
+  --bs-btn-hover-color: var(--tz-navy);
+  --bs-btn-hover-bg: var(--tz-accent-soft);
+  --bs-btn-hover-border-color: var(--tz-navy);
+  --bs-btn-active-color: var(--tz-navy);
+  --bs-btn-active-bg: #dceafd;
+  --bs-btn-active-border-color: var(--tz-navy);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--tz-line-strong);
+}
+
+.auth-note {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+.auth-field { margin-bottom: 1rem; }
+.auth-field--last { margin-bottom: 1.5rem; }
+
+/* --------------------------------------------------------------------------
+   Pantallas grandes. En un monitor de 27" el formulario de 25rem quedaba
+   perdido en media pantalla. Desde 992 px el login usa su propia escala,
+   --auth-scale, que crece con el ancho: 16 px a 1440, unos 19 px a 1920 y
+   unos 24 px a 2560. Todo lo de abajo va en em, así campos, botones, textos
+   y marca crecen juntos y mantienen la proporción. En el celular no cambia nada.
+   -------------------------------------------------------------------------- */
+@media (min-width: 62em) {
+  .auth { --auth-scale: clamp(1rem, 0.3rem + 0.72vw, 1.45rem); }
+
+  /* Panel azul: más aire a la izquierda en pantallas anchas, para que la
+     bienvenida no quede pegada al borde */
+  .auth-brand {
+    font-size: var(--auth-scale);
+    padding: 2.75em clamp(4rem, 9vw, 10rem) 2.75em clamp(2.5rem, 6.5vw, 11rem);
+  }
+
+  .auth-brand .brand { gap: 0.75em; }
+  .auth-brand .brand-logo { width: 2.5em; height: 2.5em; }
+  .auth-brand .brand-name { font-size: 1.375em; }
+
+  .auth-pitch { max-width: 34em; }
+  .auth-welcome { font-size: clamp(3rem, 1.2rem + 3.6vw, 6rem); }
+  .auth-tagline { margin-top: 0.75em; font-size: 1.2em; }
+  .auth-lead { margin-top: 1.25em; font-size: 1em; max-width: 36ch; }
+  .auth-foot { margin-top: 2.25em; font-size: 0.8125em; }
+
+  /* Formulario */
+  .auth-card { max-width: 26em; font-size: var(--auth-scale); }
+  .auth-title { font-size: 2.4em; }
+  .auth-intro { margin: 0.5em 0 2.25em; font-size: 0.9375em; }
+
+  .auth-field { margin-bottom: 1.1em; }
+  .auth-field--last { margin-bottom: 1.6em; }
+
+  .auth .form-control { font-size: 1em; padding: 0.95em 1.1em; }
+  .auth .field-icon > .form-control { padding-left: 3.1em; }
+  .auth .field-icon:has(.field-toggle:not([hidden])) > .form-control { padding-right: 6.5em; }
+  .auth .field-icon > .bi { left: 1em; font-size: 1.1em; }
+  .auth .field-toggle { right: 0.6em; padding: 0.45em 0.8em; font-size: 0.75em; }
+
+  .auth .btn-lg {
+    --bs-btn-font-size: 1.0625em;
+    --bs-btn-padding-y: 0.85em;
+    --bs-btn-padding-x: 1.4em;
+  }
+
+  .auth-divider { margin: 1.4em 0; font-size: 0.875em; }
+  .auth-note { margin-top: 0.85em; font-size: 0.875em; }
+}
+
+/* ==========================================================================
+   Detalle del ticket (tickets/detail.html)
+   Desde 1200 px: dos columnas, el contenido y un panel gris con los datos y
+   los formularios. Con menos ancho todo va en una columna y se reordena:
+   primero lo que hay que hacer, luego el problema, las fotos, los datos del
+   panel lateral y al final la bitácora.
+   ========================================================================== */
+.ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.75rem;
+}
+
+.ticket-head .page-heading { flex: 1 1 20rem; }
+
+.ticket-code {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-accent);
+}
+
+.ticket-trace {
+  padding: 0.25rem 0 2rem;
+  margin-bottom: 2.25rem;
+  border-bottom: 1px solid var(--tz-line);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+}
+
+/* Hasta 1200 px las dos columnas «desaparecen» y sus bloques se ordenan con
+   order. Con menos ancho la columna principal quedaba casi tan angosta como
+   la lateral (345 px contra 320 px a 1024 px). */
+.detail-main,
+.detail-side { display: contents; }
+
+.slot-action { order: 1; }
+.slot-info { order: 2; }
+.slot-photos { order: 3; }
+.slot-side { order: 4; }
+.slot-log { order: 5; }
+
+@media (min-width: 75em) {
+  .detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    gap: 2.75rem;
+    align-items: start;
+  }
+
+  .detail-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2.75rem;
+    min-width: 0;
+  }
+
+  /* Panel lateral: el único fondo gris de la página; sus secciones se separan con líneas */
+  .detail-side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0.25rem 1.5rem;
+    border-radius: var(--tz-radius-lg);
+    background: var(--tz-soft);
+  }
+
+  .detail-side > .surface { padding: 1.4rem 0; }
+  .detail-side > .surface + .surface { border-top: 1px solid var(--tz-line); }
+
+  /* Gris sobre gris no se ve: en el panel los campos van en blanco */
+  .detail-side .form-control,
+  .detail-side .form-select { background-color: var(--tz-surface); }
+}
+
+@media (min-width: 87.5em) {
+  .detail { grid-template-columns: minmax(0, 1fr) 24rem; }
+}
+
+/* Bloques de texto del ticket: rótulo pequeño y contenido */
+.ticket-field + .ticket-field { margin-top: 1.25rem; }
+
+.ticket-field-label {
+  margin: 0 0 0.3rem;
+  font-size: var(--tz-text-sm);
+  font-weight: 500;
+  color: var(--tz-ink-muted);
+}
+
+/* Tope de unos 75 caracteres por línea: en pantallas anchas el texto largo
+   se vuelve difícil de seguir de un extremo al otro */
+.ticket-field-value { margin: 0; max-width: 75ch; }
+
+/* La solución propuesta se destaca: es lo que el solicitante debe revisar */
+.ticket-solution {
+  max-width: none;  /* el recuadro ocupa todo el ancho de la sección */
+  padding: 0.9rem 1.1rem;
+  border-left: 3px solid var(--tz-accent);
+  border-radius: 0 var(--tz-radius) var(--tz-radius) 0;
+  background: var(--tz-soft);
+}
+
+/* Confirmación: la acción que cierra el ciclo (solo el solicitante). Es la
+   única caja de la página, en azul suave, para que no pase desapercibida. */
+.confirm-card {
+  padding: 1.5rem;
+  border-radius: var(--tz-radius-lg);
+  background: var(--tz-accent-soft);
+}
+
+.confirm-card .surface-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.confirm-card .ticket-solution { background: var(--tz-surface); }
+
+.confirm-question {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+@media (max-width: 35.99em) {
+  .confirm-actions > .btn { flex: 1 1 100%; }
+}
+
+/* Clasificación que espera revisión humana (seguridad o respaldo por reglas) */
+.surface--attention .surface-title { color: var(--tz-amber-fg); }
+
+/* Cierre excepcional: acción rara y delicada, apartada al final del panel */
+.surface--danger .surface-title { color: var(--tz-red-fg); }
+
+/* Formularios compactos del panel lateral */
+.side-form .form-label { margin-bottom: 0.3rem; }
+.side-form .form-select,
+.side-form .form-control { margin-bottom: 0.85rem; }
+
+.classification-note {
+  margin: 1rem 0 0;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Lista de tickets del solicitante (tickets/list.html): aviso de confirmación
+   ========================================================================== */
+.waiting-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* ==========================================================================
+   Bandeja del administrador (admin/bandeja.html): asignación rápida en la fila
+   ========================================================================== */
+.assign-row > td { background: var(--tz-soft); }
+
+.assign-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.assign-field { flex: 1 1 12rem; min-width: 0; }
+.assign-field--grow { flex: 3 1 16rem; }
+.assign-form .form-label { margin-bottom: 0.3rem; }
+
+/* La fila gris lleva campos blancos: gris sobre gris no se vería */
+.assign-form .form-control,
+.assign-form .form-select { background-color: var(--tz-surface); }
+
+@media (max-width: 35.99em) {
+  .assign-form > .btn { width: 100%; }
+}
+
+/* ==========================================================================
+   Avisos por Telegram (telegram.html)
+   Tarjeta del QR al estilo de Telegram: fondo azul, tarjeta blanca y el avión arriba.
+   ========================================================================== */
+.tg-stage {
+  display: flex;
+  justify-content: center;
+  padding: 3.5rem 1rem 1.75rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, #37aee2 0%, #1e96c8 100%);
+}
+
+.tg-card {
+  position: relative;
+  width: min(300px, 100%);
+  padding: 3.25rem 1.5rem 1.25rem;
+  border-radius: 1.75rem;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+.tg-avatar {
+  position: absolute;
+  top: -2.6rem;
+  left: 50%;
+  width: 5.2rem;
+  height: 5.2rem;
+  padding: 0.55rem;
+  border-radius: 50%;
+  background: #fff;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.tg-avatar svg { display: block; width: 100%; height: 100%; }
+
+.tg-qr { position: relative; }
+.tg-qr > svg:first-child { display: block; width: 100%; height: auto; }
+
+.tg-qr-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22%;
+  aspect-ratio: 1;
+  padding: 4%;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+
+.tg-qr-logo svg { display: block; width: 100%; height: 100%; }
+
+.tg-handle {
+  margin: 1rem 0 0;
+  color: #1d93d2;
+  font-size: 1.15rem;
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.link-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 1.25rem;
+}
+
+/* ==========================================================================
+   Simulador de WhatsApp (simulator.html), solo en desarrollo
+   El chat sí va en un recuadro: imita la ventana de la aplicación.
+   ========================================================================== */
+.chat {
+  max-width: 42rem;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--tz-line);
+  border-radius: var(--tz-radius-lg);
+}
+
+.chat-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.85rem 1.25rem;
+  background: #e7f6ec;
+  border-bottom: 1px solid var(--tz-line);
+}
+
+.chat-phone {
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: #efeae2;
+}
+
+.chat-bubble {
+  max-width: min(90%, 34rem);
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.65rem;
+  background: #fff;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+  overflow-wrap: anywhere;
+}
+
+.chat-bubble-pending {
+  opacity: 0.65;
+  border: 1px dashed var(--tz-line-strong);
+}
+
+.chat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  margin-bottom: 0.25rem;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+.chat-status {
+  margin-top: 0.25rem;
+  text-align: right;
+  font-size: var(--tz-text-xs);
+  color: var(--tz-ink-muted);
+}
+
+/* ==========================================================================
+   QR de las aulas (admin/aulas_imprimir.html)
+   Cada QR es una tarjeta con borde: se imprime y se recorta para pegarla en el aula.
+   ========================================================================== */
+.qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+.qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.5rem 1.25rem;
+  border: 1px solid var(--tz-line);
+  border-radius: var(--tz-radius-lg);
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.qr-card svg { width: 100%; max-width: 220px; height: auto; margin: 0.75rem 0; }
+
+.qr-unit { margin: 0; font-size: var(--tz-text-sm); color: var(--tz-ink-muted); }
+.qr-room { margin: 0; font-size: var(--tz-text-lg); font-weight: 600; }
+.qr-call { margin: 0; font-weight: 600; }
+.qr-url { margin: 0; font-size: var(--tz-text-xs); color: var(--tz-ink-muted); word-break: break-all; }
+
+@media print {
+  .qr-grid { grid-template-columns: repeat(3, 1fr); gap: 8mm; }
+  .qr-card { border: 1px solid #000 !important; box-shadow: none !important; }
+}
+
+/* ==========================================================================
+   Aulas (admin/aulas.html)
+   ========================================================================== */
+.rename-form {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 14rem;
+}
+
+/* ==========================================================================
+   Reglas de prioridad (admin/reglas.html)
+   ========================================================================== */
+.rules-matrix .form-select { min-width: 6.25rem; } /* cabe «Crítica» con la flecha */
+
+/* Menos aire a los lados: así la matriz cabe junto a los plazos desde 1280 px */
+.rules-matrix > thead > tr > th,
+.rules-matrix > tbody > tr > th,
+.rules-matrix > tbody > tr > td {
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+
+.rules-matrix > tbody > tr > th { font-weight: 500; white-space: nowrap; }
+
+/* Cada celda marca a la izquierda la prioridad elegida, de menos a más intensa;
+   la crítica en rojo, como en las barras de prioridad */
+.rules-matrix .form-select:has(option[value="BAJA"]:checked) { box-shadow: inset 3px 0 0 var(--tz-ink-faint); }
+.rules-matrix .form-select:has(option[value="MEDIA"]:checked) { box-shadow: inset 3px 0 0 var(--tz-blue-300); }
+.rules-matrix .form-select:has(option[value="ALTA"]:checked) { box-shadow: inset 3px 0 0 var(--tz-navy); }
+.rules-matrix .form-select:has(option[value="CRITICA"]:checked) { box-shadow: inset 3px 0 0 var(--tz-red); }
+
+/* En el celular la matriz pasa a un bloque por impacto, con sus tres
+   selectores rotulados: así no hay que desplazar la tabla a los lados */
+@media (max-width: 47.99em) {
+  .rules-matrix > thead { display: none; }
+
+  .rules-matrix,
+  .rules-matrix > tbody { display: block; }
+
+  .rules-matrix > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+    gap: 0.5rem 0.75rem;
+    padding: 1rem 0.75rem;
+    border-bottom: 1px solid var(--tz-line);
+  }
+
+  .rules-matrix > tbody > tr:last-child { border-bottom: 0; }
+
+  .rules-matrix > tbody > tr > th,
+  .rules-matrix > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .rules-matrix > tbody > tr > th { grid-column: 1 / -1; }
+
+  .rules-matrix > tbody > tr > td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: var(--tz-text-xs);
+    color: var(--tz-ink-muted);
+  }
+
+  .rules-matrix .form-select { min-width: 0; }
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--tz-line);
+  font-size: var(--tz-text-sm);
+}
+
+.history-item:first-child { padding-top: 0; }
+.history-item:last-child { border-bottom: 0; }
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  margin-bottom: 0.25rem;
+}
+
+.version-chip {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--tz-accent-soft);
+  color: var(--tz-accent-hover);
+  font-size: var(--tz-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Monitoreo (monitoreo.html y monitoreo_panel.html)
+   ========================================================================== */
+.monitor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 2rem;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+/* Entre la fila de cifras y la de porcentajes, una línea fina */
+.kpis + .kpis {
+  margin-top: 1.75rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--tz-line);
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 2.75rem 2.5rem;
+}
+
+.chart-box {
+  position: relative;
+  height: 14rem;
+}
+
+@media (min-width: 120em) {
+  .chart-box { height: 17rem; }
+}
+
+.chart-key {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  border-radius: 50%;
+}
+
+.key-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: var(--tz-text-sm);
+}
+
+.key-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.key-list li > :last-child { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Lista de valores (uso y rendimiento de Gemini) */
+.value-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.value-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--tz-line);
+  font-size: var(--tz-text-sm);
+}
+
+.value-list li:first-child { padding-top: 0; }
+.value-list li:last-child { border-bottom: 0; }
+.value-list li > :last-child { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.alert-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--tz-line);
+}
+
+.alert-list li:first-child { padding-top: 0; }
+.alert-list li:last-child { border-bottom: 0; }
+
+.count-chip {
+  min-width: 1.85rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--tz-red-soft);
+  color: var(--tz-red-fg);
+  font-size: var(--tz-text-sm);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Página de error (error.html)
+   ========================================================================== */
+.error-box {
+  text-align: center;
+}
+
+.error-box .empty-icon {
+  margin-inline: auto;
+  background: var(--tz-amber-soft);
+  color: var(--tz-amber-fg);
+}
+
+.error-box--denied .empty-icon {
+  background: var(--tz-red-soft);
+  color: var(--tz-red-fg);
+}

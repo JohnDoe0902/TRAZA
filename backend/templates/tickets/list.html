@@ -1,98 +1,128 @@
 {% extends "base.html" %}
+{% import "components/ui.html" as ui %}
 {% block title %}Tickets{% endblock %}
+
+{#
+  Lista de tickets según el rol: el solicitante ve los suyos, el técnico los asignados
+  y el administrador los de su facultad (o todos, el superadmin). En el celular cada
+  fila se muestra como tarjeta (clase table-cards).
+#}
 {% block content %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-  <div>
-    <h1 class="h3 mb-0">
-      {% if user.role == Role.REQUESTER %}Mis solicitudes{% elif user.role == Role.TECHNICIAN %}Tickets asignados{% elif user.role == Role.ADMIN %}Tickets de tu facultad{% else %}Todos los tickets{% endif %}
-    </h1>
-  </div>
-  <div class="d-flex gap-2">
-    <form method="get" action="/tickets" class="d-flex gap-2">
-      <select name="estado" class="form-select form-select-sm" aria-label="Filtrar por estado"
-              onchange="this.form.submit()">
+{% if user.role == Role.REQUESTER %}
+  {% set heading = "Mis solicitudes" %}
+{% elif user.role == Role.TECHNICIAN %}
+  {% set heading = "Tickets asignados" %}
+{% elif user.role == Role.ADMIN %}
+  {% set heading = "Tickets de tu facultad" %}
+{% else %}
+  {% set heading = "Todos los tickets" %}
+{% endif %}
+{% set filtered = status_filter or priority_filter or review_filter %}
+
+{% call ui.page_header(heading) %}
+  {% if user.role == Role.REQUESTER %}
+  <a href="/tickets/nuevo" class="btn btn-primary">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>Nueva solicitud
+  </a>
+  {% endif %}
+{% endcall %}
+
+{# El solicitante ve primero lo que espera su respuesta: sin ella el ticket no se cierra #}
+{% if user.role == Role.REQUESTER %}
+{% set waiting = tickets | selectattr("status", "equalto", "PENDIENTE_CONFIRMACION") | list %}
+{% if waiting %}
+{% call ui.notice("warning") %}
+<div class="waiting-note">
+  <span>
+    {% if waiting | length == 1 %}Una solicitud espera tu respuesta.{% else %}{{ waiting | length }} solicitudes esperan tu respuesta.{% endif %}
+    Revisa la solución propuesta y confirma si el problema quedó resuelto.
+  </span>
+  <a class="btn btn-sm btn-warning" href="/tickets/{{ waiting[0].public_code }}">Revisar {{ waiting[0].public_code }}</a>
+</div>
+{% endcall %}
+{% endif %}
+{% endif %}
+
+<section class="surface surface--flush" aria-label="{{ heading }}">
+  <div class="surface-header">
+    <p class="surface-hint m-0">
+      {{ tickets | length }} ticket{{ "s" if tickets | length != 1 }}{% if filtered %} con los filtros elegidos{% endif %}
+    </p>
+    <form method="get" action="/tickets" class="toolbar">
+      <select name="estado" class="form-select form-select-sm" aria-label="Filtrar por estado" data-autosubmit>
         <option value="">Todos los estados</option>
         {% for value, label in STATUS_LABELS.items() %}
         <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
-      <select name="prioridad" class="form-select form-select-sm" aria-label="Filtrar por prioridad"
-              onchange="this.form.submit()">
+      <select name="prioridad" class="form-select form-select-sm" aria-label="Filtrar por prioridad" data-autosubmit>
         <option value="">Todas las prioridades</option>
         {% for value, label in PRIORITY_LABELS.items() %}
         <option value="{{ value }}" {% if priority_filter == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
       {% if is_admin(user) %}
-      <div class="form-check form-check-inline text-nowrap small align-self-center mb-0">
+      <div class="form-check text-nowrap small mb-0">
         <input class="form-check-input" type="checkbox" id="revision" name="revision" value="1"
-               {% if review_filter %}checked{% endif %} onchange="this.form.submit()">
+               {% if review_filter %}checked{% endif %} data-autosubmit>
         <label class="form-check-label" for="revision">Requiere revisión</label>
       </div>
       {% endif %}
       <noscript><button class="btn btn-sm btn-outline-secondary">Filtrar</button></noscript>
     </form>
-    {% if user.role == Role.REQUESTER %}
-    <a href="/tickets/nuevo" class="btn btn-primary btn-sm text-nowrap">Nueva solicitud</a>
-    {% endif %}
   </div>
-</div>
 
-{% if tickets %}
-<div class="card shadow-sm">
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light">
+  {# Misma forma que la bandeja: la fecha va debajo del código para que la tabla
+     quepa en una tablet o una laptop pequeña sin desplazarse a los lados #}
+  {% if tickets %}
+  <div class="table-responsive table-frame">
+    <table class="table table-hover align-middle table-cards table-dense">
+      <thead>
         <tr>
-          <th scope="col">Código</th>
-          <th scope="col">Título</th>
+          <th scope="col">Ticket</th>
+          <th scope="col" class="col-grow">Título</th>
           <th scope="col">Estado</th>
           <th scope="col">Prioridad</th>
           {% if user.role != Role.TECHNICIAN %}<th scope="col">Técnico</th>{% endif %}
-          <th scope="col" class="text-nowrap">Registrado</th>
         </tr>
       </thead>
       <tbody>
         {% for ticket in tickets %}
         <tr>
-          <td class="font-monospace text-nowrap">
-            <a href="/tickets/{{ ticket.public_code }}">{{ ticket.public_code }}</a>
+          <td class="c-code">
+            <a class="code-ref row-link" href="/tickets/{{ ticket.public_code }}">{{ ticket.public_code }}</a>
+            <span class="cell-sub tabular"><span class="visually-hidden">Registrado el </span>{{ ticket.created_at | local_datetime }}</span>
           </td>
-          <td>
+          <td class="c-title">
             {{ ticket.title }}
-            {% if ticket.review_required %}<span class="badge text-bg-warning ms-1">Revisión</span>{% endif %}
+            {% if ticket.review_required %}<span class="flags"><span class="flag tone-blue">Revisión</span></span>{% endif %}
           </td>
-          <td><span class="badge {{ STATUS_BADGES[ticket.status] }}">{{ ticket.status | status_label }}</span></td>
-          <td>
-            {% if ticket.priority %}
-            <span class="badge {{ PRIORITY_BADGES[ticket.priority] }}">{{ ticket.priority | priority_label }}</span>
-            {% else %}
-            <span class="text-body-secondary small">Por clasificar</span>
-            {% endif %}
-          </td>
+          <td class="c-status">{{ ui.status_tag(ticket.status) }}</td>
+          <td data-label="Prioridad">{{ ui.priority_tag(ticket.priority) }}</td>
           {% if user.role != Role.TECHNICIAN %}
-          <td class="small">{{ ticket.assigned_technician.full_name if ticket.assigned_technician else "—" }}</td>
+            {% if ticket.assigned_technician %}
+          <td data-label="Técnico" class="text-nowrap">{{ ticket.assigned_technician.full_name }}</td>
+            {% else %}
+          <td data-label="Técnico" class="text-nowrap text-muted-ink">Sin asignar</td>
+            {% endif %}
           {% endif %}
-          <td class="text-nowrap small">{{ ticket.created_at | local_datetime }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-</div>
-{% else %}
-<div class="card shadow-sm">
-  <div class="card-body text-center text-body-secondary py-5">
-    {% if status_filter or priority_filter or review_filter %}
-    No hay tickets con esos filtros.
-    {% elif user.role == Role.REQUESTER %}
-    Aún no registraste solicitudes.
-    {% elif user.role == Role.TECHNICIAN %}
-    No tienes tickets asignados.
-    {% else %}
-    No hay tickets registrados.
-    {% endif %}
-  </div>
-</div>
-{% endif %}
+  {% elif filtered %}
+  {% call ui.empty_state("funnel", "No hay tickets con esos filtros.", "Prueba con otro estado o prioridad.") %}
+    <a href="/tickets" class="btn btn-outline-secondary btn-sm">Quitar filtros</a>
+  {% endcall %}
+  {% elif user.role == Role.REQUESTER %}
+  {% call ui.empty_state("inbox", "Aún no registraste solicitudes.", "Cuando algo falle en un aula, laboratorio u oficina, regístralo aquí y sigue su atención.") %}
+    <a href="/tickets/nuevo" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nueva solicitud</a>
+  {% endcall %}
+  {% elif user.role == Role.TECHNICIAN %}
+  {{ ui.empty_state("inbox", "No tienes tickets asignados.", "Cuando te asignen uno, aparecerá aquí.") }}
+  {% else %}
+  {{ ui.empty_state("inbox", "No hay tickets registrados.") }}
+  {% endif %}
+</section>
 {% endblock %}

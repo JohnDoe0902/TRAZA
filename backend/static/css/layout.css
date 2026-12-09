@@ -1,0 +1,498 @@
+/* ==========================================================================
+   TRAZA: layout.css
+   Armazón de la aplicación: menú lateral, barra superior del celular, página,
+   encabezado de página y secciones. Pensado de 320 px (celular) a 2560 px (27").
+
+   El menú lateral es el panel azul de la portada (degradado y una esfera);
+   el contenido va sobre blanco, sin tarjetas: lo ordenan el espacio y los títulos.
+
+   Puntos de quiebre (los mismos de Bootstrap):
+     < 576 px   celular           576 px  celular grande
+     768 px     tableta           992 px  laptop: aparece el menú fijo
+     1400 px    escritorio        1920 px pantalla grande (ver base.css)
+   ========================================================================== */
+
+/* Margen lateral de la página: crece con la pantalla */
+@media (min-width: 36em) { :root { --tz-page-pad: 1.5rem; } }
+@media (min-width: 62em) { :root { --tz-page-pad: 2.5rem; } }
+@media (min-width: 87.5em) { :root { --tz-page-pad: 3rem; } }
+
+/* --------------------------------------------------------------------------
+   Armazón: menú a la izquierda y contenido a la derecha (desde 992 px)
+   -------------------------------------------------------------------------- */
+.app { min-height: 100vh; }
+
+.app-main {
+  min-width: 0;  /* deja que las tablas anchas se desplacen en vez de romper la grilla */
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 62em) {
+  .app {
+    display: grid;
+    grid-template-columns: var(--tz-sidebar-w) minmax(0, 1fr);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Menú lateral: el panel azul de la portada
+   En celular y tableta es un panel deslizable (offcanvas-lg de Bootstrap);
+   desde 992 px queda fijo y acompaña el desplazamiento de la página.
+   -------------------------------------------------------------------------- */
+.sidebar-panel {
+  --bs-offcanvas-width: min(18rem, 86vw);
+  --bs-offcanvas-bg: var(--tz-blue-600);
+  --bs-offcanvas-color: #fff;
+  overflow: hidden;           /* recorta la esfera que asoma por el borde */
+  background: var(--tz-panel);
+  color: #fff;
+}
+
+@media (min-width: 62em) {
+  .sidebar { background: var(--tz-blue-700); }
+
+  .sidebar-panel {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+}
+
+/* Esfera decorativa: asoma por el borde derecho, como en la portada. Más
+   tenue que allá: aquí acompaña al menú, no compite con él */
+.sidebar-orb {
+  position: absolute;
+  right: -4.75rem;
+  bottom: 22%;
+  width: 9rem;
+  height: 9rem;
+  border-radius: 50%;
+  background: var(--tz-orb);
+  box-shadow: 0 1rem 2rem rgba(4, 30, 80, 0.3);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* El contenido del menú va por encima de la esfera */
+.sidebar-header,
+.sidebar .sidebar-body {
+  position: relative;
+  z-index: 1;
+}
+
+.sidebar-header {
+  padding: 1rem 1rem 0.5rem 1.25rem;
+}
+
+/* Foco del teclado en blanco: el azul no se vería sobre el panel */
+.sidebar :focus-visible { outline-color: #fff; }
+
+/* Bootstrap deja el cuerpo del offcanvas sin relleno en escritorio: aquí se ordena en columna */
+.sidebar .sidebar-body {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: 1.5rem;
+  padding: 0.5rem 1rem 1.25rem;
+  overflow-y: auto;
+}
+
+@media (min-width: 62em) {
+  .sidebar .sidebar-body {
+    height: 100%;
+    padding: 1.75rem 1rem 1.25rem;
+  }
+}
+
+/* Marca: logo + nombre */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--tz-ink);
+  text-decoration: none;
+}
+
+.brand:hover { color: var(--tz-ink); }
+
+.brand-logo {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.brand-name {
+  font-weight: 700;
+  font-size: 1.125rem;
+  letter-spacing: 0.08em;
+}
+
+.brand-sub {
+  font-size: var(--tz-text-xs);
+  color: var(--tz-ink-muted);
+}
+
+/* Sobre el panel azul la marca va en blanco */
+.sidebar .brand,
+.sidebar .brand:hover { color: #fff; }
+.sidebar .brand-sub { color: #cfe0f8; }
+
+.sidebar-body > .brand { padding: 0 0.5rem 0.75rem; }
+
+/* Grupos del menú */
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.nav-group-title {
+  margin: 0 0 0.35rem;
+  padding: 0 0.75rem;
+  font-size: var(--tz-text-xs);
+  font-weight: 500;
+  color: #c6dbf7;
+}
+
+.nav-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.625rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  color: #e8f0fc;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color var(--tz-fast), color var(--tz-fast), box-shadow var(--tz-fast);
+}
+
+.nav-entry .bi {
+  font-size: 1.1rem;
+  color: #b9d3f6;
+  transition: color var(--tz-fast);
+}
+
+.nav-entry:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.nav-entry:hover .bi { color: #fff; }
+
+/* Página abierta: una píldora blanca, como un campo de la portada */
+.nav-entry[aria-current="page"] {
+  background: #fff;
+  color: var(--tz-navy);
+  font-weight: 600;
+  box-shadow: 0 6px 16px rgba(4, 30, 80, 0.2);
+}
+
+.nav-entry[aria-current="page"] .bi { color: var(--tz-accent); }
+
+@media (pointer: coarse) {
+  .nav-entry { min-height: var(--tz-touch); }
+}
+
+/* Usuario y salida, al pie del menú */
+.sidebar-account {
+  margin-top: auto;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0 0.25rem;
+  min-width: 0;
+}
+
+.sidebar-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.sidebar-user-name {
+  font-weight: 600;
+  font-size: var(--tz-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-user-role {
+  font-size: var(--tz-text-xs);
+  color: #cfe0f8;
+}
+
+/* «Cerrar sesión»: contorno blanco sobre el azul; al pasar el cursor, blanco lleno */
+.sidebar-account .btn-outline-secondary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: rgba(255, 255, 255, 0.5);
+  --bs-btn-hover-color: var(--tz-navy);
+  --bs-btn-hover-bg: #fff;
+  --bs-btn-hover-border-color: #fff;
+  --bs-btn-active-color: var(--tz-navy);
+  --bs-btn-active-bg: #e8f0fc;
+  --bs-btn-active-border-color: #e8f0fc;
+}
+
+/* Avatar con iniciales */
+.avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tz-accent-soft);
+  color: var(--tz-accent);
+  font-size: var(--tz-text-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.sidebar .avatar {
+  background: #fff;
+  color: var(--tz-navy);
+}
+
+.avatar--sm {
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--tz-text-xs);
+}
+
+/* --------------------------------------------------------------------------
+   Barra superior: solo en celular y tableta (abre el menú)
+   -------------------------------------------------------------------------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0.5rem var(--tz-page-pad);
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid var(--tz-line);
+  backdrop-filter: saturate(1.4) blur(8px);
+}
+
+.topbar .brand { margin-right: auto; }
+.topbar .brand-logo { width: 1.875rem; height: 1.875rem; }
+
+.topbar-menu {
+  display: grid;
+  place-items: center;
+  width: var(--tz-touch);
+  height: var(--tz-touch);
+  margin-left: -0.625rem;
+  border: 0;
+  border-radius: var(--tz-radius);
+  background: transparent;
+  color: var(--tz-ink);
+  font-size: 1.5rem;
+}
+
+.topbar-menu:hover { background: var(--tz-fill); }
+
+/* --------------------------------------------------------------------------
+   Página
+   -------------------------------------------------------------------------- */
+.page {
+  width: 100%;
+  max-width: var(--tz-page-max);
+  margin-inline: auto;
+  padding: 1.5rem var(--tz-page-pad) 3rem;
+}
+
+@media (min-width: 62em) {
+  .page { padding-top: 2.75rem; padding-bottom: 4rem; }
+}
+
+/* Formularios y páginas de lectura: columna angosta. Se angosta el contenido
+   y no la página, para que el título empiece en el mismo borde izquierdo que
+   en las demás pantallas y no «salte» al cambiar de sección. */
+.page--narrow > * { max-width: var(--tz-page-narrow); }
+
+/* Páginas sin sesión (errores sin usuario) */
+.page--public {
+  max-width: calc(36rem + 2 * var(--tz-page-pad));
+  padding-top: 15vh;
+}
+
+/* Encabezado de página: título, una línea de contexto y acciones a la derecha */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.page-heading { min-width: 0; flex: 1 1 18rem; }
+
+.page-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48em) {
+  .page-title { font-size: var(--tz-text-xl); }
+}
+
+.page-lead {
+  margin: 0.45rem 0 0;
+  max-width: 68ch;
+  color: var(--tz-ink-muted);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* En celular las acciones ocupan todo el ancho: más fáciles de tocar */
+@media (max-width: 35.99em) {
+  .page-actions { width: 100%; }
+  .page-actions > .btn,
+  .page-actions > form { flex: 1 1 auto; }
+  .page-actions > form > .btn { width: 100%; }
+}
+
+/* Migas de pan (volver al listado) */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--tz-ink-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.crumbs a:hover { color: var(--tz-accent); }
+
+/* --------------------------------------------------------------------------
+   Secciones: sin cajas. Cada una es un título (y una línea de ayuda) sobre su
+   contenido; entre sección y sección solo hay espacio. Las pocas que piden
+   atención (confirmar, cierre excepcional) tienen su estilo en pages.css.
+   -------------------------------------------------------------------------- */
+.surface { min-width: 0; }
+
+.surface-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.surface-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.surface-hint {
+  margin: 0.2rem 0 0;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+.surface-footer {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--tz-line);
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+/* Sección con una tabla: la tabla se corre a los lados lo mismo que el relleno
+   de sus celdas, así el texto de la primera columna queda alineado con el título */
+.surface--flush > .table-responsive { margin-inline: -0.75rem; }
+
+/* Separación vertical constante entre bloques de una página */
+.stack { display: flex; flex-direction: column; gap: 1rem; }
+.stack-lg { display: flex; flex-direction: column; gap: 2.75rem; }
+
+.section-title {
+  margin: 3rem 0 1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Dos columnas desiguales desde 1280 px (7/12 y 5/12); split--reverse las invierte.
+   A 1200 px la matriz de reglas y las tablas del monitoreo no cabían en su columna. */
+.split {
+  display: grid;
+  gap: 2.75rem;
+}
+
+@media (min-width: 80em) {
+  .split { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 3rem; }
+  .split--reverse { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
+
+/* Fila de botones de un formulario: en celular, uno debajo de otro y a todo el ancho */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+}
+
+@media (max-width: 35.99em) {
+  .form-actions { flex-direction: column; }
+  .form-actions > .btn { width: 100%; }
+}
+
+/* --------------------------------------------------------------------------
+   Impresión: solo el contenido
+   -------------------------------------------------------------------------- */
+@media print {
+  body { background: #fff; }
+  .app { display: block; }
+  .sidebar,
+  .topbar,
+  .skip-link { display: none !important; }
+  .page { max-width: none; padding: 0; }
+}

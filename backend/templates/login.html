@@ -1,45 +1,79 @@
 {% extends "base.html" %}
+{% import "components/ui.html" as ui %}
 {% block title %}Iniciar sesión{% endblock %}
-{% block content %}
-<div class="row justify-content-center">
-  <div class="col-sm-10 col-md-6 col-lg-4">
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
-        <h1 class="h4 mb-1">Iniciar sesión</h1>
-        <p class="text-body-secondary small mb-4">Soporte técnico de TI · FISI</p>
-        {% if error %}
-        <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
-        {% endif %}
-        <form method="post" action="/login" novalidate>
-          {% if next_path and next_path != "/tickets" %}
-          <input type="hidden" name="siguiente" value="{{ next_path }}">
-          {% endif %}
-          <div class="mb-3">
-            <label for="email" class="form-label">Correo</label>
-            <input type="email" class="form-control" id="email" name="email" value="{{ email }}"
-                   autocomplete="username" required autofocus>
-          </div>
-          <div class="mb-4">
-            <label for="password" class="form-label">Contraseña</label>
-            <input type="password" class="form-control" id="password" name="password"
-                   autocomplete="current-password" required>
-          </div>
-          <button type="submit" class="btn btn-primary w-100">Entrar</button>
-        </form>
-        {% if google_login %}
-        <div class="d-flex align-items-center my-3 text-body-secondary small">
-          <hr class="flex-grow-1 my-0"><span class="px-2">o</span><hr class="flex-grow-1 my-0">
-        </div>
-        <a class="btn btn-outline-secondary w-100"
-           href="/auth/google{% if next_path and next_path != '/tickets' %}?siguiente={{ next_path|urlencode }}{% endif %}">
-          Entrar con Google
-        </a>
-        <p class="text-body-secondary small text-center mt-2 mb-0">
-          Con tu cuenta institucional @{{ google_domain }}
-        </p>
-        {% endif %}
-      </div>
+
+{#
+  Portada sin menú, como la referencia de diseño: a la izquierda (arriba en el
+  celular) el panel azul con la bienvenida y las esferas; a la derecha el
+  formulario con campos grises e íconos. Los nombres de los campos y las rutas
+  son los mismos de siempre (/login, /auth/google, siguiente).
+#}
+{% block body %}
+<div class="auth">
+  <section class="auth-brand" aria-label="Qué es TRAZA">
+    <span class="auth-orb auth-orb--a" aria-hidden="true"></span>
+    <span class="auth-orb auth-orb--b" aria-hidden="true"></span>
+
+    <span class="brand">
+      <img class="brand-logo" src="{{ url_for('static', path='img/traza-logo-inverse.svg') }}" alt="" width="36" height="36">
+      <span class="brand-name">TRAZA</span>
+    </span>
+
+    <div class="auth-pitch">
+      <p class="auth-welcome">Bienvenido</p>
+      <p class="auth-tagline">Soporte de TI de la FISI</p>
+      <p class="auth-lead">
+        Registra el problema y sigue cada paso de la atención. Tu solicitud se
+        cierra solo cuando confirmas que quedó resuelta.
+      </p>
+      <p class="auth-foot">Facultad de Ingeniería de Sistemas e Informática, UNMSM</p>
     </div>
-  </div>
+  </section>
+
+  <main id="contenido" class="auth-form" tabindex="-1">
+    <span class="auth-orb auth-orb--c" aria-hidden="true"></span>
+
+    <div class="auth-card">
+      <h1 class="auth-title">Iniciar sesión</h1>
+      <p class="auth-intro">Ingresa con tu correo institucional.</p>
+
+      {% if error %}
+      {% call ui.notice("danger", "alert") %}{{ error }}{% endcall %}
+      {% endif %}
+
+      {# Sin rótulos a la vista, como en la referencia: el ícono y el texto de
+         ejemplo dicen qué va en cada campo; el lector de pantalla lee el <label> #}
+      <form method="post" action="/login" novalidate>
+        {% if next_path and next_path != "/tickets" %}
+        <input type="hidden" name="siguiente" value="{{ next_path }}">
+        {% endif %}
+        <div class="field-icon auth-field">
+          <label for="email" class="visually-hidden">Correo</label>
+          <i class="bi bi-person-fill" aria-hidden="true"></i>
+          <input type="email" class="form-control" id="email" name="email" value="{{ email }}"
+                 placeholder="Correo institucional" autocomplete="username" required autofocus>
+        </div>
+        <div class="field-icon auth-field auth-field--last">
+          <label for="password" class="visually-hidden">Contraseña</label>
+          <i class="bi bi-lock-fill" aria-hidden="true"></i>
+          <input type="password" class="form-control" id="password" name="password"
+                 placeholder="Contraseña" autocomplete="current-password" required>
+          {# Oculto hasta que app.js lo active: sin JavaScript no serviría #}
+          <button type="button" class="field-toggle" data-toggle-password="password"
+                  aria-label="Mostrar contraseña" aria-pressed="false" hidden>Mostrar</button>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-100">Entrar</button>
+      </form>
+
+      {% if google_login %}
+      <div class="auth-divider">o</div>
+      <a class="btn btn-outline-secondary btn-lg w-100"
+         href="/auth/google{% if next_path and next_path != '/tickets' %}?siguiente={{ next_path|urlencode }}{% endif %}">
+        <i class="bi bi-google" aria-hidden="true"></i>Entrar con Google
+      </a>
+      <p class="auth-note">Con tu cuenta institucional @{{ google_domain }}</p>
+      {% endif %}
+    </div>
+  </main>
 </div>
 {% endblock %}

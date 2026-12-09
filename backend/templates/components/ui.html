@@ -1,0 +1,110 @@
+{#
+  Componentes de interfaz de TRAZA (macros de Jinja2).
+
+  Uso en una página:
+    {% import "components/ui.html" as ui %}
+    {{ ui.status_tag(ticket.status) }}
+
+  Las macros no deciden colores: ponen una clase de tono (tone-*) que define el CSS
+  (static/css/components.css). Los tonos y pasos vienen de core/templating.py.
+#}
+
+{#
+  Etiqueta del estado del ticket: un anillo que se llena según el paso de la
+  traza (data-step, de 0 a 4) y el nombre del estado en español
+#}
+{% macro status_tag(status, size="") -%}
+<span class="tag tag--status tone-{{ STATUS_TONES[status] }}{% if size %} tag--{{ size }}{% endif %}" data-step="{{ STATUS_STEPS[status] }}">{{ status | status_label }}</span>
+{%- endmacro %}
+
+
+{# Prioridad con barras de señal (1 a 4). Sin prioridad todavía: «Por clasificar» #}
+{% macro priority_tag(priority) -%}
+{% if priority -%}
+<span class="prio prio--{{ PRIORITY_LEVELS[priority] }}"><span class="prio-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{{ priority | priority_label }}</span>
+{%- else -%}
+<span class="prio prio--none">Por clasificar</span>
+{%- endif %}
+{%- endmacro %}
+
+
+{#
+  Traza del ticket: los cinco pasos desde el registro hasta el cierre confirmado,
+  con nombre en cada nodo (detalle del ticket). Se dibuja una vez al abrir la página.
+  En las listas no hace falta: el anillo de status_tag ya muestra el avance.
+#}
+{% macro trace(status) -%}
+{% set step = STATUS_STEPS[status] %}
+{% set closed = status == "CERRADO" %}
+<ol class="trace tone-{{ STATUS_TONES[status] }}" data-step="{{ step }}" aria-label="Avance del ticket">
+  {% for label in TRACE_STEPS %}
+  {% set index = loop.index0 %}
+  {% set done = index < step or (closed and index == step) %}
+  {% set current = index == step and not closed %}
+  <li class="trace-step{% if done %} is-done{% elif current %} is-current{% endif %}"{% if current %} aria-current="step"{% endif %}>
+    <span class="trace-node" aria-hidden="true"></span>
+    <span class="trace-label">{% if current and status == "REABIERTO" %}Reabierto{% else %}{{ label }}{% endif %}</span>
+    {% if done %}<span class="visually-hidden">(completado)</span>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
+
+{#
+  Aviso con ícono. El contenido va en un bloque call:
+    {% call ui.notice("warning") %}Texto del aviso{% endcall %}
+#}
+{% macro notice(kind="info", role="status", extra="") -%}
+{% set icons = {
+  "success": "check-circle",
+  "danger": "exclamation-octagon",
+  "warning": "exclamation-triangle",
+  "info": "info-circle",
+  "secondary": "info-circle"
+} %}
+<div class="alert alert-{{ kind }}{% if extra %} {{ extra }}{% endif %}" role="{{ role }}">
+  <i class="bi bi-{{ icons.get(kind, 'info-circle') }}" aria-hidden="true"></i>
+  <div>{{ caller() }}</div>
+</div>
+{%- endmacro %}
+
+
+{# Resultado de la última acción (el «flash» que guardan los routers en la sesión) #}
+{% macro flash_message(flash) -%}
+{% if flash %}
+{% call notice(flash.kind, "alert" if flash.kind == "danger" else "status", "flash") %}{{ flash.text }}{% endcall %}
+{% endif %}
+{%- endmacro %}
+
+
+{#
+  Encabezado de página: título, una línea de contexto y, si se usa con call,
+  las acciones a la derecha (abajo y a todo el ancho en el celular).
+#}
+{% macro page_header(title, lead="") -%}
+<header class="page-header">
+  <div class="page-heading">
+    <h1 class="page-title">{{ title }}</h1>
+    {% if lead %}<p class="page-lead">{{ lead }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="page-actions">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}
+
+
+{# Estado vacío: qué pasa y, si se usa con call, qué se puede hacer #}
+{% macro empty_state(icon, title, text="") -%}
+<div class="empty">
+  <span class="empty-icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>
+  <p class="empty-title">{{ title }}</p>
+  {% if text %}<p class="empty-text">{{ text }}</p>{% endif %}
+  {% if caller %}<div class="empty-action">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+
+{# Asterisco de campo obligatorio. El lector de pantalla ya lo anuncia por el atributo required #}
+{% macro required() -%}
+<span class="required-mark" aria-hidden="true">*</span>
+{%- endmacro %}

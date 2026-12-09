@@ -1,0 +1,91 @@
+{#
+  Menú lateral: el panel azul de la portada, con una esfera que asoma por el borde.
+  Desde 992 px queda fijo a la izquierda; en celular y tableta es un panel
+  deslizable (offcanvas de Bootstrap) que abre el botón de la barra superior.
+  El enlace de la página abierta lleva aria-current="page".
+  Necesita en el contexto: user y request (los pone TemplateResponse).
+#}
+{% set path = request.url.path %}
+
+{# Enlace del menú. prefix marca activas también las subpáginas (ej.: /tickets/TRZ-0001) #}
+{% macro nav_link(path, href, icon, label, prefix="") -%}
+{% set active = path == href or (prefix and path.startswith(prefix)) %}
+<a class="nav-entry" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>
+  <i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span>
+</a>
+{%- endmacro %}
+
+{# Sobre el azul va el logo invertido: cuadro blanco con el recorrido en azul #}
+{% macro brand(id="") -%}
+<a class="brand" href="/tickets"{% if id %} id="{{ id }}"{% endif %}>
+  <img class="brand-logo" src="{{ url_for('static', path='img/traza-logo-inverse.svg') }}" alt="" width="36" height="36">
+  <span class="brand-text">
+    <span class="brand-name">TRAZA</span>
+    <span class="brand-sub">Soporte de TI de la FISI</span>
+  </span>
+</a>
+{%- endmacro %}
+
+<aside class="sidebar d-print-none">
+  <div class="offcanvas-lg offcanvas-start sidebar-panel" tabindex="-1" id="menu" aria-labelledby="menu-marca">
+    <span class="sidebar-orb" aria-hidden="true"></span>
+    <div class="offcanvas-header sidebar-header">
+      {{ brand("menu-marca") }}
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#menu"
+              aria-label="Cerrar menú"></button>
+    </div>
+
+    <div class="offcanvas-body sidebar-body">
+      <div class="d-none d-lg-block">{{ brand() }}</div>
+
+      <nav class="sidebar-nav" aria-label="Menú principal">
+        <div class="nav-group">
+          {% if user.role == Role.REQUESTER %}
+          {{ nav_link(path, "/tickets", "inboxes", "Mis solicitudes", "/tickets/TRZ") }}
+          {{ nav_link(path, "/tickets/nuevo", "plus-circle", "Nueva solicitud") }}
+          {% elif user.role == Role.TECHNICIAN %}
+          {{ nav_link(path, "/tickets", "inboxes", "Tickets asignados", "/tickets/TRZ") }}
+          {% else %}
+          {{ nav_link(path, "/tickets", "inboxes", "Tickets", "/tickets/TRZ") }}
+          {% endif %}
+        </div>
+
+        {% if is_admin(user) %}
+        <div class="nav-group">
+          <p class="nav-group-title">Administración</p>
+          {{ nav_link(path, "/admin", "kanban", "Bandeja") }}
+          {{ nav_link(path, "/monitoreo", "activity", "Monitoreo") }}
+          {{ nav_link(path, "/admin/aulas", "qr-code", "Aulas", "/admin/aulas/") }}
+          {{ nav_link(path, "/admin/reglas", "sliders", "Reglas") }}
+          {% if user.role == Role.SUPERADMIN %}
+          {{ nav_link(path, "/superadmin", "buildings", "Facultades", "/superadmin/") }}
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="nav-group">
+          <p class="nav-group-title">Avisos</p>
+          {{ nav_link(path, "/telegram", "telegram", "Telegram") }}
+          {% if SIMULATOR_ENABLED %}
+          {{ nav_link(path, "/simulador", "chat-dots", "Simulador") }}
+          {% endif %}
+        </div>
+      </nav>
+
+      <div class="sidebar-account">
+        <div class="sidebar-user">
+          <span class="avatar" aria-hidden="true">{{ user.full_name | initials }}</span>
+          <span class="sidebar-user-text">
+            <span class="sidebar-user-name" title="{{ user.full_name }}">{{ user.full_name }}</span>
+            <span class="sidebar-user-role">{{ user.role | role_label }}</span>
+          </span>
+        </div>
+        <form method="post" action="/logout">
+          <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Cerrar sesión
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</aside>

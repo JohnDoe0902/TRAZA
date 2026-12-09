@@ -8,6 +8,18 @@
   let charts = [];
   let latest = 0;
 
+  // Colores y letra salen del CSS (variables --tz-* de base.css): un solo lugar para cambiarlos
+  const css = getComputedStyle(document.documentElement);
+  const token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+  const theme = {
+    first: token("--tz-chart-1", "#2f5bd3"),
+    second: token("--tz-chart-2", "#1f9d63"),
+    grid: token("--tz-chart-grid", "#eceef2"),
+    text: token("--tz-ink-muted", "#5a6478"),
+    surface: token("--tz-surface", "#ffffff"),
+    font: getComputedStyle(document.body).fontFamily,
+  };
+
   function chart(id, config) {
     const canvas = document.getElementById(id);
     if (canvas) charts.push(new Chart(canvas, config));
@@ -24,6 +36,9 @@
     charts = [];
     Chart.defaults.animation = false;
     Chart.defaults.maintainAspectRatio = false;
+    Chart.defaults.font.family = theme.font;
+    Chart.defaults.color = theme.text;
+    Chart.defaults.borderColor = theme.grid;
     const data = JSON.parse(document.getElementById("datos-graficos").textContent);
     const count = { beginAtZero: true, ticks: { precision: 0 } };
 
@@ -32,8 +47,8 @@
         type: "bar",
         data: {
           // El valor va en la etiqueta para leerlo sin pasar el cursor
-          labels: bar.labels.map((label, i) => `${label} · ${bar.values[i]}`),
-          datasets: [{ data: bar.values, backgroundColor: "#257de0", borderRadius: 4, maxBarThickness: 18 }],
+          labels: bar.labels.map((label, i) => `${label}: ${bar.values[i]}`),
+          datasets: [{ data: bar.values, backgroundColor: theme.first, borderRadius: 4, maxBarThickness: 18 }],
         },
         options: {
           indexAxis: "y",
@@ -51,8 +66,8 @@
       data: {
         labels: data.daily.labels,
         datasets: [
-          line("Registrados", data.daily.created, "#257de0"),
-          line("Cerrados", data.daily.closed, "#f47230"),
+          line("Registrados", data.daily.created, theme.first),
+          line("Cerrados", data.daily.closed, theme.second),
         ],
       },
       options: { interaction: { mode: "index", intersect: false }, scales: { y: count } },
@@ -65,7 +80,7 @@
         datasets: [{
           data: data.providers.map((item) => item.value),
           backgroundColor: data.providers.map((item) => item.color),
-          borderColor: "#ffffff",
+          borderColor: theme.surface,
           borderWidth: 2,
         }],
       },
