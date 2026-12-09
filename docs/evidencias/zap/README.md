@@ -28,6 +28,6 @@ Archivos: `zap_escaneo_base.html` (informe completo), `zap_escaneo_base.md` y `z
 
 ## Qué se recomienda (no se cambió nada)
 
-1. **CSP:** agregar en Caddy una política que permita solo el propio sitio y `cdn.jsdelivr.net` (Bootstrap y Chart.js, que ya llevan `integrity`). Antes hay que sacar el único `onsubmit` en línea (`admin/aulas.html`) a un archivo JS, porque una CSP estricta lo bloquea; los demás scripts ya son archivos. Le corresponde a Johan (servidor).
-2. **CSRF (D-07):** sigue como trabajo pendiente o futuro del equipo.
-3. **Con sesión:** repetir el escaneo base iniciando sesión con una cuenta de prueba, para revisar las páginas internas. Necesita una cuenta del servidor solo para esto.
+1. **CSP:** agregar en Caddy una política que permita solo el propio sitio y `cdn.jsdelivr.net` (Bootstrap y Chart.js, que ya llevan `integrity`). Antes hay que sacar los manejadores en línea (`onsubmit` en `admin/aulas.html`, `onclick` en `admin/aulas_imprimir.html` y cuatro `onchange` en `tickets/list.html` y `simulator.html`) a un archivo JS, porque una CSP estricta los bloquea. La política y la lista están en `docs/propuestas/seguridad_csrf_csp.md`. La cabecera le corresponde a Johan (servidor).
+2. **CSRF (D-07):** `/admin/reglas` ya exige token (D-106). El resto, en `docs/propuestas/seguridad_csrf_csp.md`.
+3. **Con sesión:** hecho en una copia local con escaneo activo, sin tocar el servidor (`autenticado.md`).

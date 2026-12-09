@@ -1,0 +1,105 @@
+# Escaneo autenticado de OWASP ZAP contra una copia LOCAL y desechable de TRAZA.
+# Incluye escaneo ACTIVO (ataca): nunca apuntarlo al servidor compartido.
+# Preparación y uso en docs/evidencias/zap/autenticado.md. La contraseña de las cuentas de
+# prueba va en la variable de entorno TRAZA_PRUEBA_PASSWORD, no en este archivo.
+env:
+  contexts:
+    - name: traza-local
+      urls:
+        - http://localhost:8010
+      includePaths:
+        - "http://localhost:8010.*"
+      excludePaths:
+        # Salir cerraría la sesión del recorrido
+        - "http://localhost:8010/logout.*"
+        - "http://localhost:8010/api/auth/logout.*"
+        - "http://localhost:8010/static/.*"
+      authentication:
+        method: form
+        parameters:
+          loginPageUrl: http://localhost:8010/login
+          loginRequestUrl: http://localhost:8010/login
+          loginRequestBody: "email={%username%}&password={%password%}"
+        verification:
+          method: poll
+          pollUrl: http://localhost:8010/api/me
+          pollFrequency: 20
+          pollUnits: requests
+          loggedInRegex: "\"email\""
+          loggedOutRegex: "Debes iniciar sesi"
+      sessionManagement:
+        method: cookie
+      users:
+        - name: solicitante
+          credentials:
+            username: solicitante1@traza.test
+            password: ${TRAZA_PRUEBA_PASSWORD}
+        - name: tecnico
+          credentials:
+            username: tecnico1@traza.test
+            password: ${TRAZA_PRUEBA_PASSWORD}
+        - name: admin
+          credentials:
+            username: admin@traza.test
+            password: ${TRAZA_PRUEBA_PASSWORD}
+        - name: superadmin
+          credentials:
+            username: superadmin@traza.test
+            password: ${TRAZA_PRUEBA_PASSWORD}
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+
+  - type: spider
+    parameters: {context: traza-local, user: solicitante, maxDuration: 1}
+  - type: spider
+    parameters: {context: traza-local, user: tecnico, maxDuration: 1}
+  - type: spider
+    parameters: {context: traza-local, user: admin, maxDuration: 1}
+  - type: spider
+    parameters: {context: traza-local, user: superadmin, maxDuration: 1}
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  # Activo con el rol que más formularios ve. Acotado para que termine en minutos
+  - type: activeScan
+    parameters:
+      context: traza-local
+      user: admin
+      maxRuleDurationInMins: 1
+      maxScanDurationInMins: 15
+      threadPerHost: 4
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: ../../docs/evidencias/zap
+      reportFile: zap_autenticado_local
+      reportTitle: TRAZA · ZAP autenticado (copia local)
+    risks: [info, low, medium, high]
+    confidences: [falsepositive, low, medium, high, confirmed]
+
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: ../../docs/evidencias/zap
+      reportFile: zap_autenticado_local
+      reportTitle: TRAZA · ZAP autenticado (copia local)
+    risks: [info, low, medium, high]
+    confidences: [low, medium, high, confirmed]
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: ../../docs/evidencias/zap
+      reportFile: zap_autenticado_local
+      reportTitle: TRAZA · ZAP autenticado (copia local)

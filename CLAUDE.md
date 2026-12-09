@@ -52,6 +52,8 @@ python scripts/piloto/resumen.py tiempos.csv   # tareas completadas y tiempos de
 python scripts/carga/matriz.py --perfil panel --salida docs/evidencias/rendimiento_panel/despues  # solo el panel
 python scripts/carga/matriz.py --salida docs/evidencias/rendimiento  # rendimiento, solo local
 zap.bat -cmd -dir %TEMP%\zap -autorun scripts\zap\escaneo_base.yaml  # ZAP base sin Docker, al servidor
+zap.bat -cmd -dir %TEMP%\zap -autorun <ruta>\scripts\zap\escaneo_autenticado_local.yaml  # ZAP con sesión y activo, SOLO local
+python scripts/zap/control_acceso.py --base http://localhost:8010  # qué ve cada rol, SOLO local
 pytest                                         # todas las pruebas
 pytest tests/unit -q                           # solo unitarias
 pytest --cov                                   # pruebas con cobertura
