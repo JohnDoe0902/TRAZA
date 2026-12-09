@@ -15,7 +15,7 @@ Una tarea cuenta como **Cumplida** solo si su código está en `main` o en esta 
 | C-5 | Panel | `/monitoreo` con tarjetas, Chart.js, alertas y actualización cada 30 s sin recargar | `templates/monitoreo*.html`, `static/js/monitoreo.js` | `test_dashboard.py`, `test_dashboard_filters.py`, `test_pages.py` | `dashboard_monitoreo.md` | Cumplida | — |
 | C-6 | RNF-02, RNF-05, CP-22 | Logs JSON con `ticket_code` y `correlation_id`, sin claves ni textos; prueba de seguridad → revisión | `core/logging.py` | `test_logging.py`, `test_worker_logs.py`, `test_cp22_seguridad_pide_revision_y_no_autoasigna` | `ia_v1.md` | Cumplida | — |
 | C-7 | CP-31 · reglas editables por facultad | `rules_service` (matriz y plazos por facultad, FISI por defecto, versión e historial, permisos) y prioridad de las clasificaciones según la facultad. Pantalla `/admin/reglas` con 403 para técnicos, solicitantes y admins de otra facultad | `services/rules_service.py`, `repositories/rules_repository.py`, `services/classification_service.py`, `api/rules.py`, `templates/admin/reglas.html` | `test_rules_service.py` (19), `test_rules_page.py` (23) | D-101, D-103, `docs/diseno/c7_reglas_por_facultad.md` | Cumplida | Que el SLA use los plazos por facultad es de Johan |
-| C-8 | Evaluación del clasificador | Dataset de 200, auditoría, evaluación reanudable con exactitud, precisión, recall, F1 macro y ponderado, matrices, errores por tipo, latencias P50/P95/P99 y tokens | `ml/data/tickets_v2.csv`, `ml/evaluate.py`, `ml/metrics.py`, `ml/audit_dataset.py`, `ml/review_dataset.py`, `ml/recalculate.py` | `test_evaluate.py`, `test_audit_dataset.py`, `test_review_dataset.py` | `modelo_v2.md` (Gemini 89,6 % de categoría frente a 52,8 % de reglas en 193 casos), `modelo_v2_validacion.md`, `evaluacion_gemini.md`, `auditoria_dataset.md`, `revision_etiquetas.md` | Parcial | La hoja de ruta pide etiquetas «revisadas por el equipo»: **0 de 200 revisadas** (41 marcadas primero). La herramienta está lista; la decisión es humana |
+| C-8 | Evaluación del clasificador | Dataset de 200, auditoría, evaluación reanudable con exactitud, precisión, recall, F1 macro y ponderado, matrices, errores por tipo, latencias P50/P95/P99 y tokens | `ml/data/tickets_v2.csv`, `ml/evaluate.py`, `ml/metrics.py`, `ml/audit_dataset.py`, `ml/review_dataset.py`, `ml/recalculate.py` | `test_evaluate.py`, `test_audit_dataset.py`, `test_review_dataset.py` | `modelo_v2.md` (Gemini 89,6 % de categoría frente a 52,8 % de reglas en 193 casos), `modelo_v2_validacion.md`, `evaluacion_gemini.md`, `auditoria_dataset.md`, `revision_etiquetas.md` | Cumplida | La revisión humana de etiquetas se deja fuera por decisión de Fabrizio (08/12): las métricas usan las etiquetas tal como se redactaron, con ayuda de IA, y el informe debe decirlo. La herramienta de revisión queda para quien quiera hacerla |
 | C-9 | Ejemplos del administrador | Hasta 5 correcciones (`CLASSIFICATION_VALIDATED`) recientes como ejemplos, sin datos personales; medido con ejemplos fuera de lo evaluado | `services/classification_service.py`, `integrations/gemini_provider.py`, `ml/data/ejemplos_v1.csv` | `test_gemini_examples.py` (3), `test_c9_los_ejemplos_no_estan_entre_lo_que_se_evalua`, `test_c9_las_instrucciones_v2_solo_cambian_las_categorias` | `modelo_v2_validacion.md` | Cumplida | — (medida: no mejora de forma medible; ver D-87) |
 | C-10 | RNF-02 · Sentry y panel por facultad | Sentry en web, worker y bot sin datos personales; panel con uso, respaldos, cuota, tasa de éxito y latencias de Gemini; selector de facultad del superadmin en página, API y CSV | `core/monitoring.py`, `main.py`, `workers/*.py`, `services/ai_metrics_service.py`, `scripts/sentry/validar.py`, `api/dashboard.py` | `test_monitoring.py`, `test_sentry_validation.py`, `test_ai_observability.py`, `test_c10_uso_respaldo_y_cuota_de_gemini`, `test_c10_un_trabajo_que_falla_se_avisa_a_sentry`, `test_dashboard_units.py` (7) | `observabilidad_ia.md`, `prueba_observabilidad.md`, `flujo_observabilidad/`, D-103 | Parcial | Prueba con un proyecto real de Sentry: no hay `SENTRY_DSN` (la simulada pasa) |
 
@@ -27,12 +27,12 @@ Cada tarea vale lo mismo (1/10). Cumplida = 1; Parcial = 0,5; Bloqueada o no ini
 |---|---|---|
 | C-1 a C-6 | Cumplidas | 6 |
 | C-7 | Cumplida | 1 |
-| C-8 | Parcial | 0,5 |
+| C-8 | Cumplida | 1 |
 | C-9 | Cumplida | 1 |
 | C-10 | Parcial | 0,5 |
-| **Total** | | **9 de 10 = 90 %** |
+| **Total** | | **9,5 de 10 = 95 %** |
 
-Lo que falta depende de personas o de credenciales: la revisión humana de etiquetas (C-8) y la prueba con un Sentry real (C-10). El porcentaje cuenta las dos ramas de C-7 y C-10; no vale como «en `main`» hasta que se fusionen.
+Lo único que falta es la prueba con un Sentry real (C-10), que necesita un DSN. El porcentaje cuenta las dos ramas de C-7 y C-10; no vale como «en `main`» hasta que se fusionen.
 
 ## Alcance de C-7
 
@@ -60,7 +60,7 @@ La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la ma
 - [x] Preparación documental del piloto
 
 ### Espera una decisión o revisión humana
-- [ ] Revisar las etiquetas: 41 marcadas y luego las otras 159 (Fabrizio y equipo) → cierra C-8
+- [x] ~~Revisar las etiquetas~~: fuera de alcance por decisión de Fabrizio (08/12); el informe aclara que no tienen revisión humana
 - [ ] Criterio TRZ-0004: SOFTWARE o ACCESOS (equipo)
 - [ ] Aprobar o rechazar D-89 (equipo)
 - [ ] Prueba real de Sentry: crear el proyecto de pruebas y poner el DSN (Fabrizio)
