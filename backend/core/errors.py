@@ -1,11 +1,16 @@
 """Errores de dominio y su traducción a HTTP en un único manejador."""
 
+import logging
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from sqlalchemy.exc import OperationalError
 
+from backend.core import monitoring
 from backend.core.templating import templates
+
+logger = logging.getLogger(__name__)
 
 
 class DomainError(Exception):
@@ -83,5 +88,29 @@ async def domain_error_handler(request: Request, exc: Exception) -> Response:
     )
 
 
+DATABASE_UNAVAILABLE = "La base de datos no responde. Inténtalo de nuevo en unos minutos."
+
+
+async def database_unavailable_handler(request: Request, exc: Exception) -> Response:
+    """La base no respondió a tiempo o cortó la conexión: 503 y un aviso claro (D-109).
+
+    El detalle técnico (dirección y puerto) va solo al log, nunca a la página.
+    """
+    logger.error("La base de datos no respondió en %s", request.url.path, exc_info=exc)
+    monitoring.report_error(exc)
+    if _is_api_request(request):
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": DATABASE_UNAVAILABLE},
+        )
+    return templates.TemplateResponse(
+        request,
+        "error.html",
+        {"status_code": status.HTTP_503_SERVICE_UNAVAILABLE, "message": DATABASE_UNAVAILABLE},
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, domain_error_handler)
+    app.add_exception_handler(OperationalError, database_unavailable_handler)

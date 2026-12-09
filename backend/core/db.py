@@ -2,12 +2,22 @@
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.core.config import get_settings
+from backend.core.config import Settings, get_settings
 
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+
+def build_engine(settings: Settings) -> Engine:
+    """Si la base no responde, la conexión se corta a los DB_CONNECT_TIMEOUT_SECONDS (D-109)."""
+    return create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": settings.db_connect_timeout_seconds},
+    )
+
+
+engine = build_engine(get_settings())
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

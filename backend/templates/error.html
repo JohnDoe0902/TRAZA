@@ -7,10 +7,10 @@
 <div class="surface error-box{% if status_code == 403 %} error-box--denied{% endif %}">
   <div class="empty">
     <span class="empty-icon" aria-hidden="true">
-      <i class="bi bi-{% if status_code == 403 %}shield-lock{% elif status_code == 404 %}search{% else %}exclamation-triangle{% endif %}"></i>
+      <i class="bi bi-{% if status_code == 403 %}shield-lock{% elif status_code == 404 %}search{% elif status_code == 503 %}database-x{% else %}exclamation-triangle{% endif %}"></i>
     </span>
     <h1 class="empty-title">
-      {% if status_code == 403 %}Acceso denegado{% elif status_code == 404 %}No encontrado{% else %}No se pudo completar la operación{% endif %}
+      {% if status_code == 403 %}Acceso denegado{% elif status_code == 404 %}No encontrado{% elif status_code == 503 %}Servicio no disponible{% else %}No se pudo completar la operación{% endif %}
     </h1>
     <p class="empty-text">{{ message }}</p>
     <div class="empty-action">
