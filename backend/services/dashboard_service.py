@@ -132,7 +132,11 @@ def _where(filters: DashboardFilters) -> list:
 def _daily(db: Session, filters: DashboardFilters, now: datetime) -> tuple[DayCount, ...]:
     """Registrados y cerrados por día. Sin fechas, los últimos 30 días."""
     zone = get_settings().timezone
-    first = repository.first_created_at(db)
+    # Solo la facultad elegida o visible: sin esto el gráfico sumaba las demás (C-10)
+    where = repository.ticket_conditions(
+        priority=filters.priority, category=filters.category, unit_ids=filters.unit_ids
+    )
+    first = repository.first_created_at(db, where)
     if first is None:
         return ()
     end = filters.date_to or now.astimezone(ZoneInfo(zone)).date()
@@ -142,7 +146,6 @@ def _daily(db: Session, filters: DashboardFilters, now: datetime) -> tuple[DayCo
     start = max(start, end - timedelta(days=MAX_SERIES_DAYS - 1))
     if start > end:
         return ()
-    where = repository.ticket_conditions(priority=filters.priority, category=filters.category)
     window = (_start_of(start), _start_of(end + timedelta(days=1)))
     created = repository.count_by_day(db, Ticket.created_at, zone, *window, where)
     closed = repository.count_by_day(db, Ticket.closed_at, zone, *window, where)

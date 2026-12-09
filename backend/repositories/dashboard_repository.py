@@ -94,8 +94,8 @@ def count_by_day(
     return {value: total for value, total in db.execute(query).all()}
 
 
-def first_created_at(db: Session) -> datetime | None:
-    return db.scalar(select(func.min(Ticket.created_at)))
+def first_created_at(db: Session, where: Where = ()) -> datetime | None:
+    return db.scalar(select(func.min(Ticket.created_at)).where(*where))
 
 
 def count_classifications_by_provider(db: Session, where: Where = ()) -> dict:

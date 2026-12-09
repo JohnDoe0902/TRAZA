@@ -88,6 +88,30 @@ def test_c10_admin_solo_ve_su_facultad_y_no_tiene_selector(
     assert mine["total_tickets"] == tickets_of(db, fisi)
 
 
+def registered_by_day(client: TestClient, query: str = "") -> int:
+    values = csv_values(client.get(f"/monitoreo/exportar.csv{query}"))
+    return sum(int(v) for (section, _), v in values.items() if section == "registrados_por_dia")
+
+
+def test_c10_la_serie_por_dia_solo_cuenta_la_facultad_elegida(
+    db: Session,
+    actors: Actors,
+    make_user: MakeUser,
+    fisi: Unit,
+    fcf: Unit,
+    two_units: None,
+    login: Login,
+) -> None:
+    """El gráfico y el CSV por día tampoco suman los tickets de otra facultad."""
+    admin = login(actors.admin)
+    assert f"Registrados: {tickets_of(db, fisi)}." in admin.get("/monitoreo/panel").text
+    assert registered_by_day(admin) == tickets_of(db, fisi)
+
+    superadmin = login(make_user(Role.SUPERADMIN))
+    assert registered_by_day(superadmin) == tickets_of(db, fisi, fcf)
+    assert registered_by_day(superadmin, f"?facultad={fcf.id}") == tickets_of(db, fcf)
+
+
 @pytest.mark.parametrize(
     "path",
     ["/api/dashboard/metrics", "/monitoreo", "/monitoreo/panel", "/monitoreo/exportar.csv"],
