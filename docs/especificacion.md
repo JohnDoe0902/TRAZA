@@ -119,7 +119,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 
 ## 7. Prioridad y plazos
 
-### 7.1 Matriz de prioridad (`services/priority_rules.py`)
+### 7.1 Matriz de prioridad
 
 | Impacto \ Urgencia | `BAJA` | `MEDIA` | `ALTA` |
 |---|---|---|---|
@@ -127,7 +127,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 | `EQUIPO` (equipo pequeño) | `MEDIA` | `ALTA` | `ALTA` |
 | `AREA` (área completa) | `ALTA` | `ALTA` | `CRITICA` |
 
-La matriz es una función pura `compute_priority(impact, urgency) -> Priority`, sin acceso a base de datos, con versión `rules_version = "v1"` guardada en cada clasificación.
+La tabla es la matriz inicial de la FISI (`services/priority_rules.py`). Cada facultad puede tener la suya y sus plazos, editables en `/admin/reglas`; si no la tiene, usa la de la FISI. La prioridad sale de la matriz que entrega `rules_service` y cada clasificación guarda `rules_version = "u<facultad>-v<versión>"` (D-101).
 
 ### 7.2 Plazos de demostración (configurables por variables de entorno)
 

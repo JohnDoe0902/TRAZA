@@ -1,7 +1,7 @@
 """Panel de monitoreo: indicadores en JSON, página /monitoreo y CSV (RF-18). Solo ADMIN."""
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Annotated
 from urllib.parse import urlencode
@@ -11,7 +11,8 @@ from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from backend.api.deps import CurrentUser, DbSession
-from backend.core.permissions import ensure_admin, visible_unit_ids
+from backend.core.errors import NotAuthorized, NotFound
+from backend.core.permissions import can_view_unit, ensure_admin, visible_unit_ids
 from backend.core.templating import (
     CATEGORY_LABELS,
     FALLBACK_REASONS,
@@ -19,8 +20,9 @@ from backend.core.templating import (
     STATUS_LABELS,
     templates,
 )
-from backend.models import User
-from backend.models.enums import Category, ClassificationProvider, Priority, TicketStatus
+from backend.models import Unit, User
+from backend.models.enums import Category, ClassificationProvider, Priority, Role, TicketStatus
+from backend.repositories import unit_repository
 from backend.services import dashboard_export, dashboard_service, evaluation_service
 from backend.services.dashboard_service import UNCLASSIFIED, DashboardFilters, DashboardMetrics
 
@@ -69,10 +71,28 @@ def page_filters(
 
 
 PageFilters = Annotated[tuple[DashboardFilters, str | None], Depends(page_filters)]
+FOREIGN_UNIT_MESSAGE = "Solo puedes ver los indicadores de tu facultad."
 
 
-def _query(filters: DashboardFilters) -> str:
+def chosen_unit(facultad: str = "") -> int | None:
+    """Facultad elegida en el panel. Solo reduce lo que el usuario ya puede ver."""
+    return int(facultad) if facultad.isdigit() else None
+
+
+ChosenUnit = Annotated[int | None, Depends(chosen_unit)]
+
+
+@dataclass(frozen=True)
+class Scope:
+    unit_ids: frozenset[int] | None  # None = todas
+    unit_id: int | None  # la elegida en la URL
+    label: str  # código de la facultad o "todas"
+    units: list[Unit]  # para el selector del superadmin; vacío para el admin
+
+
+def _query(filters: DashboardFilters, unit_id: int | None = None) -> str:
     values = {
+        "facultad": unit_id,
         "desde": filters.date_from,
         "hasta": filters.date_to,
         "prioridad": filters.priority and filters.priority.value,
@@ -201,26 +221,46 @@ def _page_context(data: DashboardMetrics) -> dict[str, object]:
     }
 
 
-def _scoped(filters: DashboardFilters, user: User) -> DashboardFilters:
-    """Solo las facultades que el usuario puede ver: el admin, la suya (A-8, CP-25)."""
+def _scope(db: Session, user: User, unit_id: int | None) -> Scope:
+    """Solo las facultades que el usuario puede ver (A-8, CP-25).
+
+    El superadmin puede elegir una; el admin solo la suya. Pedir otra da 403.
+    """
     ensure_admin(user)
-    units = visible_unit_ids(user)
-    return replace(filters, unit_ids=None if units is None else frozenset(units))
+    if unit_id is not None and not can_view_unit(user, unit_id):
+        raise NotAuthorized(FOREIGN_UNIT_MESSAGE)
+    units = list(unit_repository.list_all(db))
+    codes = {unit.id: unit.code for unit in units}
+    if unit_id is not None and unit_id not in codes:
+        raise NotFound("No existe esa facultad.")
+    visible = visible_unit_ids(user) if unit_id is None else {unit_id}
+    if visible is None:
+        label = "todas"
+    else:
+        label = ", ".join(sorted(codes[unit] for unit in visible if unit in codes)) or "ninguna"
+    return Scope(
+        unit_ids=None if visible is None else frozenset(visible),
+        unit_id=unit_id,
+        label=label,
+        units=units if user.role == Role.SUPERADMIN else [],
+    )
 
 
 def _panel_context(
-    db: Session, user: User, chosen: tuple[DashboardFilters, str | None]
+    db: Session, user: User, chosen: tuple[DashboardFilters, str | None], unit_id: int | None
 ) -> dict[str, object]:
     filters, warning = chosen
-    filters = _scoped(filters, user)
+    scope = _scope(db, user, unit_id)
+    filters = replace(filters, unit_ids=scope.unit_ids)
     context = _page_context(dashboard_service.metrics(db, filters=filters))
     return context | {
         "filters": filters,
         "filtered": replace(filters, unit_ids=None) != dashboard_service.NO_FILTERS,
         "warning": warning,
+        "scope": scope,
         "alerts": dashboard_service.active_alerts(db, unit_ids=filters.unit_ids),
         "evaluation": evaluation_service.latest(),
-        "export_url": f"/monitoreo/exportar.csv?{_query(filters)}",
+        "export_url": f"/monitoreo/exportar.csv?{_query(filters, unit_id)}",
     }
 
 
@@ -232,17 +272,18 @@ def dashboard_metrics(
     hasta: date | None = None,
     prioridad: Priority | None = None,
     categoria: Category | None = None,
+    facultad: int | None = None,
 ) -> DashboardMetrics:
-    ensure_admin(user)
-    filters = _scoped(DashboardFilters(desde, hasta, prioridad, categoria), user)
+    scope = _scope(db, user, facultad)
+    filters = DashboardFilters(desde, hasta, prioridad, categoria, unit_ids=scope.unit_ids)
     return dashboard_service.metrics(db, filters=filters)
 
 
 @router.get("/monitoreo", response_class=HTMLResponse, include_in_schema=False)
 def monitoring_page(
-    request: Request, user: CurrentUser, db: DbSession, chosen: PageFilters
+    request: Request, user: CurrentUser, db: DbSession, chosen: PageFilters, unit_id: ChosenUnit
 ) -> Response:
-    context = _panel_context(db, user, chosen) | {
+    context = _panel_context(db, user, chosen, unit_id) | {
         "user": user,
         "refresh_seconds": REFRESH_SECONDS,
         "priorities": PRIORITY_LABELS,
@@ -253,20 +294,23 @@ def monitoring_page(
 
 @router.get("/monitoreo/panel", response_class=HTMLResponse, include_in_schema=False)
 def monitoring_panel(
-    request: Request, user: CurrentUser, db: DbSession, chosen: PageFilters
+    request: Request, user: CurrentUser, db: DbSession, chosen: PageFilters, unit_id: ChosenUnit
 ) -> Response:
     """Solo las cifras, para actualizar la página sin recargarla."""
     return templates.TemplateResponse(
-        request, "monitoreo_panel.html", _panel_context(db, user, chosen)
+        request, "monitoreo_panel.html", _panel_context(db, user, chosen, unit_id)
     )
 
 
 @router.get("/monitoreo/exportar.csv", include_in_schema=False)
-def export_indicators(user: CurrentUser, db: DbSession, chosen: PageFilters) -> Response:
-    filters = _scoped(chosen[0], user)
+def export_indicators(
+    user: CurrentUser, db: DbSession, chosen: PageFilters, unit_id: ChosenUnit
+) -> Response:
+    scope = _scope(db, user, unit_id)
+    filters = replace(chosen[0], unit_ids=scope.unit_ids)
     data = dashboard_service.metrics(db, filters=filters)
     return Response(
-        content=dashboard_export.indicators_csv(data, filters),
+        content=dashboard_export.indicators_csv(data, filters, scope.label),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="traza-indicadores.csv"'},
     )
