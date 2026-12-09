@@ -1,6 +1,7 @@
 """Páginas web (Jinja2 + Bootstrap).
 
-/login, /tickets, /tickets/nuevo, /tickets/{code} (detalle, bitácora, fotos y acciones),
+/login (con el botón de Google si está configurado, A-9), /tickets,
+/tickets/nuevo, /tickets/{code} (detalle, bitácora, fotos y acciones),
 /simulador.
 """
 
@@ -11,12 +12,15 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from pydantic import ValidationError
 
 from backend.api.deps import CurrentUser, DbSession, OptionalUser
+from backend.api.google_auth import OptionalGoogleLogin
 from backend.api.page_helpers import (
     RECOVERABLE_ERRORS,
+    after_login_path,
     flash,
     parse_enum,
     pop_flash,
     redirect,
+    render_login,
     safe_return_path,
 )
 from backend.core.config import get_settings
@@ -70,35 +74,36 @@ def home() -> RedirectResponse:
     return redirect("/tickets")
 
 
-def _after_login(next_path: str | None) -> str:
-    """Solo rutas de TRAZA: nunca otro sitio aunque alguien arme el enlace (open redirect)."""
-    return safe_return_path(next_path, ("/",), "/tickets")
-
-
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, user: OptionalUser, siguiente: str = "") -> Response:
+def login_page(
+    request: Request, user: OptionalUser, google: OptionalGoogleLogin, siguiente: str = ""
+) -> Response:
     if user is not None:
-        return redirect(_after_login(siguiente))
-    context = {"email": "", "error": None, "next_path": _after_login(siguiente)}
-    return templates.TemplateResponse(request, "login.html", context)
+        return redirect(after_login_path(siguiente))
+    return render_login(
+        request, next_path=after_login_path(siguiente), google_login=google is not None
+    )
 
 
 @router.post("/login", response_class=HTMLResponse)
 def login_submit(
     request: Request,
     db: DbSession,
+    google: OptionalGoogleLogin,
     email: Annotated[str, Form()] = "",
     password: Annotated[str, Form()] = "",
     siguiente: Annotated[str, Form()] = "",
 ) -> Response:
-    next_path = _after_login(siguiente)
+    next_path = after_login_path(siguiente)
     try:
         user = auth_service.authenticate(db, email.strip(), password)
     except NotAuthenticated as exc:
-        return templates.TemplateResponse(
+        return render_login(
             request,
-            "login.html",
-            {"email": email, "error": exc.message, "next_path": next_path},
+            next_path=next_path,
+            google_login=google is not None,
+            email=email,
+            error=exc.message,
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
     request.session.clear()

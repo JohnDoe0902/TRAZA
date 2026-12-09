@@ -11,6 +11,7 @@ import openai
 from backend.core.config import ConfigurationError, Settings, get_settings
 from backend.integrations.base import (
     ClassificationProvider,
+    GoogleLogin,
     MessageComposer,
     NotificationProvider,
 )
@@ -19,6 +20,7 @@ from backend.integrations.gemini_provider import (
     GeminiComposer,
     GeminiProvider,
 )
+from backend.integrations.google_oauth import GoogleOAuthClient
 from backend.integrations.mock_provider import MockProvider
 from backend.integrations.openai_provider import OpenAIComposer, OpenAIProvider
 from backend.integrations.rule_provider import RuleProvider
@@ -122,3 +124,19 @@ def get_notification_provider(settings: Settings | None = None) -> NotificationP
     if settings.notification_provider == "whatsapp":
         raise NotImplementedError("WhatsApp quedó para la V2 (D-41); usa telegram o simulated.")
     return SimulatedWhatsApp()
+
+
+def google_login_provider(settings: Settings | None = None) -> GoogleLogin | None:
+    """Login con Google (A-9). Sin GOOGLE_CLIENT_ID queda apagado y solo hay contraseña.
+
+    Que estén las dos credenciales o ninguna ya lo exige `Settings`.
+    """
+    settings = settings or get_settings()
+    if not settings.google_login_enabled or settings.google_client_secret is None:
+        return None
+    return GoogleOAuthClient(
+        settings.google_client_id or "",
+        settings.google_client_secret.get_secret_value(),
+        hosted_domain=settings.google_allowed_domain,
+        timeout=settings.google_timeout_seconds,
+    )

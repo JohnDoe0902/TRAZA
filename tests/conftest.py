@@ -3,7 +3,7 @@
 - Usa la base `traza_test` (TEST_DATABASE_URL) y le aplica las migraciones al empezar.
 - Cada prueba corre dentro de una transacción que se revierte al final: los `commit()` de los
   servicios solo liberan un SAVEPOINT, así que nada queda guardado.
-- Nunca se llama a Gemini, OpenAI ni WhatsApp.
+- Nunca se llama a Gemini, OpenAI, WhatsApp ni Google.
 """
 
 import itertools
@@ -21,6 +21,9 @@ os.environ["NOTIFICATION_PROVIDER"] = "simulated"
 os.environ["OPENAI_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["SENTRY_DSN"] = ""
+# Sin login con Google: las pruebas que lo usan ponen un Google falso (A-9)
+os.environ["GOOGLE_CLIENT_ID"] = ""
+os.environ["GOOGLE_CLIENT_SECRET"] = ""
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

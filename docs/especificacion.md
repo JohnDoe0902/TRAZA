@@ -51,7 +51,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 
 | ID | P | Requisito | Criterio de aceptación |
 |---|---|---|---|
-| RF-01 | M | Autenticar usuarios con rol | Credenciales válidas entran; inválidas o usuario inactivo, no |
+| RF-01 | M | Autenticar usuarios con rol | Credenciales válidas entran; inválidas o usuario inactivo, no. Con Google, solo cuentas @unmsm.edu.pe (CP-28, D-97) |
 | RF-02 | M | Crear tickets con validación de campos | Ticket válido se guarda; inválido devuelve error y no guarda nada |
 | RF-03 | M | Generar código único (`TRZ-0001`) | Sin duplicados, incluso con altas concurrentes |
 | RF-04 | M | Listar tickets según rol | Cada rol ve solo lo que le corresponde |
@@ -367,7 +367,7 @@ Rutas JSON bajo `/api`. Todas exigen sesión salvo login y health.
 | `GET` | `/api/dashboard/metrics` | Admin | Indicadores |
 | `GET` | `/health` | Público | Estado del servicio y de la base |
 
-Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`, `/telegram` (vincular o desvincular el chat con código QR), `/admin/aulas` (aulas de la facultad, crear, renombrar y borrar) y `/admin/aulas/imprimir` (una tarjeta con QR por aula), `/superadmin` (facultades).
+Páginas (Jinja2): `/login`, `/tickets` (lista según rol), `/tickets/nuevo`, `/tickets/{code}` (detalle, línea de tiempo y acciones según rol y estado), `/admin` (bandeja con filtros y reasignación), `/monitoreo` (indicadores y alertas), `/simulador`, `/telegram` (vincular o desvincular el chat con código QR), `/admin/aulas` (aulas de la facultad, crear, renombrar y borrar) y `/admin/aulas/imprimir` (una tarjeta con QR por aula), `/superadmin` (facultades), `/auth/google` y `/auth/google/callback` (login con Google, D-102).
 
 ## 15. Indicadores (`/api/dashboard/metrics`)
 
@@ -424,6 +424,7 @@ En Telegram cada aviso se muestra con un título, la ficha del ticket y un pie (
 | CP-24 | Cuota de la IA | Gemini responde 429 | Clasificado por reglas + `CLASSIFICATION_FALLBACK` |
 | CP-26 | Alta por Telegram | Solicitante vinculado completa `/nueva` y pulsa Registrar dos veces | Un solo ticket `PENDIENTE`; chat sin vincular o técnico: no se registra nada |
 | CP-27 | Plazo en horario hábil | `CRITICA` creado el lunes 17:50 antes de dos feriados, con horario hábil | `SLA_BREACHED` recién el jueves a las 8:05, una sola vez |
+| CP-28 | Login con Google de otro dominio | Cuenta `@gmail.com`, o con correo `@unmsm.edu.pe` sin `hd` | No entra y no se crea ninguna cuenta; una `@unmsm.edu.pe` nueva entra como solicitante (D-97) |
 | CP-29 | Restauración de la copia de seguridad | Copia con `pg_dump` restaurada en una base aparte | Usuarios, tickets, bitácora, avisos y confirmaciones completos; solo quedan las últimas 7 copias |
 | CP-32 | Aceptación con escalamiento | Ciclo por la API con dos No seguidos y luego Sí | Escalado una sola vez, A10 al administrador, visible en la bandeja de escalados y cierre solo con el Sí |
 
@@ -471,6 +472,11 @@ NOTIFICATION_PROVIDER=simulated     # simulated | telegram
 GEMINI_API_KEY=                     # se crea en Google AI Studio
 GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_TIMEOUT_SECONDS=10
+
+GOOGLE_CLIENT_ID=                   # login con Google (A-9); vacías = sin botón
+GOOGLE_CLIENT_SECRET=
+GOOGLE_ALLOWED_DOMAIN=unmsm.edu.pe
+GOOGLE_TIMEOUT_SECONDS=10
 
 OPENAI_API_KEY=                     # alternativa a Gemini
 OPENAI_MODEL=

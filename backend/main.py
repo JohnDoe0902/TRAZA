@@ -10,6 +10,7 @@ from backend.api import (
     admin,
     auth,
     dashboard,
+    google_auth,
     health,
     rooms,
     rules,
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(google_auth.router)
     app.include_router(tickets.router)
     app.include_router(web.router)
     app.include_router(admin.router)

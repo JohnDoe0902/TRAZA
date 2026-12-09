@@ -123,3 +123,28 @@ class TelegramBot(Protocol):
     def answer_callback(self, callback_query_id: str, text: str) -> None: ...
 
     def remove_buttons(self, chat_id: int, message_id: int) -> None: ...
+
+
+@dataclass(frozen=True)
+class GoogleIdentity:
+    """Lo que TRAZA usa del `id_token` de Google al entrar (A-9). Qué cuentas pasan lo decide
+    `auth_service`, no el adaptador."""
+
+    email: str
+    email_verified: bool
+    # Dominio de Google Workspace de la cuenta (`hd`). Una cuenta personal no lo trae
+    hosted_domain: str | None
+    name: str | None
+    nonce: str | None
+
+
+class LoginProviderError(Exception):
+    """Google no entregó una identidad válida. El mensaje no lleva códigos, tokens ni secretos."""
+
+
+class GoogleLogin(Protocol):
+    """Login con Google por OpenID Connect. En las pruebas va uno falso."""
+
+    def authorization_url(self, *, state: str, nonce: str, redirect_uri: str) -> str: ...
+
+    def fetch_identity(self, *, code: str, redirect_uri: str) -> GoogleIdentity: ...

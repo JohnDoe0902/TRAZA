@@ -44,6 +44,8 @@ Para la demostración, todos los usuarios de prueba usan la contraseña definida
 | Administrador | `admin.fcf@traza.test` | FCF |
 | Superadministrador | `superadmin@traza.test` | Todas |
 
+Si TRAZA tiene configurado el login con Google, también aparece **Entrar con Google**. Sirve solo con tu cuenta institucional @unmsm.edu.pe. Si es la primera vez, TRAZA te crea una cuenta de solicitante; si ya tenías una (por ejemplo, de técnico), entras con ella. Una cuenta creada con Google no tiene contraseña: siempre entra con Google.
+
 La sesión dura 8 horas. Para salir, pulsa **Cerrar sesión** arriba a la derecha.
 
 ### Estados de un ticket
