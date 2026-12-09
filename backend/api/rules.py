@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.api.deps import CurrentUser, DbSession
 from backend.api.page_helpers import RECOVERABLE_ERRORS, flash, pop_flash, redirect
+from backend.core.csrf import FIELD, csrf_token, verify_csrf
 from backend.core.errors import ConcurrencyConflict
 from backend.core.permissions import ensure_admin
 from backend.core.templating import templates
@@ -92,6 +93,8 @@ def _page(
             "cell_field": cell_field,
             "deadline_field": deadline_field,
             "max_minutes": MAX_DEADLINE_MINUTES,
+            "csrf_field": FIELD,
+            "csrf_token": csrf_token(request),
             "errors": errors or {},
             "error": error,
             "flash": pop_flash(request),
@@ -112,6 +115,8 @@ def rules_page(
 async def save_rules(request: Request, user: CurrentUser, db: DbSession) -> Response:
     ensure_admin(user)
     form = {key: str(value) for key, value in (await request.form()).items()}
+    # Antes de leer nada más: un envío armado en otro sitio no llega a tocar las reglas
+    verify_csrf(request, form.pop(FIELD, None))
     unit_id = _unit_id(db, user, form.get("facultad"))
     back = f"{RULES_PATH}?facultad={unit_id}"
     errors: dict[str, str] = {}

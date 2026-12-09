@@ -14,6 +14,10 @@
   }
 
   function draw() {
+    // El color de cada leyenda va en data-color: sin estilos en línea, que una CSP bloquearía
+    panel.querySelectorAll(".chart-key[data-color]").forEach((key) => {
+      key.style.backgroundColor = key.dataset.color;
+    });
     // Si el CDN no carga, las cifras siguen visibles
     if (!window.Chart) return;
     charts.forEach((item) => item.destroy());
