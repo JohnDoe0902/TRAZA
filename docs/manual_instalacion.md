@@ -127,7 +127,7 @@ Gemini clasifica las solicitudes. Con `MESSAGE_COMPOSER=gemini` también redacta
 | `OUTBOX_MAX_ATTEMPTS` | Intentos de un trabajo antes de darlo por fallido | `5` |
 | `REMINDER_AFTER_MINUTES` | Minutos sin respuesta antes de recordarle al solicitante que confirme | `120` |
 | `ESCALATE_AFTER_REOPENS` | Reaperturas con las que un ticket se escala al administrador | `2` |
-| `SLA_CRITICA_MINUTES` `SLA_ALTA_MINUTES` `SLA_MEDIA_MINUTES` `SLA_BAJA_MINUTES` | Plazo de atención según la prioridad | `15` `30` `120` `1440` |
+| `SLA_CRITICA_MINUTES` `SLA_ALTA_MINUTES` `SLA_MEDIA_MINUTES` `SLA_BAJA_MINUTES` | Plazos iniciales de la FISI según la prioridad. La migración 0006 los copia a la base y después se editan por facultad, así que cambiarlos en el `.env` ya no hace nada | `15` `30` `120` `1440` |
 | `SLA_BUSINESS_HOURS` | Con `true` los plazos solo corren en horario hábil | `false` |
 | `BUSINESS_DAYS` | Días hábiles donde 1 es lunes y 7 es domingo | `1,2,3,4,5` |
 | `BUSINESS_OPEN` y `BUSINESS_CLOSE` | Horario de atención | `08:00` y `18:00` |

@@ -129,9 +129,9 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 
 La tabla es la matriz inicial de la FISI (`services/priority_rules.py`). Cada facultad puede tener la suya y sus plazos, editables en `/admin/reglas`; si no la tiene, usa la de la FISI. La prioridad sale de la matriz que entrega `rules_service` y cada clasificación guarda `rules_version = "u<facultad>-v<versión>"` (D-101).
 
-### 7.2 Plazos de demostración (configurables por variables de entorno)
+### 7.2 Plazos de primera atención (por facultad)
 
-| Prioridad | Plazo de primera atención | Al vencer |
+| Prioridad | Plazo inicial de la FISI | Al vencer |
 |---|---|---|
 | `CRITICA` | 15 min | `SLA_BREACHED` + alerta al administrador |
 | `ALTA` | 30 min | `SLA_BREACHED` + alerta al administrador |
@@ -139,6 +139,8 @@ La tabla es la matriz inicial de la FISI (`services/priority_rules.py`). Cada fa
 | `BAJA` | 24 h | `SLA_BREACHED` + recordatorio al técnico |
 
 "Primera atención" = paso a `EN_PROCESO` (`tickets.first_response_at`). El worker revisa plazos en cada ciclo.
+
+**Plazos por facultad (C-7).** Cada facultad tiene sus cuatro plazos en `sla_policies`. Si no tiene los suyos, usa los de la FISI. La migración 0006 cargó en la FISI los valores de `SLA_*_MINUTES` del `.env`; desde entonces el `.env` ya no cambia los plazos y se editan con `rules_service.save` (pantalla `/admin/reglas`). El vencimiento de un ticket se calcula con los plazos vigentes de su facultad: un cambio alcanza a los tickets abiertos que aún no vencieron y no toca a los que ya vencieron (D-105).
 
 **Horario hábil (CP-27).** Con `SLA_BUSINESS_HOURS=true` los minutos del plazo solo corren dentro del horario de atención en hora de Lima (`BUSINESS_DAYS`, `BUSINESS_OPEN`, `BUSINESS_CLOSE`; por defecto de lunes a viernes de 8:00 a 18:00) y se saltan los feriados (`HOLIDAYS`; por defecto los 16 feriados nacionales de 2026). Un ticket `CRITICA` creado un viernes a las 19:00 vence el lunes a las 8:15. Con `false` el plazo corre las 24 horas; es lo recomendado para la demo. El cálculo está en `calendar_service` (D-61).
 
@@ -490,7 +492,7 @@ TELEGRAM_LINK_MINUTES=30
 OUTBOX_POLL_SECONDS=5
 OUTBOX_MAX_ATTEMPTS=5
 REMINDER_AFTER_MINUTES=120
-SLA_CRITICA_MINUTES=15
+SLA_CRITICA_MINUTES=15              # solo valores iniciales de la FISI (0006); ver 7.2
 SLA_ALTA_MINUTES=30
 SLA_MEDIA_MINUTES=120
 SLA_BAJA_MINUTES=1440

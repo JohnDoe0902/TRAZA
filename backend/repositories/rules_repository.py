@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from backend.models import PriorityRule, RuleChange, SlaPolicy, Unit, User
 from backend.models.enums import Impact, Priority, Urgency
+from backend.models.unit import DEFAULT_UNIT_CODE
 
 
 def matrix_with_version(
@@ -33,6 +34,26 @@ def matrix_with_version(
 def deadlines(db: Session, unit_id: int) -> dict[Priority, int]:
     query = select(SlaPolicy.priority, SlaPolicy.minutes).where(SlaPolicy.unit_id == unit_id)
     return {priority: minutes for priority, minutes in db.execute(query)}
+
+
+def deadlines_by_unit(db: Session) -> tuple[int | None, dict[int, dict[Priority, int]]]:
+    """El id de la FISI y los plazos propios de cada facultad, en una sola consulta.
+
+    Una facultad sin plazos propios queda con un diccionario vacío. La usa el worker en cada
+    ciclo, así que el número de consultas no crece con las facultades.
+    """
+    query = select(Unit.id, Unit.code, SlaPolicy.priority, SlaPolicy.minutes).outerjoin(
+        SlaPolicy, SlaPolicy.unit_id == Unit.id
+    )
+    default_id = None
+    minutes: dict[int, dict[Priority, int]] = {}
+    for unit_id, code, priority, value in db.execute(query):
+        own = minutes.setdefault(unit_id, {})
+        if code == DEFAULT_UNIT_CODE:
+            default_id = unit_id
+        if priority is not None:
+            own[priority] = value
+    return default_id, minutes
 
 
 def latest_version(db: Session, unit_id: int) -> int:
