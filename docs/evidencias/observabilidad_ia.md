@@ -77,7 +77,7 @@ pytest tests/integration/test_ai_observability.py
   - TRZ-0050: con una clave inválida a propósito, Gemini rechazó el pedido (`BadRequestError`), quedó `CLASSIFICATION_FALLBACK` con motivo «el proveedor devolvió un error» y el ticket se clasificó con reglas y se asignó.
   - El panel mostró 3 llamadas medidas, éxito 67 %, respaldo 1 (33 %), P50 · P95 · P99 = 1435 · 1790 · 1822 ms y el error con su correlación (capturas 05, 06 y 07 de `capturas_integrante_c/`).
   - Son 3 llamadas: sirven para comprobar que la medición funciona de punta a punta, no como estadística.
-- **Uso real en el servidor:** no se revisó todavía. Queda para la revisión del panel con Johan (`validacion_operativa.md`). La exposición reemplazó al piloto (D-104), así que no habrá cifras de un piloto.
+- **Uso real en el servidor:** leído el 08/12 (`validacion_operativa.md`, paso 8b): 8 llamadas medidas, latencia media 5806 ms, P95 10208 ms y 2 respaldos por tiempo agotado. Panel y CSV coinciden. La exposición reemplazó al piloto (D-104), así que no habrá cifras de un piloto.
 - 07/12 (histórico): el flujo completo con 2 tickets sintéticos y un pedido real a Gemini (`flujo_observabilidad/resumen.md`).
 - La latencia de la evaluación controlada está en `evaluacion_gemini.md`. Es otra medición: 200 solicitudes del dataset, no tickets del sistema.
 

@@ -78,7 +78,7 @@ La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la ma
 - [x] Proyecto `traza-servidor` de Sentry creado (08/12)
 - [ ] `SENTRY_DSN` en el servidor (Johan, con el DSN que se le entrega por privado)
 - [x] Telegram de Fabrizio vinculado como `tecnico2@traza.test` para la prueba conjunta
-- [ ] Revisión del panel con datos reales en el servidor (falta una cuenta admin)
+- [x] Revisión del panel con datos reales en el servidor (08/12, `validacion_operativa.md` paso 8b)
 - [x] PR #35 (SLA por facultad, D-105): revisado y unido el 08/12 (`f51b31f`)
 - [ ] Correr las 9 pruebas de copias que necesitan Docker sobre la versión final (las otras 35 ya pasan en la CI)
 

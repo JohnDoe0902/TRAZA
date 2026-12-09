@@ -3,7 +3,7 @@
 > **Versión final** (integrante C, Fabrizio Huaytalla), 08/12/2026. Cada cifra indica su fuente en `docs/evidencias/`. Se distinguen tres tipos de resultado:
 > - **Experimental:** evaluación controlada con un dataset sintético. No sale del sistema en uso.
 > - **Operativo local:** el sistema funcionando en este equipo con datos sintéticos.
-> - **Operativo en el servidor:** el sistema desplegado en Azure. Este capítulo no tiene cifras de este tipo todavía: la validación en el servidor está pendiente (`validacion_operativa.md`) y no se completa con estimaciones.
+> - **Operativo en el servidor:** el sistema desplegado en Azure. Solo hay una lectura del panel del 08/12 (sección 7.4); el resto de la validación en el servidor está pendiente (`validacion_operativa.md`) y no se completa con estimaciones.
 
 ## 1. Fundamento técnico
 
@@ -240,7 +240,16 @@ El proyecto del servidor (`traza-servidor`) se creó el mismo día; falta poner 
 
 ### 7.4 Operativo en el servidor
 
-Pendiente de la validación conjunta (`validacion_operativa.md`). No se reportan cifras de uso del servidor en este capítulo.
+El 08/12/2026 a las 23:39 se leyó el panel del servidor como administrador de la FISI, sin cambiar nada (`validacion_operativa.md`, paso 8b; capturas 11 y 12). Había 14 tickets de prueba del equipo.
+
+| Indicador | Servidor (8 llamadas) | Evaluación controlada (200) |
+|---|---|---|
+| Latencia media | 5 806 ms | 3 707 ms |
+| P50 · P95 · P99 | 6 112 · 10 208 · 10 213 ms | 3,1 · 8,5 · 9,3 s |
+| Respaldos por tiempo agotado | 2 de 8 (25 %) | 1 de 200 |
+| Tokens por llamada | unos 359 | unos 452 |
+
+El panel y su CSV coincidieron en todas las cifras y con todos los filtros, y un administrador de la FISI recibió 403 al pedir otra facultad. Con 8 llamadas la muestra es muy chica para sacar conclusiones, pero la latencia en Azure fue mayor y el P95 quedó en el límite de 10 s: conviene vigilarla. Los demás pasos de la validación (Gemini con un ticket nuevo, respaldo simulado, Sentry) siguen pendientes.
 
 ## 8. Seguridad
 

@@ -1,6 +1,6 @@
 # Capturas del integrante C (IA y monitoreo)
 
-Capturas reales tomadas el 08/12/2026 por la noche.
+Capturas reales tomadas el 08/12/2026 por la noche. De la 01 a la 10, en una copia local; la 11 y la 12, en el servidor, solo con lecturas.
 
 ## Cómo se tomaron
 
@@ -33,6 +33,8 @@ Ninguna captura muestra contraseñas, claves, el DSN de Sentry, correos personal
 | `08_sentry_tres_eventos_sin_datos.png` | Los 3 eventos de la prueba real del 08/12 (web, worker y bot), con «(No error message)»: el texto con los señuelos no viajó | C-10, RNF-02 (Sentry sin datos personales) |
 | `09_zap_autenticado_local.png` | Resumen del reporte de ZAP con sesión en la copia local. Las 2 alertas altas se verificaron a mano como falsos positivos (`../zap/autenticado.md`) | Seguridad (OWASP), D-106 |
 | `10_pruebas_cobertura.png` | Cobertura de `backend`: 97 % en la corrida de 1033 aprobadas, 44 omitidas y 1 falla esperada | Pruebas automatizadas (`../pruebas_omitidas.md`) |
+| `11_servidor_panel_fisi.jpg` | **Servidor de Azure**, admin de la FISI: 14 tickets reales de prueba, alertas y la serie por día | C-10 en el servidor, paso 8b de `../validacion_operativa.md` |
+| `12_servidor_ia_en_uso.jpg` | **Servidor de Azure**: 8 llamadas medidas a Gemini, 2 respaldos por tiempo agotado con su correlación, tokens y latencias reales | Observabilidad de la IA en el servidor (paso 8b) |
 
 ## Para leerlas bien
 
