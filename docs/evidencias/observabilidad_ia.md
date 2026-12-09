@@ -72,14 +72,20 @@ pytest tests/integration/test_ai_observability.py
 
 ## Resultados reales obtenidos
 - Las pruebas automáticas pasan con un cliente de Gemini simulado: registran tiempo y tokens, cuentan respaldos por motivo, marcan la cuota y no guardan el texto del ticket.
-- En la base de desarrollo todavía no hay llamadas medidas: el panel muestra «Sin llamadas medidas todavía». **No hay cifras de uso real de latencia ni de tokens por reportar.** Se obtendrán al usar el sistema con el código nuevo, por ejemplo en el piloto del 13 y 14/12.
-- El 07/12 se recorrió el flujo completo en este equipo con 2 tickets sintéticos y un pedido real a Gemini (`flujo_observabilidad/resumen.md`). Comprueba que el registro funciona; no son cifras de uso. El procedimiento para el servidor está en `prueba_observabilidad.md`.
-- La latencia de Gemini medida en la evaluación controlada está en `evaluacion_gemini.md`. Es otra cosa: no sale de tickets del sistema.
+- **Revisión final (08/12, copia local, no es uso real).** En una base desechable se registraron 3 tickets sintéticos y el worker los clasificó con `CLASSIFIER_PROVIDER=gemini`:
+  - TRZ-0048 y TRZ-0049: respondió Gemini (`gemini-3.5-flash-lite`) en 1830 ms (575 tokens) y 1435 ms (546 tokens).
+  - TRZ-0050: con una clave inválida a propósito, Gemini rechazó el pedido (`BadRequestError`), quedó `CLASSIFICATION_FALLBACK` con motivo «el proveedor devolvió un error» y el ticket se clasificó con reglas y se asignó.
+  - El panel mostró 3 llamadas medidas, éxito 67 %, respaldo 1 (33 %), P50 · P95 · P99 = 1435 · 1790 · 1822 ms y el error con su correlación (capturas 05, 06 y 07 de `capturas_integrante_c/`).
+  - Son 3 llamadas: sirven para comprobar que la medición funciona de punta a punta, no como estadística.
+- **Uso real en el servidor:** no se revisó todavía. Queda para la revisión del panel con Johan (`validacion_operativa.md`). La exposición reemplazó al piloto (D-104), así que no habrá cifras de un piloto.
+- 07/12 (histórico): el flujo completo con 2 tickets sintéticos y un pedido real a Gemini (`flujo_observabilidad/resumen.md`).
+- La latencia de la evaluación controlada está en `evaluacion_gemini.md`. Es otra medición: 200 solicitudes del dataset, no tickets del sistema.
 
 ## Evidencias disponibles
 - `tests/integration/test_ai_observability.py`
 - Código: `backend/services/ai_metrics_service.py`, `backend/services/classification_service.py`, `backend/integrations/gemini_provider.py`
 - Panel `/monitoreo` y `GET /api/dashboard/metrics`
+- Captura de Sentry con los 3 eventos de la prueba del 08/12, sin texto de error (`capturas_integrante_c/08_sentry_tres_eventos_sin_datos.png`)
 
 ## Limitaciones
 - Solo se miden las clasificaciones. La redacción de mensajes con `MESSAGE_COMPOSER=gemini` no deja medición.

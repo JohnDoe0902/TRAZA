@@ -177,7 +177,7 @@ TRAZA avisa a cada usuario por un bot de Telegram y el solicitante confirma la s
 
 ## Clasificación con IA (opcional)
 
-La IA del proyecto es la API de Gemini en su plan gratuito. Solo sugiere categoría, impacto y urgencia: la prioridad siempre la calcula la matriz de la especificación y, si la IA falla, tarda o se queda sin cuota, el ticket se clasifica con reglas y se registra `CLASSIFICATION_FALLBACK`.
+La IA del proyecto es la API de Gemini en su plan gratuito. Solo sugiere categoría, impacto y urgencia: la prioridad siempre la calcula la matriz de la facultad (la de la especificación por defecto, editable por el administrador en `/admin/reglas`) y, si la IA falla, tarda o se queda sin cuota, el ticket se clasifica con reglas y se registra `CLASSIFICATION_FALLBACK`. La opción `FALLBACK_REQUIRES_REVIEW` (apagada) haría que todo ticket clasificado por el respaldo espere la revisión del administrador; activarla es una decisión del equipo (D-89).
 
 | Valor de `CLASSIFIER_PROVIDER` | Qué usa | Estado |
 |---|---|---|
@@ -212,10 +212,11 @@ Los errores de la web, el worker y el bot se pueden enviar a Sentry poniendo `SE
 
 ## Monitoreo
 
-`/monitoreo` (solo administrador) muestra los indicadores de atención y de la IA, con filtros por fechas, prioridad y categoría. Se actualiza sola cada 30 segundos y exporta las cifras a CSV. Las mismas cifras están en `GET /api/dashboard/metrics?desde=&hasta=&prioridad=&categoria=`.
+`/monitoreo` (solo administrador) muestra los indicadores de atención y de la IA, con filtros por fechas, prioridad y categoría. Cada administrador ve su facultad; el superadministrador elige una o todas (`?facultad=`). Se actualiza sola cada 30 segundos y exporta las cifras a CSV. Las mismas cifras están en `GET /api/dashboard/metrics?desde=&hasta=&prioridad=&categoria=&facultad=`.
 
 - La latencia y los tokens de Gemini se registran por llamada (`docs/evidencias/observabilidad_ia.md`).
-- La tabla «Evaluación controlada» sale del dataset, no del uso real.
+- La tabla «Evaluación controlada» sale del dataset, no del uso real. Sus etiquetas se hicieron con ayuda de IA y no tienen revisión humana.
+- Capturas reales del panel, las reglas, Gemini, el respaldo, Sentry y ZAP: `docs/evidencias/capturas_integrante_c/`. Capítulo del informe: `docs/informe/capitulo_ia_metricas.md`.
 - Para medir el rendimiento con 100, 1 000 y 10 000 tickets, en local: `python scripts/carga/matriz.py --salida docs/evidencias/rendimiento` (necesita `pip install -r scripts/carga/requirements.txt`).
 
 ## Pruebas y calidad

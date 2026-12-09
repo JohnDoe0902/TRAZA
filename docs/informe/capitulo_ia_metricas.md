@@ -1,41 +1,93 @@
 # Capítulo: clasificación con IA, métricas y monitoreo
 
-> **Borrador para el informe final** (integrante C, Fabrizio). Todas las cifras salen de `docs/evidencias/` y se indica la fuente de cada una. Lo marcado **[pendiente]** depende del piloto del 13 y 14/12 o de pruebas que aún no se hicieron: no se debe llenar con valores estimados.
+> **Versión final** (integrante C, Fabrizio Huaytalla), 08/12/2026. Cada cifra indica su fuente en `docs/evidencias/`. Se distinguen tres tipos de resultado:
+> - **Experimental:** evaluación controlada con un dataset sintético. No sale del sistema en uso.
+> - **Operativo local:** el sistema funcionando en este equipo con datos sintéticos.
+> - **Operativo en el servidor:** el sistema desplegado en Azure. Este capítulo no tiene cifras de este tipo todavía: la validación en el servidor está pendiente (`validacion_operativa.md`) y no se completa con estimaciones.
 
-## 1. Papel de la IA en TRAZA
+## 1. Fundamento técnico
 
-TRAZA usa un modelo de lenguaje para leer la solicitud y **sugerir** tres datos: la categoría (redes, hardware, software, accesos, seguridad u otros), el impacto (una persona, un equipo de trabajo o un área completa) y la urgencia (baja, media o alta). La IA no decide la prioridad. La prioridad sale de una matriz de impacto por urgencia que define cada facultad y que el administrador puede editar en `/admin/reglas` (D-101 y D-103). Si una facultad no tiene matriz propia, usa la de la FISI.
+TRAZA recibe solicitudes de soporte escritas en lenguaje natural («ninguna computadora del laboratorio 3 tiene internet»). Para atenderlas hay que saber de qué tipo son y cuán urgentes son. Hacerlo a mano demora la primera atención; hacerlo con reglas de palabras clave falla cuando el usuario no usa esas palabras.
 
-Esta separación responde a dos riesgos de los modelos de lenguaje. El primero es que se equivocan de formas difíciles de predecir. El segundo es que no siempre responden lo mismo ante la misma entrada. Con la prioridad en una tabla fija, el resultado es explicable y auditable: cada clasificación guarda qué versión de la matriz se usó (`rules_version`). Además, todo incidente clasificado como seguridad pide revisión humana y no se asigna solo.
+Un modelo de lenguaje grande (LLM) puede leer el texto y devolver una clasificación estructurada. Tiene dos problemas conocidos que este diseño atiende:
 
-El modelo en uso es **Gemini** (`gemini-3.5-flash-lite`, plan gratuito), detrás de un adaptador que permite cambiarlo por OpenAI o por reglas sin tocar la lógica del sistema.
+1. **Se equivoca de formas difíciles de predecir.** Por eso la IA solo **sugiere** tres datos y no decide la prioridad:
+   - la **categoría**: redes, hardware, software, accesos, seguridad u otros;
+   - el **impacto**: una persona, un equipo de trabajo o un área completa;
+   - la **urgencia**: baja, media o alta.
+2. **No siempre responde igual** ante la misma entrada. Por eso la prioridad sale de una **matriz de impacto por urgencia**, una tabla fija que define cada facultad. Con eso la prioridad es explicable: cada clasificación guarda la versión de la matriz que usó (`rules_version`, D-106). Además, todo incidente de seguridad pide revisión humana y no se asigna solo (RN-04).
 
-## 2. Arquitectura
+El modelo en uso es **Gemini** (`gemini-3.5-flash-lite`, plan gratuito). Está detrás de un adaptador, así que puede cambiarse por OpenAI o por las reglas sin tocar la lógica del sistema. La salida se valida con un esquema estricto (Pydantic): cualquier respuesta que no lo cumple se trata como fallida.
 
-1. **Registro sin espera.** Al crear un ticket se guardan, en una sola transacción, el ticket, su evento de creación y un trabajo en la cola `outbox_jobs`. La respuesta al usuario no depende de la IA.
-2. **Clasificación en segundo plano.** Un proceso aparte (worker) toma el trabajo y llama a Gemini. La respuesta debe pasar un esquema estricto (Pydantic); si no lo pasa, se considera fallida.
-3. **Respaldo siempre.** Si Gemini falla (error del servidor, tiempo agotado, cuota agotada o respuesta inválida), el ticket se clasifica con reglas de palabras clave y queda el evento `CLASSIFICATION_FALLBACK` con el motivo. Ningún ticket se pierde por una falla de la IA.
-4. **Privacidad.** A Gemini solo viajan el título, la descripción y la ubicación, con los correos y los números largos (como teléfonos) enmascarados. A Sentry solo llegan el tipo de error, el archivo y la línea, nunca textos de tickets, claves ni datos de personas. Las pruebas de `tests/unit/test_monitoring.py` lo comprueban con señuelos.
-5. **Trazabilidad.** Cada clasificación deja en la bitácora el proveedor, el modelo, la latencia, los tokens y un `correlation_id`, que también aparece en los registros del worker.
+## 2. Arquitectura de la solución
 
-## 3. Metodología de evaluación
+Se respeta la estructura del proyecto: `api → services → repositories → models`. Los servicios usan las integraciones externas solo a través de adaptadores.
+
+| Pieza | Función |
+|---|---|
+| `integrations/gemini_provider.py` | Arma el pedido, enmascara datos personales, valida la respuesta y anota latencia y tokens |
+| `integrations/rule_provider.py` | Clasificador de respaldo por palabras clave |
+| `services/rules_service.py` | Matriz y plazos de cada facultad, con versión e historial (C-7) |
+| `services/classification_service.py` | Pide la sugerencia, aplica la matriz, decide si pide revisión y deja los eventos |
+| `workers/process_outbox.py` | Procesa la cola `outbox_jobs` fuera del pedido web |
+| `services/dashboard_service.py`, `ai_metrics_service.py` | Cifras del panel, calculadas con consultas a la base |
+| `core/monitoring.py` | Sentry sin datos personales |
+| `api/rules.py` y `/admin/reglas` | Edición de la matriz, con token anti-CSRF (D-106) |
+
+### 2.1 Flujo de clasificación
+
+```mermaid
+flowchart TD
+    A[Usuario registra el ticket] --> B[Una transacción: ticket + evento + trabajo en outbox_jobs]
+    B --> C[Respuesta inmediata al usuario]
+    B --> D[Worker toma el trabajo]
+    D --> E{¿Gemini responde algo<br/>que cumple el esquema?}
+    E -- Sí --> F[Sugerencia de Gemini]
+    E -- "No: error, tiempo, cuota o respuesta inválida" --> G[Reglas de palabras clave<br/>+ evento CLASSIFICATION_FALLBACK]
+    F --> H[Matriz de la facultad<br/>impacto × urgencia = prioridad]
+    G --> H
+    H --> I{¿Seguridad?}
+    I -- Sí --> J[Queda en revisión del administrador]
+    I -- No --> K[Asignación automática al técnico con menos carga]
+    H --> L[Evento TICKET_CLASSIFIED con proveedor,<br/>modelo, latencia, tokens, rules_version y correlation_id]
+```
+
+Tres propiedades del flujo:
+
+1. **El registro no espera a la IA.** El ticket se guarda y se responde aunque Gemini esté caído (regla 5).
+2. **Siempre hay respaldo.** Ningún ticket se pierde por una falla de la IA (regla 6).
+3. **Privacidad.**
+   - A Gemini solo viajan el título, la descripción y la ubicación, con correos y números largos enmascarados.
+   - A Sentry solo llegan el tipo de error, el archivo y la línea.
+
+## 3. Metodología experimental
 
 ### 3.1 Datos
 
-Se armó un conjunto de **200 solicitudes sintéticas** (`ml/data/tickets_v2.csv`): ACCESOS 33, HARDWARE 42, OTROS 25, REDES 33, SEGURIDAD 28 y SOFTWARE 39. Una auditoría automática (`python -m ml.audit_dataset`) comprobó que no hay textos ni títulos repetidos, ni pares casi iguales, ni correos o teléfonos. Tampoco aparecen los textos de prueba del sistema ni los ejemplos que se usan en el pedido al modelo (fuente: `auditoria_dataset.md`).
+Se armó un conjunto de **200 solicitudes sintéticas** (`ml/data/tickets_v2.csv`): ACCESOS 33, HARDWARE 42, OTROS 25, REDES 33, SEGURIDAD 28 y SOFTWARE 39.
 
-Las etiquetas se redactaron con ayuda de IA y **no tienen revisión humana**: el equipo decidió dejar esa revisión fuera del alcance. Por eso las cifras de este capítulo miden el acuerdo con esas etiquetas, no un acierto validado por expertos.
+Una auditoría automática (`python -m ml.audit_dataset`, fuente: `auditoria_dataset.md`) comprobó que:
+- no hay textos ni títulos repetidos, ni pares casi iguales;
+- no hay correos ni teléfonos;
+- no aparecen los textos de prueba del sistema ni los ejemplos que se usan en el pedido al modelo.
+
+**Las etiquetas del dataset se elaboraron con ayuda de IA y no cuentan con revisión humana.** El equipo dejó esa revisión fuera del alcance. Por eso las cifras de este capítulo miden el **acuerdo con esas etiquetas**, no un acierto validado por expertos del área de TI. La herramienta para revisarlas existe (`python -m ml.review_dataset`), pero no se usó.
 
 ### 3.2 Procedimiento
 
-- Se compararon Gemini y las reglas **sobre las mismas solicitudes**: solo las que ambos respondieron.
-- Métricas por campo: exactitud, precisión, recall y F1 (macro y ponderado), además de matrices de confusión. También se midieron la latencia (media, P50, P95 y P99), los tokens y las fallas por tipo.
-- Las filas 1 a 100 se usaron para analizar errores; las filas 101 a 200 quedaron reservadas para validar cualquier cambio de instrucciones.
-- La evaluación es reanudable y guarda cada respuesta, así que se puede repetir sin volver a gastar cuota (`ml/results/`).
+- Gemini y las reglas se compararon **sobre las mismas solicitudes**: solo las que ambos respondieron (193 de 200).
+- La prioridad de cada clasificador se calculó con la matriz inicial de la FISI a partir de su impacto y su urgencia sugeridos.
+- Métricas por campo:
+  - exactitud, precisión, recall y F1, en promedio macro y ponderado;
+  - matrices de confusión;
+  - latencia (media, P50, P95 y P99), tokens y fallas por tipo.
+- Las filas 1 a 100 se usaron para analizar errores. Las filas 101 a 200 quedaron reservadas para validar cualquier cambio de instrucciones.
+- La evaluación es reanudable y guarda cada respuesta (`ml/results/`): se puede recalcular sin gastar cuota (`python -m ml.recalculate`).
+- Una sola corrida por variante, el 07/12/2026.
 
-## 4. Resultados
+## 4. Resultados experimentales
 
-### 4.1 Disponibilidad y costo (200 solicitudes, 07/12/2026)
+### 4.1 Disponibilidad y costo (200 solicitudes)
 
 | Indicador | Gemini |
 |---|---|
@@ -44,9 +96,9 @@ Las etiquetas se redactaron con ayuda de IA y **no tienen revisión humana**: el
 | Latencia media / P50 / P95 / P99 | 3,7 s / 3,1 s / 8,5 s / 9,3 s (límite configurado: 10 s) |
 | Tokens por solicitud | unos 452 |
 
-Las 7 fallas en el sistema real habrían ido al respaldo por reglas (fuente: `modelo_v2.md`).
+En el sistema, esas 7 fallas habrían ido al respaldo por reglas (fuente: `modelo_v2.md`).
 
-### 4.2 Calidad frente a las reglas (193 solicitudes comparadas)
+### 4.2 Comparación de Gemini contra las reglas (193 solicitudes)
 
 | Campo | Exactitud reglas | Exactitud Gemini | F1 macro reglas | F1 macro Gemini |
 |---|---|---|---|---|
@@ -57,15 +109,61 @@ Las 7 fallas en el sistema real habrían ido al respaldo por reglas (fuente: `mo
 
 Fuente: `modelo_v2.md` y `evaluacion_gemini.md`.
 
+### 4.3 Matrices de confusión
+
+Filas: etiqueta del dataset. Columnas: lo que predijo el clasificador. Fuente: `modelo_v2.md`.
+
+**Categoría, reglas:**
+
+| Real \ Predicha | REDES | HARDWARE | SOFTWARE | ACCESOS | SEGURIDAD | OTROS |
+|---|---|---|---|---|---|---|
+| REDES | **28** | 0 | 0 | 1 | 0 | 4 |
+| HARDWARE | 0 | **14** | 0 | 0 | 0 | 27 |
+| SOFTWARE | 0 | 0 | **19** | 1 | 0 | 17 |
+| ACCESOS | 1 | 1 | 1 | **18** | 1 | 10 |
+| SEGURIDAD | 1 | 0 | 2 | 7 | **2** | 13 |
+| OTROS | 0 | 3 | 1 | 0 | 0 | **21** |
+
+**Categoría, Gemini:**
+
+| Real \ Predicha | REDES | HARDWARE | SOFTWARE | ACCESOS | SEGURIDAD | OTROS |
+|---|---|---|---|---|---|---|
+| REDES | **32** | 1 | 0 | 0 | 0 | 0 |
+| HARDWARE | 0 | **41** | 0 | 0 | 0 | 0 |
+| SOFTWARE | 0 | 0 | **37** | 0 | 0 | 0 |
+| ACCESOS | 1 | 1 | 0 | **30** | 0 | 0 |
+| SEGURIDAD | 0 | 0 | 0 | 0 | **25** | 0 |
+| OTROS | 1 | 13 | 2 | 1 | 0 | **8** |
+
+**Prioridad (por la matriz), reglas:**
+
+| Real \ Predicha | BAJA | MEDIA | ALTA | CRÍTICA |
+|---|---|---|---|---|
+| BAJA | **0** | 25 | 7 | 0 |
+| MEDIA | 0 | **36** | 20 | 0 |
+| ALTA | 0 | 46 | **27** | 1 |
+| CRÍTICA | 0 | 16 | 13 | **2** |
+
+**Prioridad (por la matriz), Gemini:**
+
+| Real \ Predicha | BAJA | MEDIA | ALTA | CRÍTICA |
+|---|---|---|---|---|
+| BAJA | **23** | 5 | 4 | 0 |
+| MEDIA | 8 | **35** | 13 | 0 |
+| ALTA | 1 | 7 | **54** | 12 |
+| CRÍTICA | 0 | 0 | 8 | **23** |
+
 **Lectura:**
-- Gemini mejora en todos los campos. La mayor diferencia está en la categoría (37 puntos).
-- **Seguridad:** Gemini reconoció los 25 incidentes que respondió (precisión y recall de 1,0). Las reglas reconocieron 2 de esos mismos 25.
-- **Su punto débil es OTROS:** Gemini solo acertó 8 de 25 y llevó 13 a HARDWARE. Son pedidos de servicio que mencionan un equipo (por ejemplo, «traslado de equipos de oficina»), y el modelo los clasifica por el objeto que se menciona y no por lo que se pide.
-- La prioridad acierta menos que la categoría porque combina dos sugerencias: un error en el impacto o en la urgencia basta para cambiarla.
 
-### 4.3 Validación de cambios en las instrucciones (filas 101 a 200)
+- **Gemini mejora en todos los campos.** La mayor diferencia está en la categoría: 37 puntos.
+- **Seguridad.** Gemini reconoció los 25 incidentes que respondió (precisión y recall de 1,0). Las reglas reconocieron 2 de esos mismos 25 y mandaron 13 a OTROS.
+- **Punto débil de Gemini: OTROS.** Acertó 8 de 25 y llevó 13 a HARDWARE. Son pedidos de servicio que mencionan un equipo (por ejemplo, «traslado de equipos de oficina»). El modelo los clasifica por el objeto que se menciona, no por lo que se pide.
+- **Las reglas tienden a OTROS.** Cuando no encuentran una palabra clave, caen en esa clase: 92 de 193 casos. Por eso su recall en OTROS es alto (0,84) y su precisión baja (0,23).
+- **La prioridad acierta menos que la categoría.** Combina dos sugerencias: un error en el impacto o en la urgencia basta para cambiarla. Los errores de Gemini quedan casi siempre en una clase vecina (ALTA ↔ CRÍTICA, MEDIA ↔ ALTA). Las reglas nunca predijeron BAJA.
 
-Con los errores de las filas 1 a 100 se escribieron unas instrucciones candidatas (v2), que precisan qué es cada categoría sin citar casos. Se guardaron en un commit antes de medirlas. Sobre las 88 solicitudes que respondieron todas las variantes:
+### 4.4 Validación de cambios en las instrucciones (filas 101 a 200)
+
+Con los errores de las filas 1 a 100 se escribieron unas instrucciones candidatas (v2). Precisan qué es cada categoría sin citar casos y se guardaron en un commit antes de medirlas. Resultados sobre las 88 solicitudes que respondieron todas las variantes (fuente: `modelo_v2_validacion.md`):
 
 | Campo | Instrucciones en uso | v2 | Con 6 ejemplos |
 |---|---|---|---|
@@ -74,74 +172,105 @@ Con los errores de las filas 1 a 100 se escribieron unas instrucciones candidata
 | OTROS reconocidos | 1 de 9 | 8 de 9 | 2 de 9 |
 | Tokens por solicitud | 452 | 539 | 786 |
 
-Con la prueba de McNemar sobre los mismos casos, **ninguna diferencia es significativa al 5 %**. En categoría, v2 mejora 8 casos y empeora 3 (p = 0,23). En prioridad, mejora 4 y empeora 11 (p = 0,12). **Decisión (D-87): no se cambiaron las instrucciones en producción.** La mejora no está probada, la prioridad bajó y el criterio de OTROS de v2 sale de etiquetas que no se revisaron. Los ejemplos tampoco mejoraron nada medible, gastan 74 % más tokens y perdieron un incidente de seguridad.
+Con la prueba de McNemar sobre los mismos casos, **ninguna diferencia es significativa al 5 %**:
+- en categoría, v2 mejora 8 casos y empeora 3 (p = 0,23);
+- en prioridad, mejora 4 y empeora 11 (p = 0,12).
 
-También se observó que Gemini no es determinista: entre dos corridas, la urgencia cambió en 8 de 88 casos sin que se tocara nada que tuviera que ver con ella.
+**Decisión (D-87): no se cambiaron las instrucciones en uso.** La mejora no está probada, la prioridad bajó y el criterio de OTROS de v2 sale de etiquetas sin revisión humana. Los ejemplos tampoco mejoraron nada medible, gastan 74 % más tokens y perdieron un incidente de seguridad.
 
-## 5. Riesgo encontrado: seguridad cuando Gemini falla
+Gemini no es determinista: entre dos corridas, la urgencia cambió en 8 de 88 casos sin que se tocara nada relacionado con ella.
 
-Si Gemini falla, las reglas solo reconocen seguridad con cinco palabras («phishing», «credenciales», «virus», «malware», «sospechoso»). Si las 200 solicitudes cayeran al respaldo, **26 de los 28 incidentes de seguridad** se asignarían sin revisión humana. Esto pasó en la evaluación con un caso real («Computadora se mueve sola»). La propuesta D-89 es que todo ticket clasificado por respaldo pida revisión. Con Gemini sano solo afectaría al 3,5 % de los tickets (fuente: `docs/propuestas/d89_respaldo_con_revision.md`). Quedó en el código detrás de la opción `FALLBACK_REQUIRES_REVIEW`, apagada, porque cambia una regla de negocio y la decide el equipo.
+## 5. Riesgo encontrado: seguridad cuando Gemini falla (D-89)
 
-**Estado:** [pendiente: decisión del equipo sobre D-89].
+Si Gemini falla, las reglas solo reconocen seguridad con cinco palabras: «phishing», «credenciales», «virus», «malware» y «sospechoso». Si las 200 solicitudes cayeran al respaldo, **26 de los 28 incidentes de seguridad** se asignarían sin revisión humana. Pasó en la evaluación con un caso real: «Computadora se mueve sola».
 
-## 6. Monitoreo y observabilidad
+La propuesta D-89 es que todo ticket clasificado por respaldo pida revisión del administrador. Con Gemini sano afectaría a un 3,5 % de los tickets (fuente: `docs/propuestas/d89_respaldo_con_revision.md`).
 
-El panel `/monitoreo`, solo para administradores, muestra:
-- tickets por estado, prioridad y categoría;
-- registrados y cerrados por día;
-- cumplimiento de plazos, reaperturas y tiempos hasta la primera atención y hasta el cierre;
-- alertas activas;
-- para la IA: clasificaciones por proveedor, tasa de éxito, respaldos por motivo, errores por cuota, latencia P50/P95/P99 y tokens.
+**Estado:** está en el código detrás de la opción `FALLBACK_REQUIRES_REVIEW`, **apagada por defecto** (D-106). Cambia una regla de negocio (RN-04) y la decide el equipo. Las pruebas cubren los dos estados de la opción.
 
-Todo se puede filtrar por fecha, prioridad y categoría y exportar en CSV. Cada administrador ve solo su facultad, y el superadministrador elige una o todas (D-103). Las cifras salen de consultas a la base, no de contadores aparte, y las pruebas las comparan con consultas directas.
+## 6. Resultados de rendimiento (operativos locales)
 
-**Comprobación del flujo (07/12/2026, local, 2 tickets sintéticos):** pasaron las 7 comprobaciones. Gemini clasificó el primer ticket en 4 915 ms con 402 tokens de entrada y 72 de salida. El segundo cayó a reglas por tiempo agotado. El mismo `correlation_id` aparece en la bitácora y en el registro, y el panel, la API y el CSV coinciden (fuente: `flujo_observabilidad/resumen.md`). Es una prueba de funcionamiento, no cifras de uso.
-
-**Cifras de uso real:** [pendiente: piloto del 13 y 14/12]. Para el informe se toman del panel del servidor: llamadas medidas, tasa de éxito, latencia P50/P95 y respaldos por motivo.
-
-**Sentry:** configurado en la web, el worker y el bot. El 08/12/2026 se probó con un proyecto real: se provocó un error en cada proceso con datos personales y claves inventados. Llegaron los 3 eventos con el tipo de error, el archivo, la línea y el proceso, y **ninguno de los datos inventados** (fuente: `prueba_observabilidad.md`, sección C).
-
-## 7. Rendimiento
-
-Mediciones locales (Ryzen 7 5700X, 32 GB, PostgreSQL 16, clasificación por reglas). **No son tiempos del servidor de Azure**, que tiene 2 vCPU y 1 GiB.
+Mediciones en un equipo local (Ryzen 7 5700X, 32 GB, PostgreSQL 16, clasificación por reglas). **No son tiempos del servidor de Azure**, que tiene 2 vCPU y 1 GiB. No se hizo carga contra el servidor: requiere la autorización del equipo.
 
 | Escenario | Resultado | Fuente |
 |---|---|---|
 | 100 usuarios mezclados, 3 minutos | 5 993 pedidos, 1 fallo (conexión cortada), P95 de 45 ms | `carga.md` |
 | 50 usuarios con 1 000 tickets | Sin fallos, P95 de 130 ms | `pruebas_rendimiento.md` |
 | 50 usuarios con 10 000 tickets | Sin fallos, P95 de 950 ms; el cuello de botella son las listas sin paginar | `pruebas_rendimiento.md` |
-| Panel con 50 administradores y 10 000 tickets | Sin fallos, P95 de 240 ms; la optimización bajó un 30 % el tiempo en la base | `rendimiento_panel.md` |
+| Panel con 50 administradores y 10 000 tickets | Sin fallos, P95 de 240 ms; la optimización (D-88) bajó un 30 % el tiempo en la base | `rendimiento_panel.md` |
 | Memoria de la web | Unos 125 MB sostenidos; picos de 446 MB por inicios de sesión simultáneos (argon2 reserva 64 MiB por cada uno) | `rendimiento_panel.md` |
 
-**Hallazgo:** con 100 usuarios la cola de trabajos se atrasa (400 pendientes al terminar), porque el worker procesa unos 4 trabajos por segundo. El registro no se afecta, pero la clasificación llega tarde. Con el volumen del piloto no se alcanza ese límite.
+**Hallazgo:** con 100 usuarios la cola de trabajos se atrasa (400 pendientes al terminar), porque el worker procesa unos 4 trabajos por segundo. El registro no se afecta, pero la clasificación llega tarde.
 
-## 8. Seguridad web: escaneo base de OWASP ZAP
+## 7. Observabilidad
 
-El 08/12/2026 se corrió el escaneo base (pasivo) de ZAP 2.17.1 sobre `https://traza-fisi.duckdns.org`, sin iniciar sesión. Recorrió 9 direcciones públicas.
+### 7.1 Panel de monitoreo
 
-| Riesgo | Alertas | Detalle |
+El panel `/monitoreo` es solo para administradores. Muestra:
+- tickets por estado, prioridad y categoría, y registrados y cerrados por día;
+- cumplimiento de plazos, reaperturas y tiempos hasta la primera atención y hasta el cierre;
+- alertas activas (worker caído, escalados, plazos vencidos, clasificaciones por revisar);
+- para la IA: clasificaciones por proveedor, tasa de éxito, respaldos por motivo, errores por cuota, latencia P50/P95/P99, tokens y los últimos errores con su `correlation_id`.
+
+Todo se puede filtrar por fecha, prioridad y categoría, y exportar en CSV con las fórmulas neutralizadas. Cada administrador ve solo su facultad; el superadministrador elige una o todas (C-10). Las cifras salen de consultas a la base, y las pruebas las comparan con consultas directas (CP-17).
+
+### 7.2 Resultados operativos locales
+
+**08/12/2026, revisión final.** Copia local con `seed --demo` (FISI y FCF) y 3 tickets sintéticos clasificados por el worker. Capturas en `capturas_integrante_c/`.
+
+| Ticket | Qué pasó | Resultado |
 |---|---|---|
-| Alto | 0 | — |
-| Medio | 2 | Falta un token anti-CSRF en `/login` (ya conocido, D-07) y el servidor no envía `Content-Security-Policy` |
-| Bajo | 0 | — |
-| Informativo | 3 | Sin hallazgos reales; el posible XSS en `?siguiente=` no aplica porque el valor se escapa y solo se aceptan rutas internas |
+| TRZ-0048 «Sin internet en el laboratorio 3» | Gemini real | Redes, área completa, urgencia alta → **crítica**; 1830 ms, 575 tokens |
+| TRZ-0049 «No imprime la impresora de secretaría» | Gemini real | Clasificado en 1435 ms, 546 tokens |
+| TRZ-0050 «Proyector del aula 105 sin imagen» | Clave de Gemini inválida a propósito | `CLASSIFICATION_FALLBACK` («el proveedor devolvió un error»); clasificado por reglas como Hardware → alta, y asignado |
 
-El servidor sí envía HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` y `Referrer-Policy`. Fuente: `docs/evidencias/zap/README.md`.
+El panel reflejó las 3 llamadas medidas, la tasa de éxito de 67 % y el respaldo con su motivo y su correlación. Son 3 llamadas: prueban que la medición funciona de punta a punta, no son estadística de uso.
+
+**Defecto encontrado en la revisión y corregido:** el gráfico «Registrados y cerrados por día» del administrador sumaba los tickets de todas las facultades. Con los datos de demostración mostraba 47 en vez de 40. Lo cubre una prueba nueva (`test_c10_la_serie_por_dia_solo_cuenta_la_facultad_elegida`).
+
+**07/12/2026 (histórico).** Flujo completo con 2 tickets sintéticos: Gemini clasificó uno en 4 915 ms y el otro cayó a reglas por tiempo agotado. El mismo `correlation_id` apareció en la bitácora y en el registro. El panel, la API y el CSV coincidieron (fuente: `flujo_observabilidad/resumen.md`).
+
+### 7.3 Sentry
+
+Sentry está configurado en la web, el worker y el bot, y solo se activa si hay `SENTRY_DSN`. Antes de enviar, `scrub` quita el texto de la excepción, las variables, la consulta, el cuerpo del pedido, el usuario, los extras y el rastro.
+
+El 08/12/2026 se probó con un proyecto real (`traza-pruebas`). Se provocó un error en cada proceso, con datos personales y claves inventados. Llegaron los 3 eventos con el tipo de error, el archivo y la línea, y **ninguno de los datos inventados**: Sentry muestra «(No error message)» (fuente: `prueba_observabilidad.md`, sección C; captura 08).
+
+El proyecto del servidor (`traza-servidor`) se creó el mismo día; falta poner su DSN en el servidor.
+
+### 7.4 Operativo en el servidor
+
+Pendiente de la validación conjunta (`validacion_operativa.md`). No se reportan cifras de uso del servidor en este capítulo.
+
+## 8. Seguridad
+
+| Control | Resultado | Fuente |
+|---|---|---|
+| Permisos por objeto y por facultad | 39 de 39 comprobaciones de control de acceso correctas (copia local): un solicitante no ve tickets ajenos, un admin no ve otra facultad, y técnicos y solicitantes reciben 403 en las páginas de administración | `zap/control_acceso_local.md` |
+| Escaneo base de ZAP en el servidor (pasivo, sin sesión) | 0 altas, 2 medias (falta de token anti-CSRF y de `Content-Security-Policy`), 3 informativas | `zap/README.md` |
+| ZAP con sesión de 4 roles y escaneo activo (solo en una copia local) | Sin altas confirmadas: Path Traversal y SQL Injection se verificaron a mano como falsos positivos. Medias reales: CSRF (S-1) y CSP (S-2). Baja: una copia de la cookie hecha antes de salir sigue valiendo hasta que vence (S-3) | `zap/autenticado.md`, captura 09 |
+| CSRF en la pantalla de reglas | Token por sesión comparado con `hmac.compare_digest`; sin token, con uno inventado o con el de otra sesión, 403 y no se guarda nada | D-106, `test_rules_page.py` |
+| Privacidad hacia Gemini y Sentry | Pruebas con señuelos: correos, teléfonos, claves y texto del ticket no salen | `test_rn14_…`, `test_monitoring.py` |
+| Inyección en CSV | Los valores que empiezan con `=`, `+`, `-` o `@` salen con `'` delante | `export_service.safe_cell` |
+
+El escaneo activo nunca se corrió contra el servidor compartido.
 
 ## 9. Limitaciones
 
-- Las etiquetas son sintéticas, se redactaron con ayuda de IA y no tienen revisión humana.
-- Las solicitudes son cortas y limpias; las reales tendrán faltas, mezclas de problemas y menos contexto.
-- Hay una sola corrida por variante, y Gemini no es determinista.
-- Con 9 a 22 casos por clase en la validación, un solo error mueve el recall entre 5 y 11 puntos.
-- Hay un criterio sin resolver: si «varias personas sin acceso a un sistema» es SOFTWARE o ACCESOS. La especificación y el dataset no coinciden (TRZ-0004).
-- Las latencias de la evaluación dependen de la carga de Google en ese momento y no son tiempos del sistema en uso.
-- El rendimiento se midió en un equipo local; el escaneo de ZAP no cubrió las páginas con sesión.
+- **Etiquetas sin revisión humana.** Son sintéticas y se elaboraron con ayuda de IA; las métricas miden el acuerdo con ellas.
+- **Textos idealizados.** Las solicitudes del dataset son cortas y limpias; las reales tendrán faltas, mezclas de problemas y menos contexto.
+- **Poca repetición.** Hay una sola corrida por variante y Gemini no es determinista. Con 9 a 22 casos por clase en la validación, un solo error mueve el recall entre 5 y 11 puntos.
+- **Criterio sin resolver (TRZ-0004).** No está decidido si «varias personas sin acceso a un sistema» es SOFTWARE o ACCESOS: la especificación y el dataset no coinciden. Lo decide el equipo.
+- **Latencias.** Las de la evaluación dependen de la carga de Google en ese momento y no son tiempos del sistema en uso.
+- **Rendimiento y escaneo activo.** Se midieron en un equipo local, no en el servidor.
+- **Sin piloto.** El equipo lo reemplazó por la exposición (D-104), así que no hay cifras de usuarios reales.
+- **Riesgo D-89 abierto.** Mientras el equipo no decida, un incidente de seguridad que cae al respaldo puede asignarse sin revisión.
+- **Formularios sin CSRF.** Solo `/admin/reglas` tiene token anti-CSRF; el resto queda como propuesta (S-1).
 
 ## 10. Trabajo futuro
 
-1. Decidir e implementar D-89 (revisión de todo ticket clasificado por respaldo).
-2. Revisar las etiquetas con personas del área de TI y repetir la evaluación sin gastar cuota (`python -m ml.recalculate`).
-3. Medir con tickets reales después del piloto y comparar con la evaluación controlada.
-4. Paginar las listas de tickets y ajustar el worker para que no espere cuando la cola está llena.
-5. Agregar una `Content-Security-Policy` y el token anti-CSRF, y repetir ZAP con sesión iniciada.
+1. Decidir D-89 y, si se aprueba, encender `FALLBACK_REQUIRES_REVIEW` en el servidor.
+2. Revisar las etiquetas con personas del área de TI y recalcular sin gastar cuota (`python -m ml.recalculate`).
+3. Medir con tickets reales en el servidor y compararlos con la evaluación controlada.
+4. Extender el token anti-CSRF a los demás formularios y publicar una CSP (`docs/propuestas/seguridad_csrf_csp.md`).
+5. Paginar las listas de tickets y hacer que el worker no espere cuando la cola está llena.
