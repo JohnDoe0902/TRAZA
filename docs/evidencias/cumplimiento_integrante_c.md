@@ -17,7 +17,7 @@ Una tarea cuenta como **Cumplida** solo si su código está en `main`, tiene pru
 | C-7 | CP-31 · reglas editables por facultad | `rules_service` (matriz y plazos por facultad, FISI por defecto, versión e historial, permisos) y prioridad de las clasificaciones según la facultad. Pantalla `/admin/reglas` con 403 para técnicos, solicitantes y admins de otra facultad | `services/rules_service.py`, `repositories/rules_repository.py`, `services/classification_service.py`, `api/rules.py`, `templates/admin/reglas.html` | `test_rules_service.py` (19), `test_rules_page.py` (28, con CSRF), `acceptance/test_multifacultad.py` (2) | D-101, D-103, D-106, `docs/diseno/c7_reglas_por_facultad.md` | Cumplida | El SLA usa los plazos de cada facultad desde el PR #35 de Johan (D-105), revisado por Fabrizio y unido el 08/12 (`f51b31f`) |
 | C-8 | Evaluación del clasificador | Dataset de 200, auditoría, evaluación reanudable con exactitud, precisión, recall, F1 macro y ponderado, matrices, errores por tipo, latencias P50/P95/P99 y tokens | `ml/data/tickets_v2.csv`, `ml/evaluate.py`, `ml/metrics.py`, `ml/audit_dataset.py`, `ml/review_dataset.py`, `ml/recalculate.py` | `test_evaluate.py`, `test_audit_dataset.py`, `test_review_dataset.py` | `modelo_v2.md` (Gemini 89,6 % de categoría frente a 52,8 % de reglas en 193 casos), `modelo_v2_validacion.md`, `evaluacion_gemini.md`, `auditoria_dataset.md`, `revision_etiquetas.md` | Cumplida | La revisión humana de etiquetas se deja fuera por decisión de Fabrizio (08/12): las métricas usan las etiquetas tal como se redactaron, con ayuda de IA, y el informe debe decirlo. La herramienta de revisión queda para quien quiera hacerla |
 | C-9 | Ejemplos del administrador | Hasta 5 correcciones (`CLASSIFICATION_VALIDATED`) recientes como ejemplos, sin datos personales; medido con ejemplos fuera de lo evaluado | `services/classification_service.py`, `integrations/gemini_provider.py`, `ml/data/ejemplos_v1.csv` | `test_gemini_examples.py` (3), `test_c9_los_ejemplos_no_estan_entre_lo_que_se_evalua`, `test_c9_las_instrucciones_v2_solo_cambian_las_categorias` | `modelo_v2_validacion.md` | Cumplida | — (medida: no mejora de forma medible; ver D-87) |
-| C-10 | RNF-02 · Sentry y panel por facultad | Sentry en web, worker y bot sin datos personales; panel con uso, respaldos, cuota, tasa de éxito y latencias de Gemini; selector de facultad del superadmin en página, API y CSV | `core/monitoring.py`, `main.py`, `workers/*.py`, `services/ai_metrics_service.py`, `scripts/sentry/validar.py`, `api/dashboard.py` | `test_monitoring.py`, `test_sentry_validation.py`, `test_ai_observability.py`, `test_c10_uso_respaldo_y_cuota_de_gemini`, `test_c10_un_trabajo_que_falla_se_avisa_a_sentry`, `test_dashboard_units.py` (8) | `observabilidad_ia.md`, `prueba_observabilidad.md` (sección C, Sentry real), `flujo_observabilidad/`, D-103 | Cumplida | Prueba real hecha el 08/12 con un proyecto de pruebas: 3 de 3 eventos, sin datos personales. Que el servidor tenga su propio DSN es de Johan |
+| C-10 | RNF-02 · Sentry y panel por facultad | Sentry en web, worker y bot sin datos personales; panel con uso, respaldos, cuota, tasa de éxito y latencias de Gemini; selector de facultad del superadmin en página, API y CSV | `core/monitoring.py`, `main.py`, `workers/*.py`, `services/ai_metrics_service.py`, `scripts/sentry/validar.py`, `api/dashboard.py` | `test_monitoring.py`, `test_sentry_validation.py`, `test_ai_observability.py`, `test_c10_uso_respaldo_y_cuota_de_gemini`, `test_c10_un_trabajo_que_falla_se_avisa_a_sentry`, `test_dashboard_units.py` (8) | `observabilidad_ia.md`, `prueba_observabilidad.md` (sección C, Sentry real), `flujo_observabilidad/`, D-103 | Cumplida | Prueba real hecha el 08/12 con un proyecto de pruebas: 3 de 3 eventos, sin datos personales. Repetida en el servidor el 09/12 (`traza-servidor`): 3 de 3, sin señuelos |
 
 ## Criterio del porcentaje
 
@@ -32,7 +32,7 @@ Cada tarea vale lo mismo (1/10). Cumplida = 1; Parcial = 0,5; Bloqueada o no ini
 | C-10 | Cumplida | 1 |
 | **Total** | | **10 de 10 = 100 %** |
 
-Las diez tareas tienen evidencia y están en `main`. Quedan pasos del equipo que no son de C-1 a C-10: aprobar o no D-89, decidir TRZ-0004, poner el `SENTRY_DSN` en el servidor y la validación operativa (`validacion_operativa.md`). El piloto se descartó (D-104, PR #35 de Johan): el sistema se muestra en la exposición.
+Las diez tareas tienen evidencia y están en `main`. Quedan pasos del equipo que no son de C-1 a C-10: aprobar o no D-89, decidir TRZ-0004, y terminar la validación operativa (`validacion_operativa.md`). El piloto se descartó (D-104, PR #35 de Johan): el sistema se muestra en la exposición.
 
 ## Alcance de C-7
 
@@ -49,7 +49,7 @@ La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la ma
 | Seguridad del respaldo (D-89) | Reproducida y comparada; preparada detrás de `FALLBACK_REQUIRES_REVIEW`, **apagada**: RN-04 no cambia hasta que el equipo apruebe | `docs/propuestas/d89_respaldo_con_revision.md`, `test_security_fallback.py` |
 | Piloto | **Descartado por el equipo** (D-104). `docs/piloto/` queda como material preparado y no usado; no hay resultados de piloto | D-104 |
 | Revisión visual final (08/12) | 3 defectos comprobados y corregidos: la serie diaria del panel sumaba otras facultades; los errores de `/admin/reglas` no se anunciaban al lector de pantalla; en el celular la matriz cortaba «Crítica». Además, «Exportar CSV» alineado con el selector de facultad | `dashboard_monitoreo.md`, `capturas_integrante_c/` |
-| Capturas reales | 13 capturas de la copia local con datos sintéticos, Sentry y ZAP | `capturas_integrante_c/README.md` |
+| Capturas reales | 13 capturas de la copia local con datos sintéticos, Sentry y ZAP, y 4 del servidor | `capturas_integrante_c/README.md` |
 
 ## Checklist final
 
@@ -76,9 +76,9 @@ La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la ma
 ### Con Johan
 - [ ] Validación operativa en el servidor (`validacion_operativa.md`, pasos 1 a 9)
 - [x] Proyecto `traza-servidor` de Sentry creado (08/12)
-- [ ] `SENTRY_DSN` en el servidor (Johan, con el DSN que se le entrega por privado)
+- [x] `SENTRY_DSN` en el servidor (Johan, 09/12) y 3 eventos sin señuelos en `traza-servidor`
 - [x] Telegram de Fabrizio vinculado como `tecnico2@traza.test` para la prueba conjunta
-- [ ] Revisión del panel con datos reales en el servidor (falta una cuenta admin)
+- [x] Revisión del panel con datos reales en el servidor (08/12, `validacion_operativa.md` paso 8b)
 - [x] PR #35 (SLA por facultad, D-105): revisado y unido el 08/12 (`f51b31f`)
 - [ ] Correr las 9 pruebas de copias que necesitan Docker sobre la versión final (las otras 35 ya pasan en la CI)
 

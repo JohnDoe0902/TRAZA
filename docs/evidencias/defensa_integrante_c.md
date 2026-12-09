@@ -98,7 +98,7 @@ Todo funciona sin internet salvo los gráficos de Chart.js (vienen de un CDN): s
 
 - Las etiquetas del dataset se hicieron con ayuda de IA y **no tienen revisión humana**.
 - No hay piloto (D-104): no hay cifras de usuarios reales.
-- No hay cifras de uso en el servidor todavía; la validación con Johan está pendiente.
+- Del servidor hay pocas cifras: 7 llamadas reales a Gemini (media 4 s, ninguna agotó el tiempo) y 2 simulacros de falla, un ticket de prueba de punta a punta (TRZ-0015) y Sentry con 3 eventos sin datos personales. No son estadística de uso.
 - El riesgo D-89 sigue abierto hasta que el equipo decida.
 - Solo `/admin/reglas` tiene token anti-CSRF; no hay CSP.
 - El rendimiento y el ZAP activo se midieron en local, no en Azure.
@@ -108,6 +108,6 @@ Todo funciona sin internet salvo los gráficos de Chart.js (vienen de un CDN): s
 
 - Que las etiquetas están validadas por personas.
 - Que las latencias de la evaluación son del sistema en producción.
-- Que el servidor ya envía errores a Sentry: falta poner su DSN.
+- Que Gemini en Azure es más lento por los 2 tiempos agotados del panel: los dos fueron simulacros de falla.
 - Que hubo piloto con usuarios.
 - Que las 9 pruebas de copias con Docker pasan en la versión final: no se han corrido todavía.

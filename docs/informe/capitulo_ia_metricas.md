@@ -3,7 +3,7 @@
 > **Versión final** (integrante C, Fabrizio Huaytalla), 08/12/2026. Cada cifra indica su fuente en `docs/evidencias/`. Se distinguen tres tipos de resultado:
 > - **Experimental:** evaluación controlada con un dataset sintético. No sale del sistema en uso.
 > - **Operativo local:** el sistema funcionando en este equipo con datos sintéticos.
-> - **Operativo en el servidor:** el sistema desplegado en Azure. Este capítulo no tiene cifras de este tipo todavía: la validación en el servidor está pendiente (`validacion_operativa.md`) y no se completa con estimaciones.
+> - **Operativo en el servidor:** el sistema desplegado en Azure, validado el 08 y 09/12 con tickets de prueba del equipo (sección 7.4, `validacion_operativa.md`). Son pocas llamadas: no son estadística de uso.
 
 ## 1. Fundamento técnico
 
@@ -236,11 +236,24 @@ Sentry está configurado en la web, el worker y el bot, y solo se activa si hay 
 
 El 08/12/2026 se probó con un proyecto real (`traza-pruebas`). Se provocó un error en cada proceso, con datos personales y claves inventados. Llegaron los 3 eventos con el tipo de error, el archivo y la línea, y **ninguno de los datos inventados**: Sentry muestra «(No error message)» (fuente: `prueba_observabilidad.md`, sección C; captura 08).
 
-El proyecto del servidor (`traza-servidor`) se creó el mismo día; falta poner su DSN en el servidor.
+El 09/12 se repitió en el servidor, con el proyecto `traza-servidor` y el entorno «pruebas»: llegaron los 3 eventos y ninguno contenía los señuelos (correos, claves ni textos), ni variables, cuerpo, cookies, cabeceras o IP (`validacion_operativa.md`).
 
 ### 7.4 Operativo en el servidor
 
-Pendiente de la validación conjunta (`validacion_operativa.md`). No se reportan cifras de uso del servidor en este capítulo.
+El 08/12/2026 a las 23:39 se leyó el panel del servidor como administrador de la FISI, sin cambiar nada (`validacion_operativa.md`, paso 8b; capturas 11 y 12). Había 14 tickets de prueba del equipo.
+
+Al 09/12 el panel del servidor contaba 9 llamadas medidas a Gemini. Dos de ellas son **simulacros de falla**, no lentitud del modelo: TRZ-0009 (simulacro «Gemini sin respuesta» del 08/12, `pruebas_de_fallos.md`) y TRZ-0014 (paso 5 de la validación). En los dos se cortó Gemini a propósito, la llamada agotó los 10 s y el ticket se clasificó por reglas. El panel mezcla esas llamadas fallidas en la latencia y en el promedio de tokens (`observabilidad_ia.md`), así que para medir a Gemini se separan:
+
+| Indicador | Llamadas reales en el servidor (7) | Evaluación controlada (193) |
+|---|---|---|
+| Tiempos agotados | 0 | 1 de 200 |
+| Latencia media | 3 985 ms | 3 707 ms |
+| Mediana · máxima | 3 022 · 6 999 ms | 3,1 s · — |
+| Tokens por llamada | unos 481 | unos 452 |
+
+Fuente: registro del servidor revisado por Johan el 09/12 (pasos 2 y 3). La media y los tokens cuadran con el panel: 9 llamadas con media de 5 367 ms y 3 370 tokens, menos los 2 simulacros de unos 10,2 s cada uno, dan 3 983 ms y 481 tokens en las 7 reales. Con 7 llamadas no se puede afirmar que Azure sea más lento o más rápido que la evaluación: las cifras son del mismo orden.
+
+El panel y su CSV coincidieron en todas las cifras y con todos los filtros, y un administrador de la FISI recibió 403 al pedir otra facultad. Además, un ticket sintético (TRZ-0015) recorrió el ciclo completo en el servidor: Gemini lo clasificó como crítico en unos 1,9 s con 497 tokens, se asignó solo, el técnico propuso la solución y el solicitante lo cerró; el panel pasó de 8 a 9 llamadas medidas (pasos 1, 4 y 9, capturas 13 y 14). Johan hizo el respaldo simulado (TRZ-0014 se clasificó por reglas y no se perdió) y comprobó que el `correlation_id` del registro es el mismo de los eventos de la bitácora. Sentry del servidor recibió los 3 errores de prueba (web, worker y bot) sin ninguno de los datos señuelo (sección 7.3).
 
 ## 8. Seguridad
 
