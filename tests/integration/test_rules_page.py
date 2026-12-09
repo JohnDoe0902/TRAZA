@@ -141,6 +141,10 @@ def test_cp31_un_valor_invalido_se_rechaza_sin_cambiar_nada(
     assert page.status_code == 422
     assert "Revisa los campos marcados" in page.text
     assert "is-invalid" in page.text
+    # El lector de pantalla anuncia el campo con error y su mensaje
+    assert 'aria-invalid="true"' in page.text
+    assert f'aria-describedby="{field}-error' in page.text
+    assert f'id="{field}-error"' in page.text
     assert versions(db, fisi) == before
 
 
