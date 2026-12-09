@@ -48,7 +48,8 @@
       {% endfor %}
     </select>
   </div>
-  <div class="col-12 col-lg-4 d-flex gap-2">
+  {# Con el selector de facultad no caben en la fila: van en una propia, con Exportar a la derecha #}
+  <div class="col-12 {% if not scope.units %}col-lg-4{% endif %} d-flex gap-2">
     <button class="btn btn-primary btn-sm" type="submit">Filtrar</button>
     <a class="btn btn-outline-secondary btn-sm" href="/monitoreo">Limpiar</a>
     <a class="btn btn-outline-secondary btn-sm ms-auto" id="exportar" href="{{ export_url }}">Exportar CSV</a>

@@ -28,6 +28,11 @@
   border-radius: 0.2rem;
 }
 
+/* Pantalla de reglas: en el celular la tabla se desplaza antes que cortar «Crítica» */
+.rules-matrix .form-select {
+  min-width: 6.5rem;
+}
+
 /* Bitácora del ticket */
 .timeline {
   border-left: 2px solid var(--bs-border-color);

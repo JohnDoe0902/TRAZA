@@ -53,7 +53,7 @@
       <h2 class="h5">Matriz de prioridad</h2>
       <div class="card shadow-sm">
         <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
+          <table class="table table-sm align-middle mb-0 rules-matrix">
             <caption class="small px-2">Filas: impacto. Columnas: urgencia.</caption>
             <thead class="table-light">
               <tr>
@@ -72,12 +72,13 @@
                     Prioridad para impacto {{ impact | impact_label }} y urgencia {{ urgency | urgency_label }}
                   </label>
                   <select id="{{ name }}" name="{{ name }}"
-                          class="form-select form-select-sm {% if errors[name] %}is-invalid{% endif %}">
+                          class="form-select form-select-sm {% if errors[name] %}is-invalid{% endif %}"
+                          {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
                     {% for priority in priorities %}
                     <option value="{{ priority.value }}" {% if values[name] == priority.value %}selected{% endif %}>{{ priority | priority_label }}</option>
                     {% endfor %}
                   </select>
-                  {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+                  {% if errors[name] %}<div id="{{ name }}-error" class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
                 </td>
                 {% endfor %}
               </tr>
@@ -100,9 +101,10 @@
               <input type="number" id="{{ name }}" name="{{ name }}" min="1" max="{{ max_minutes }}"
                      step="1" inputmode="numeric" value="{{ values[name] }}"
                      class="form-control {% if errors[name] %}is-invalid{% endif %}"
-                     aria-describedby="{{ name }}-ayuda" required>
+                     {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error {{ name }}-ayuda"
+                     {% else %}aria-describedby="{{ name }}-ayuda"{% endif %} required>
               <span class="input-group-text">minutos</span>
-              {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+              {% if errors[name] %}<div id="{{ name }}-error" class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
             </div>
             <div id="{{ name }}-ayuda" class="form-text">
               {% if readable[priority] %}Equivale a {{ readable[priority] }}.{% endif %}
