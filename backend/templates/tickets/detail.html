@@ -1,256 +1,324 @@
 {% extends "base.html" %}
+{% import "components/ui.html" as ui %}
 {% block title %}{{ ticket.public_code }}{% endblock %}
+
+{#
+  Detalle del ticket. Arriba la traza (en qué paso está). Debajo, dos columnas:
+    principal: lo que toca hacer ahora, el problema, las fotos y la bitácora;
+    lateral:   clasificación, seguimiento y los formularios del administrador.
+  En el celular es una sola columna; las clases slot-* fijan el orden (pages.css).
+  Qué acciones aparecen lo decide el router (actions.*), no la plantilla.
+#}
 {% block content %}
-<nav aria-label="breadcrumb">
-  <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="/tickets">Tickets</a></li>
-    <li class="breadcrumb-item active" aria-current="page">{{ ticket.public_code }}</li>
-  </ol>
+{% set code = ticket.public_code %}
+
+<nav class="crumbs" aria-label="Volver">
+  <a href="/tickets">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    {%- if user.role == Role.REQUESTER %}Mis solicitudes{% elif user.role == Role.TECHNICIAN %}Tickets asignados{% else %}Tickets{% endif -%}
+  </a>
 </nav>
 
-{% if flash %}
-<div class="alert alert-{{ flash.kind }} py-2" role="status">{{ flash.text }}</div>
-{% endif %}
+<header class="ticket-head">
+  <div class="page-heading">
+    <h1 class="page-title"><span class="ticket-code code-ref">{{ code }}</span>{{ ticket.title }}</h1>
+  </div>
+  {{ ui.status_tag(ticket.status, "lg") }}
+</header>
 
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-  <h1 class="h3 mb-0"><span class="font-monospace">{{ ticket.public_code }}</span> · {{ ticket.title }}</h1>
-  <span class="badge fs-6 {{ STATUS_BADGES[ticket.status] }}">{{ ticket.status | status_label }}</span>
+{{ ui.flash_message(flash) }}
+
+<div class="surface ticket-trace">
+  {{ ui.trace(ticket.status) }}
 </div>
 
-<div class="row g-4">
-  <div class="col-lg-8">
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <h2 class="h6 text-body-secondary text-uppercase small">Descripción</h2>
-        <p class="ticket-description mb-3">{{ ticket.description }}</p>
-        <h2 class="h6 text-body-secondary text-uppercase small">Ubicación</h2>
-        <p class="mb-0">{{ ticket.location or "No indicada" }}</p>
-        {% if ticket.resolution_text %}
-        <h2 class="h6 text-body-secondary text-uppercase small mt-3">Solución propuesta</h2>
-        <p class="ticket-description mb-0">{{ ticket.resolution_text }}</p>
-        {% endif %}
-      </div>
-    </div>
+<div class="detail">
+  <div class="detail-main">
 
-    {% if attachments or can_add_photo %}
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <h2 class="h6 mb-3">Fotos</h2>
-        {% if attachments %}
-        <div class="row g-2 mb-3">
-          {% for attachment in attachments %}
-          {% set photo_url = "/tickets/" ~ ticket.public_code ~ "/fotos/" ~ attachment.id %}
-          <div class="col-6 col-md-4">
-            <a href="{{ photo_url }}" target="_blank" rel="noopener" class="d-block border rounded overflow-hidden">
-              <img src="{{ photo_url }}" alt="Foto adjunta: {{ attachment.file_name }}" class="img-fluid" loading="lazy">
-            </a>
-            <div class="small text-body-secondary text-truncate mt-1" title="{{ attachment.file_name }}">
-              {{ attachment.file_name }} · {{ attachment.created_at | local_datetime }}
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-        {% else %}
-        <p class="text-body-secondary small">El ticket todavía no tiene fotos.</p>
-        {% endif %}
-        {% if can_add_photo %}
-        <form method="post" action="/tickets/{{ ticket.public_code }}/fotos" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start">
-          <div class="flex-grow-1">
-            <label for="foto" class="visually-hidden">Foto del problema</label>
-            <input type="file" id="foto" name="foto" accept="{{ photo_types }}" class="form-control form-control-sm" aria-describedby="foto-help" required>
-            <div id="foto-help" class="form-text">JPG o PNG de hasta {{ photo_max_mb }} MB.</div>
-          </div>
-          <button type="submit" class="btn btn-sm btn-outline-primary">Agregar foto</button>
-        </form>
-        {% endif %}
-      </div>
-    </div>
-    {% endif %}
-
+    {# --- Lo que toca hacer ahora --- #}
     {% if actions.can_confirm %}
-    <div class="card shadow-sm border-warning mb-4">
-      <div class="card-body">
-        <h2 class="h5">¿El problema quedó solucionado?</h2>
-        <p class="small text-body-secondary">Tu respuesta cierra el ticket o lo devuelve al técnico.</p>
-        <form method="post" action="/tickets/{{ ticket.public_code }}/confirmar" class="d-flex flex-wrap gap-2">
-          <button type="submit" name="answer" value="YES" class="btn btn-success">Sí, se solucionó</button>
-          <button type="submit" name="answer" value="NO" class="btn btn-outline-danger">No, continúa</button>
+    <section class="surface confirm-card slot-action" aria-labelledby="confirmar-titulo">
+      <div class="surface-body">
+        <div>
+          <h2 class="confirm-question" id="confirmar-titulo">¿El problema quedó solucionado?</h2>
+          <p class="text-muted-ink mt-1 mb-0">Tu respuesta cierra el ticket o lo devuelve al técnico.</p>
+        </div>
+        {% if ticket.resolution_text %}
+        <div>
+          <h3 class="ticket-field-label">Solución propuesta</h3>
+          <p class="ticket-solution text-pre m-0">{{ ticket.resolution_text }}</p>
+        </div>
+        {% endif %}
+        <form method="post" action="/tickets/{{ code }}/confirmar" class="confirm-actions">
+          <button type="submit" name="answer" value="YES" class="btn btn-success">
+            <i class="bi bi-check-lg" aria-hidden="true"></i>Sí, se solucionó
+          </button>
+          <button type="submit" name="answer" value="NO" class="btn btn-outline-danger">
+            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>No, continúa
+          </button>
         </form>
       </div>
-    </div>
-    {% endif %}
-
-    {% if actions.can_close_exceptionally %}
-    <div class="card shadow-sm border-danger-subtle mb-4">
-      <div class="card-body">
-        <h2 class="h6">Cierre excepcional</h2>
-        <p class="small text-body-secondary">
-          Solo si el solicitante no puede responder. Quedará registrado como cierre del administrador,
-          no como confirmación del solicitante.
-        </p>
-        <form method="post" action="/tickets/{{ ticket.public_code }}/cerrar">
-          <input type="hidden" name="version" value="{{ ticket.version }}">
-          <label for="close-reason" class="form-label small">Motivo <span class="text-danger">*</span></label>
-          <textarea id="close-reason" name="reason" rows="2" maxlength="500" class="form-control form-control-sm mb-2" required></textarea>
-          <button type="submit" class="btn btn-sm btn-outline-danger">Cerrar sin confirmación</button>
-        </form>
-      </div>
-    </div>
+    </section>
     {% endif %}
 
     {% if actions.can_start or actions.can_resolve %}
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <h2 class="h6 mb-3">Atención técnica</h2>
+    <section class="surface slot-action" aria-labelledby="atencion-titulo">
+      <div class="surface-header">
+        <h2 class="surface-title" id="atencion-titulo">Atención técnica</h2>
+      </div>
+      <div class="surface-body stack">
         {% if actions.can_start %}
-        <form method="post" action="/tickets/{{ ticket.public_code }}/iniciar">
+        <form method="post" action="/tickets/{{ code }}/iniciar">
           <input type="hidden" name="version" value="{{ ticket.version }}">
           <button type="submit" class="btn btn-primary">
-            {% if ticket.status == "REABIERTO" %}Retomar atención{% else %}Iniciar atención{% endif %}
+            <i class="bi bi-play-fill" aria-hidden="true"></i>{% if ticket.status == "REABIERTO" %}Retomar atención{% else %}Iniciar atención{% endif %}
           </button>
         </form>
         {% endif %}
         {% if actions.can_resolve %}
-        <form method="post" action="/tickets/{{ ticket.public_code }}/resolver">
+        <form method="post" action="/tickets/{{ code }}/resolver">
           <input type="hidden" name="version" value="{{ ticket.version }}">
-          <label for="resolution_text" class="form-label">Solución aplicada <span class="text-danger">*</span></label>
+          <label for="resolution_text" class="form-label">Solución aplicada {{ ui.required() }}</label>
           <textarea id="resolution_text" name="resolution_text" rows="4" maxlength="2000"
-                    class="form-control mb-2" required aria-describedby="resolution-help"></textarea>
-          <div id="resolution-help" class="form-text mb-3">Entre 10 y 2000 caracteres. El ticket se cierra solo cuando el solicitante lo confirma.</div>
-          <button type="submit" class="btn btn-primary">Proponer solución</button>
+                    class="form-control" required aria-describedby="resolution-help"></textarea>
+          <div id="resolution-help" class="form-text">Entre 10 y 2000 caracteres. El ticket se cierra solo cuando el solicitante lo confirma.</div>
+          <div class="form-actions mt-3">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-send" aria-hidden="true"></i>Proponer solución
+            </button>
+          </div>
         </form>
         {% endif %}
       </div>
-    </div>
+    </section>
     {% endif %}
 
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h2 class="h6 mb-3">Bitácora</h2>
-        <ol class="timeline list-unstyled mb-0">
+    {# --- El problema --- #}
+    <section class="surface slot-info" aria-labelledby="problema-titulo">
+      <div class="surface-header">
+        <h2 class="surface-title" id="problema-titulo">Problema reportado</h2>
+      </div>
+      <div class="surface-body">
+        <div class="ticket-field">
+          <h3 class="ticket-field-label">Descripción</h3>
+          <p class="ticket-field-value text-pre">{{ ticket.description }}</p>
+        </div>
+        <div class="ticket-field">
+          <h3 class="ticket-field-label">Ubicación</h3>
+          <p class="ticket-field-value">{{ ticket.location or "No indicada" }}</p>
+        </div>
+        {# Mientras el solicitante debe responder, la solución va en la tarjeta de confirmación #}
+        {% if ticket.resolution_text and not actions.can_confirm %}
+        <div class="ticket-field">
+          <h3 class="ticket-field-label">Solución propuesta</h3>
+          <p class="ticket-field-value ticket-solution text-pre">{{ ticket.resolution_text }}</p>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    {# --- Fotos --- #}
+    {% if attachments or can_add_photo %}
+    <section class="surface slot-photos" aria-labelledby="fotos-titulo">
+      <div class="surface-header">
+        <h2 class="surface-title" id="fotos-titulo">Fotos</h2>
+      </div>
+      <div class="surface-body stack">
+        {% if attachments %}
+        <div class="photo-grid">
+          {% for attachment in attachments %}
+          {% set photo_url = "/tickets/" ~ code ~ "/fotos/" ~ attachment.id %}
+          <figure class="photo m-0">
+            <a class="photo-frame" href="{{ photo_url }}" target="_blank" rel="noopener">
+              <img src="{{ photo_url }}" alt="Foto adjunta: {{ attachment.file_name }}" loading="lazy">
+            </a>
+            <figcaption class="photo-caption" title="{{ attachment.file_name }}">
+              {{ attachment.file_name }}, {{ attachment.created_at | local_datetime }}
+            </figcaption>
+          </figure>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted-ink m-0">El ticket todavía no tiene fotos.</p>
+        {% endif %}
+        {% if can_add_photo %}
+        <form method="post" action="/tickets/{{ code }}/fotos" enctype="multipart/form-data">
+          <label for="foto" class="form-label">Agregar una foto</label>
+          <div class="photo-upload">
+            <input type="file" id="foto" name="foto" accept="{{ photo_types }}"
+                   class="form-control" aria-describedby="foto-help" required>
+            <button type="submit" class="btn btn-outline-primary">
+              <i class="bi bi-camera" aria-hidden="true"></i>Agregar foto
+            </button>
+          </div>
+          <div id="foto-help" class="form-text">JPG o PNG de hasta {{ photo_max_mb }} MB.</div>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {# --- Bitácora: cada cambio queda registrado (regla 3) --- #}
+    <section class="surface slot-log" aria-labelledby="bitacora-titulo">
+      <div class="surface-header">
+        <div>
+          <h2 class="surface-title" id="bitacora-titulo">Bitácora</h2>
+          <p class="surface-hint">Cada cambio del ticket, con fecha y responsable.</p>
+        </div>
+      </div>
+      <div class="surface-body">
+        <ol class="log">
           {% for event in events %}
-          <li class="timeline-item">
-            <div class="d-flex flex-wrap justify-content-between gap-2">
-              <strong class="small">{{ event.event_type | event_label }}</strong>
-              <span class="small text-body-secondary text-nowrap">{{ event.created_at | local_datetime("%d/%m/%Y %H:%M:%S") }}</span>
+          {% set detail = describe_event(event, users) %}
+          <li class="log-item tone-{{ EVENT_TONES.get(event.event_type, 'neutral') }}">
+            <span class="log-dot" aria-hidden="true"></span>
+            <div class="log-head">
+              <span class="log-title">{{ event.event_type | event_label }}</span>
+              <span class="log-time">{{ event.created_at | local_datetime("%d/%m/%Y %H:%M:%S") }}</span>
             </div>
-            {% set detail = describe_event(event, users) %}
-            {% if detail %}<div class="small">{{ detail }}</div>{% endif %}
-            <div class="small text-body-secondary">
+            {% if detail %}<div class="log-detail">{{ detail }}</div>{% endif %}
+            <div class="log-actor">
               {% if event.actor_id %}{{ users[event.actor_id].full_name if event.actor_id in users else "Usuario " ~ event.actor_id }}{% elif event.actor_type == "INTEGRATION" %}Integración{% else %}Sistema{% endif %}
             </div>
           </li>
           {% endfor %}
         </ol>
       </div>
-    </div>
+    </section>
   </div>
 
-  <div class="col-lg-4">
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <h2 class="h6 mb-3">Clasificación</h2>
+  <div class="detail-side">
+    {# --- Clasificación: la IA sugiere, la matriz decide (regla 4) --- #}
+    <section class="surface slot-side" aria-labelledby="clasificacion-titulo">
+      <div class="surface-header">
+        <h2 class="surface-title" id="clasificacion-titulo">Clasificación</h2>
+      </div>
+      <div class="surface-body">
         {% if ticket.priority %}
-        <dl class="row small mb-0">
-          <dt class="col-6">Categoría</dt><dd class="col-6">{{ ticket.category | category_label }}</dd>
-          <dt class="col-6">Impacto</dt><dd class="col-6">{{ ticket.impact | impact_label }}</dd>
-          <dt class="col-6">Urgencia</dt><dd class="col-6">{{ ticket.urgency | urgency_label }}</dd>
-          <dt class="col-6">Prioridad</dt>
-          <dd class="col-6"><span class="badge {{ PRIORITY_BADGES[ticket.priority] }}">{{ ticket.priority | priority_label }}</span></dd>
+        <dl class="meta">
+          <dt>Categoría</dt><dd>{{ ticket.category | category_label }}</dd>
+          <dt>Impacto</dt><dd>{{ ticket.impact | impact_label }}</dd>
+          <dt>Urgencia</dt><dd>{{ ticket.urgency | urgency_label }}</dd>
+          <dt>Prioridad</dt><dd>{{ ui.priority_tag(ticket.priority) }}</dd>
         </dl>
         {% else %}
-        <p class="small text-body-secondary mb-0">Pendiente de clasificación automática.</p>
+        <p class="text-muted-ink m-0">Pendiente de clasificación automática.</p>
         {% endif %}
         {% if ticket.review_required %}
-        <div class="alert alert-warning small py-2 mt-3 mb-0">Requiere revisión del administrador: no se asigna automáticamente.</div>
+        {% call ui.notice("warning", "status", "mt-3 mb-0") %}Requiere revisión del administrador: no se asigna automáticamente.{% endcall %}
         {% endif %}
         {% if classification %}
-        <p class="small text-body-secondary mt-3 mb-0">
+        <p class="classification-note">
           {% if classification.provider == "manual" %}Validada por el administrador.
-          {% else %}Sugerida por: {{ classification.provider }}{% if classification.model_version %} ({{ classification.model_version }}){% endif %}{% if classification.confidence is not none %} · confianza {{ classification.confidence }}{% endif %}.{% endif %}
+          {% else %}Sugerida por: {{ classification.provider }}{% if classification.model_version %} ({{ classification.model_version }}){% endif %}{% if classification.confidence is not none %}, confianza {{ classification.confidence }}{% endif %}.{% endif %}
           {% if classification.rationale %}<br>«{{ classification.rationale }}»{% endif %}
         </p>
         {% endif %}
       </div>
-    </div>
+    </section>
 
     {% if actions.can_validate_classification %}
-    <div class="card shadow-sm mb-4 {% if ticket.review_required %}border-warning{% endif %}">
-      <div class="card-body">
-        <h2 class="h6 mb-1">Validar clasificación</h2>
-        <p class="small text-body-secondary">Confirma o corrige la sugerencia. La prioridad la recalcula la matriz.</p>
-        <form method="post" action="/tickets/{{ ticket.public_code }}/clasificacion">
-          <input type="hidden" name="version" value="{{ ticket.version }}">
-          <label for="category" class="form-label small mb-1">Categoría</label>
-          <select id="category" name="category" class="form-select form-select-sm mb-2" required>
-            {% for value, label in CATEGORY_LABELS.items() %}
-            <option value="{{ value }}" {% if ticket.category == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-          <label for="impact" class="form-label small mb-1">Impacto</label>
-          <select id="impact" name="impact" class="form-select form-select-sm mb-2" required>
-            {% for value, label in IMPACT_LABELS.items() %}
-            <option value="{{ value }}" {% if ticket.impact == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-          <label for="urgency" class="form-label small mb-1">Urgencia</label>
-          <select id="urgency" name="urgency" class="form-select form-select-sm mb-3" required>
-            {% for value, label in URGENCY_LABELS.items() %}
-            <option value="{{ value }}" {% if ticket.urgency == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-          <button type="submit" class="btn btn-sm {% if ticket.review_required %}btn-warning{% else %}btn-outline-primary{% endif %}">
-            {% if ticket.review_required %}Validar y liberar asignación{% else %}Guardar clasificación{% endif %}
-          </button>
-        </form>
+    <section class="surface slot-side{% if ticket.review_required %} surface--attention{% endif %}" aria-labelledby="validar-titulo">
+      <div class="surface-header">
+        <div>
+          <h2 class="surface-title" id="validar-titulo">Validar clasificación</h2>
+          <p class="surface-hint">Confirma o corrige la sugerencia. La prioridad la recalcula la matriz.</p>
+        </div>
       </div>
-    </div>
+      <form class="surface-body side-form" method="post" action="/tickets/{{ code }}/clasificacion">
+        <input type="hidden" name="version" value="{{ ticket.version }}">
+        <label for="category" class="form-label">Categoría</label>
+        <select id="category" name="category" class="form-select form-select-sm" required>
+          {% for value, label in CATEGORY_LABELS.items() %}
+          <option value="{{ value }}" {% if ticket.category == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <label for="impact" class="form-label">Impacto</label>
+        <select id="impact" name="impact" class="form-select form-select-sm" required>
+          {% for value, label in IMPACT_LABELS.items() %}
+          <option value="{{ value }}" {% if ticket.impact == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <label for="urgency" class="form-label">Urgencia</label>
+        <select id="urgency" name="urgency" class="form-select form-select-sm" required>
+          {% for value, label in URGENCY_LABELS.items() %}
+          <option value="{{ value }}" {% if ticket.urgency == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm w-100 {% if ticket.review_required %}btn-warning{% else %}btn-outline-primary{% endif %}">
+          {% if ticket.review_required %}Validar y liberar asignación{% else %}Guardar clasificación{% endif %}
+        </button>
+      </form>
+    </section>
     {% endif %}
 
-    <div class="card shadow-sm mb-4">
-      <div class="card-body">
-        <h2 class="h6 mb-3">Seguimiento</h2>
-        <dl class="row small mb-0">
-          {% if user.role == Role.SUPERADMIN %}<dt class="col-6">Facultad</dt><dd class="col-6">{{ ticket.unit.code }}</dd>{% endif %}
-          <dt class="col-6">Solicitante</dt><dd class="col-6">{{ ticket.requester.full_name }}</dd>
-          <dt class="col-6">Técnico</dt>
-          <dd class="col-6">{{ ticket.assigned_technician.full_name if ticket.assigned_technician else "Sin asignar" }}</dd>
-          <dt class="col-6">Registrado</dt><dd class="col-6">{{ ticket.created_at | local_datetime }}</dd>
-          <dt class="col-6">Primera atención</dt><dd class="col-6">{{ ticket.first_response_at | local_datetime }}</dd>
-          <dt class="col-6">Actualizado</dt><dd class="col-6">{{ ticket.updated_at | local_datetime }}</dd>
+    {# --- Seguimiento --- #}
+    <section class="surface slot-side" aria-labelledby="seguimiento-titulo">
+      <div class="surface-header">
+        <h2 class="surface-title" id="seguimiento-titulo">Seguimiento</h2>
+      </div>
+      <div class="surface-body">
+        <dl class="meta">
+          {% if user.role == Role.SUPERADMIN %}<dt>Facultad</dt><dd>{{ ticket.unit.code }}</dd>{% endif %}
+          <dt>Solicitante</dt><dd>{{ ticket.requester.full_name }}</dd>
+          <dt>Técnico</dt><dd>{{ ticket.assigned_technician.full_name if ticket.assigned_technician else "Sin asignar" }}</dd>
+          <dt>Registrado</dt><dd class="tabular">{{ ticket.created_at | local_datetime }}</dd>
+          <dt>Primera atención</dt><dd class="tabular">{{ ticket.first_response_at | local_datetime }}</dd>
+          <dt>Actualizado</dt><dd class="tabular">{{ ticket.updated_at | local_datetime }}</dd>
           {% if ticket.closed_at %}
-          <dt class="col-6">Cerrado</dt><dd class="col-6">{{ ticket.closed_at | local_datetime }}</dd>
+          <dt>Cerrado</dt><dd class="tabular">{{ ticket.closed_at | local_datetime }}</dd>
           {% endif %}
           {% if ticket.reopen_count %}
-          <dt class="col-6">Reaperturas</dt><dd class="col-6">{{ ticket.reopen_count }}</dd>
+          <dt>Reaperturas</dt><dd class="tabular">{{ ticket.reopen_count }}</dd>
           {% endif %}
           {% if ticket.escalated_at %}
-          <dt class="col-6">Escalado</dt>
-          <dd class="col-6"><span class="badge text-bg-danger">Escalado</span> {{ ticket.escalated_at | local_datetime }}</dd>
+          <dt>Escalado</dt>
+          <dd><span class="flag tone-red">Escalado</span> <span class="tabular">{{ ticket.escalated_at | local_datetime }}</span></dd>
           {% endif %}
         </dl>
       </div>
-    </div>
+    </section>
 
     {% if actions.can_assign %}
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h2 class="h6 mb-3">{% if ticket.assigned_technician_id %}Reasignar{% else %}Asignar técnico{% endif %}</h2>
-        <form method="post" action="/tickets/{{ ticket.public_code }}/asignar">
-          <input type="hidden" name="version" value="{{ ticket.version }}">
-          <label for="technician_id" class="form-label small">Técnico activo</label>
-          <select id="technician_id" name="technician_id" class="form-select form-select-sm mb-2" required>
-            {% for technician in technicians %}
-            <option value="{{ technician.id }}" {% if technician.id == ticket.assigned_technician_id %}selected{% endif %}>{{ technician.full_name }}</option>
-            {% endfor %}
-          </select>
-          <label for="reason" class="form-label small">Motivo {% if ticket.assigned_technician_id %}<span class="text-danger">*</span>{% else %}(opcional){% endif %}</label>
-          <input type="text" id="reason" name="reason" maxlength="500" class="form-control form-control-sm mb-3"
-                 {% if ticket.assigned_technician_id %}required{% endif %}>
-          <button type="submit" class="btn btn-sm btn-primary">Guardar asignación</button>
-        </form>
+    <section class="surface slot-side" aria-labelledby="asignar-titulo">
+      <div class="surface-header">
+        <h2 class="surface-title" id="asignar-titulo">{% if ticket.assigned_technician_id %}Reasignar{% else %}Asignar técnico{% endif %}</h2>
       </div>
-    </div>
+      <form class="surface-body side-form" method="post" action="/tickets/{{ code }}/asignar">
+        <input type="hidden" name="version" value="{{ ticket.version }}">
+        <label for="technician_id" class="form-label">Técnico activo</label>
+        <select id="technician_id" name="technician_id" class="form-select form-select-sm" required>
+          {% for technician in technicians %}
+          <option value="{{ technician.id }}" {% if technician.id == ticket.assigned_technician_id %}selected{% endif %}>{{ technician.full_name }}</option>
+          {% endfor %}
+        </select>
+        <label for="reason" class="form-label">Motivo {% if ticket.assigned_technician_id %}{{ ui.required() }}{% else %}(opcional){% endif %}</label>
+        <input type="text" id="reason" name="reason" maxlength="500" class="form-control form-control-sm"
+               {% if ticket.assigned_technician_id %}required{% endif %}>
+        <button type="submit" class="btn btn-sm btn-primary w-100">Guardar asignación</button>
+      </form>
+    </section>
+    {% endif %}
+
+    {# --- Cierre excepcional: acción poco común, va al final y en rojo --- #}
+    {% if actions.can_close_exceptionally %}
+    <section class="surface surface--danger slot-side" aria-labelledby="cierre-titulo">
+      <div class="surface-header">
+        <div>
+          <h2 class="surface-title" id="cierre-titulo">Cierre excepcional</h2>
+          <p class="surface-hint">
+            Solo si el solicitante no puede responder. Quedará registrado como cierre del
+            administrador, no como confirmación del solicitante.
+          </p>
+        </div>
+      </div>
+      <form class="surface-body side-form" method="post" action="/tickets/{{ code }}/cerrar">
+        <input type="hidden" name="version" value="{{ ticket.version }}">
+        <label for="close-reason" class="form-label">Motivo {{ ui.required() }}</label>
+        <textarea id="close-reason" name="reason" rows="2" maxlength="500" class="form-control form-control-sm" required></textarea>
+        <button type="submit" class="btn btn-sm btn-outline-danger w-100">Cerrar sin confirmación</button>
+      </form>
+    </section>
     {% endif %}
   </div>
 </div>

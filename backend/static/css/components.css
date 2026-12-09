@@ -1,0 +1,786 @@
+/* ==========================================================================
+   TRAZA: components.css
+   Piezas reutilizables. Cada una corresponde a una macro de
+   templates/components/ui.html (salvo las tablas, que son HTML normal).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Tonos. Un componente con la clase tone-* toma tres variables:
+   --tone-bg (fondo), --tone-fg (texto) y --tone-dot (punto, anillo o línea).
+   Python decide el tono (STATUS_TONES y EVENT_TONES en core/templating.py) y el
+   CSS el color. Los estados y la bitácora solo usan neutral, blue, navy y red;
+   green y amber quedan para avisos puntuales (por ejemplo, el vínculo de Telegram).
+   -------------------------------------------------------------------------- */
+.tone-neutral { --tone-bg: #eef1f5; --tone-fg: #4a576d; --tone-dot: #9aa6b8; }
+.tone-blue    { --tone-bg: #eaf3fe; --tone-fg: #0a58bd; --tone-dot: #0b6bd8; }
+.tone-navy    { --tone-bg: #e8eef7; --tone-fg: #0c3b78; --tone-dot: #0c3b78; }
+.tone-red     { --tone-bg: var(--tz-red-soft);   --tone-fg: var(--tz-red-fg);   --tone-dot: var(--tz-red); }
+.tone-green   { --tone-bg: var(--tz-green-soft); --tone-fg: var(--tz-green-fg); --tone-dot: var(--tz-green); }
+.tone-amber   { --tone-bg: var(--tz-amber-soft); --tone-fg: var(--tz-amber-fg); --tone-dot: var(--tz-amber); }
+
+/* --------------------------------------------------------------------------
+   Etiqueta: punto + texto, sin caja
+   -------------------------------------------------------------------------- */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--tz-ink);
+  font-size: var(--tz-text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tag::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tone-dot, var(--tz-ink-faint));
+}
+
+/* Estado del ticket (macro status_tag): un anillo que se llena según el paso
+   de la traza (vacío al registrarse, lleno al cerrarse). Así el avance se lee
+   sin necesidad de un color distinto para cada estado. */
+.tag--status { --pie: 0%; }
+.tag--status[data-step="1"] { --pie: 25%; }
+.tag--status[data-step="2"] { --pie: 50%; }
+.tag--status[data-step="3"] { --pie: 75%; }
+.tag--status[data-step="4"] { --pie: 100%; }
+
+.tag--status::before {
+  width: 0.95rem;
+  height: 0.95rem;
+  padding: 2px;  /* aire entre el anillo y el relleno */
+  border: 1.5px solid var(--tone-dot);
+  background: conic-gradient(var(--tone-dot) var(--pie), transparent 0) content-box;
+}
+
+/* Pendiente: todavía nadie lo tomó, el anillo va punteado */
+.tag--status[data-step="0"]::before { border-style: dashed; }
+
+/* Solo «Reabierto» cambia de color: es el estado que pide atención */
+.tag--status.tone-red { color: var(--tone-fg); }
+
+.tag--lg {
+  gap: 0.6rem;
+  font-size: var(--tz-text-md);
+}
+
+.tag--lg.tag--status::before {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-width: 2px;
+}
+
+/* Marca corta junto a un título: Escalado, Plazo vencido, Revisión */
+.flag {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-size: var(--tz-text-xs);
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+.flags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-left: 0.4rem;
+}
+
+/* --------------------------------------------------------------------------
+   Prioridad: barras de señal de 1 a 4 (macro priority_tag).
+   Un solo color; la crítica, en rojo.
+   -------------------------------------------------------------------------- */
+.prio {
+  --prio-color: var(--tz-navy);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--tz-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.prio-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.85rem;
+}
+
+.prio-bars i {
+  width: 3px;
+  border-radius: 2px;
+  background: #d9dfe8;
+}
+
+.prio-bars i:nth-child(1) { height: 30%; }
+.prio-bars i:nth-child(2) { height: 55%; }
+.prio-bars i:nth-child(3) { height: 78%; }
+.prio-bars i:nth-child(4) { height: 100%; }
+
+.prio--4 {
+  --prio-color: var(--tz-red);
+  color: var(--tz-red-fg);
+  font-weight: 600;
+}
+
+/* Se encienden tantas barras como el nivel */
+.prio--1 .prio-bars i:nth-child(-n + 1),
+.prio--2 .prio-bars i:nth-child(-n + 2),
+.prio--3 .prio-bars i:nth-child(-n + 3),
+.prio--4 .prio-bars i:nth-child(-n + 4) {
+  background: var(--prio-color);
+}
+
+.prio--none {
+  color: var(--tz-ink-muted);
+  font-weight: 400;
+}
+
+/* --------------------------------------------------------------------------
+   Traza: el recorrido del ticket en cinco pasos (macro trace)
+   Es el elemento propio de TRAZA. Al abrir un ticket la línea se dibuja una vez
+   hasta el paso actual; el resto de la interfaz se mantiene quieta.
+   -------------------------------------------------------------------------- */
+.trace {
+  --node: 1.75rem;
+  --progress: 0;
+  --trace-color: var(--tz-accent);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cerrado: el recorrido completo en azul marino */
+.trace.tone-navy { --trace-color: var(--tz-navy); }
+
+/* Riel gris de punta a punta y línea de avance encima (del centro del 1.º al 5.º nodo) */
+.trace::before,
+.trace::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--node) / 2 - 1.5px);
+  left: 10%;
+  height: 3px;
+  border-radius: 3px;
+}
+
+.trace::before {
+  right: 10%;
+  background: var(--tz-fill);
+}
+
+.trace::after {
+  width: calc(80% * var(--progress));
+  background: var(--trace-color);
+  transform-origin: left center;
+  animation: trace-draw var(--tz-slow) var(--tz-ease) both;
+}
+
+.trace[data-step="1"] { --progress: 0.25; }
+.trace[data-step="2"] { --progress: 0.5; }
+.trace[data-step="3"] { --progress: 0.75; }
+.trace[data-step="4"] { --progress: 1; }
+
+.trace-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.trace-node {
+  width: var(--node);
+  height: var(--node);
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--tz-line-strong);
+  border-radius: 50%;
+  background: var(--tz-surface);
+  animation: trace-node-in 360ms var(--tz-ease) both;
+}
+
+/* Cada nodo aparece un poco después del anterior, al ritmo de la línea */
+.trace-step:nth-child(2) .trace-node { animation-delay: 110ms; }
+.trace-step:nth-child(3) .trace-node { animation-delay: 220ms; }
+.trace-step:nth-child(4) .trace-node { animation-delay: 330ms; }
+.trace-step:nth-child(5) .trace-node { animation-delay: 440ms; }
+
+/* Paso cumplido: círculo lleno con visto bueno (ícono de Bootstrap Icons) */
+.trace-step.is-done .trace-node {
+  border-color: var(--trace-color);
+  background: var(--trace-color);
+}
+
+.trace-step.is-done .trace-node::after {
+  content: "\f26e";
+  font-family: "bootstrap-icons";
+  font-size: 0.9rem;
+  line-height: 1;
+  color: #fff;
+}
+
+/* Paso actual: anillo del color del estado y un pulso suave dos veces */
+.trace-step.is-current .trace-node {
+  border-color: var(--tone-dot);
+  background: var(--tz-surface);
+  animation: trace-node-in 360ms var(--tz-ease) both, trace-pulse 1.6s ease-out 1s 2;
+}
+
+.trace-step.is-current .trace-node::after {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--tone-dot);
+}
+
+.trace-label {
+  font-size: var(--tz-text-xs);
+  color: var(--tz-ink-muted);
+  line-height: 1.3;
+}
+
+.trace-step.is-done .trace-label { color: var(--tz-ink); }
+
+.trace-step.is-current .trace-label {
+  color: var(--tone-fg);
+  font-weight: 600;
+}
+
+@media (min-width: 48em) {
+  .trace { --node: 2rem; }
+  .trace-label { font-size: var(--tz-text-sm); }
+}
+
+@keyframes trace-draw {
+  from { transform: scaleX(0); }
+}
+
+@keyframes trace-node-in {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
+@keyframes trace-pulse {
+  0% { box-shadow: 0 0 0 0 var(--tone-dot); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+
+/* --------------------------------------------------------------------------
+   Avisos de una acción (flash): entran deslizándose para que se noten
+   -------------------------------------------------------------------------- */
+.flash { animation: flash-in var(--tz-medium) var(--tz-ease) both; }
+
+@keyframes flash-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
+/* --------------------------------------------------------------------------
+   Estado vacío: qué pasa y qué hacer (macro empty_state)
+   -------------------------------------------------------------------------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 3.5rem 1rem;
+  text-align: center;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: 0.75rem;
+  border-radius: 50%;
+  background: var(--tz-accent-soft);
+  color: var(--tz-accent);
+  font-size: 1.5rem;
+}
+
+.empty-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--tz-text-lg);
+}
+
+.empty-text {
+  margin: 0;
+  max-width: 42ch;
+  color: var(--tz-ink-muted);
+}
+
+.empty-action { margin-top: 1rem; }
+
+/* --------------------------------------------------------------------------
+   Campo con ícono a la izquierda (inicio de sesión): como en la portada de
+   referencia. Si lleva botón «Mostrar», este va a la derecha dentro del campo.
+   -------------------------------------------------------------------------- */
+.field-icon { position: relative; }
+
+.field-icon > .bi {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  z-index: 1;
+  transform: translateY(-50%);
+  font-size: 1.1rem;
+  color: var(--tz-ink);
+  pointer-events: none;
+}
+
+.field-icon > .form-control { padding-left: 2.9rem; }
+.field-icon:has(.field-toggle:not([hidden])) > .form-control { padding-right: 6rem; }
+
+.field-toggle {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: var(--tz-radius-sm);
+  background: transparent;
+  color: var(--tz-navy);
+  font-size: var(--tz-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.field-toggle:hover { background: #e2e7ee; }
+
+/* --------------------------------------------------------------------------
+   Filtros sobre una tabla: una fila de campos grises, sin caja alrededor
+   -------------------------------------------------------------------------- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  padding-bottom: 1.5rem;
+}
+
+.filters .form-label { margin-bottom: 0.3rem; }
+
+.filter-field { flex: 1 1 10rem; min-width: 0; }
+
+.filter-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  align-items: center;
+  min-height: 2.4rem;
+  font-size: var(--tz-text-sm);
+}
+
+.filter-checks .form-check { margin: 0; }
+
+.filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+@media (max-width: 35.99em) {
+  .filter-field { flex-basis: 100%; }
+  .filter-field--half { flex-basis: calc(50% - 0.5rem); }
+  .filter-actions { width: 100%; margin-left: 0; }
+  .filter-actions > .btn { flex: 1 1 auto; }
+}
+
+/* Filtros que se aplican solos (lista de tickets): una fila compacta */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.toolbar .form-select { width: auto; min-width: 11rem; }
+
+@media (max-width: 35.99em) {
+  .toolbar { width: 100%; }
+  .toolbar .form-select { flex: 1 1 100%; width: 100%; }
+}
+
+/* Dato secundario debajo del principal de una celda: la fecha bajo el código,
+   el solicitante bajo el título */
+.cell-sub {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: var(--tz-text-sm);
+  font-weight: 400;
+  color: var(--tz-ink-muted);
+}
+
+.cell-sub > .bi { margin-right: 0.3rem; }
+.c-code > .cell-sub { white-space: nowrap; }
+
+/* Tablas con muchas columnas (bandeja y lista de tickets): letra y filas un
+   poco más chicas para que quepan sin desplazarse a los lados. Va antes de
+   las tarjetas para que en el celular mande el relleno de estas. */
+.table-dense { font-size: var(--tz-text-sm); }
+.table-dense .cell-sub { font-size: var(--tz-text-xs); }
+
+.table-dense > tbody > tr > td {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+/* --------------------------------------------------------------------------
+   Tabla cerrada (clase table-frame, en el contenedor .table-responsive):
+   borde fino alrededor, cabecera gris y columnas ajustadas a su contenido.
+   Solo el título se estira, así estado, prioridad y técnico quedan juntos y
+   alineados en vez de repartidos con huecos por todo el ancho.
+   -------------------------------------------------------------------------- */
+.table-responsive.table-frame {
+  margin-inline: 0;  /* sin el corrimiento de .surface--flush: el borde marca el borde */
+  border: 1px solid var(--tz-line);
+  border-radius: var(--tz-radius);
+  background: var(--tz-surface);
+}
+
+.table-frame > .table > thead > tr > th {
+  padding-top: 0.8rem;
+  padding-bottom: 0.8rem;
+  background: var(--tz-soft);
+  border-bottom-color: var(--tz-line);
+}
+
+/* Columnas que abrazan su contenido; el título ocupa lo que sobra */
+.table-frame > .table > * > tr > * { width: 1%; white-space: nowrap; }
+.table-frame > .table > * > tr > .c-title,
+.table-frame > .table > thead > tr > .col-grow { width: auto; white-space: normal; }
+
+/* Desde 1440 px el título nunca baja de 12rem; con menos ancho cede espacio
+   para que la tabla entre sin desplazarse a los lados */
+@media (min-width: 90em) {
+  .table-frame > .table > thead > tr > .col-grow { min-width: 12rem; }
+}
+
+/* Un poco menos de relleno entre columnas: la bandeja tiene ocho y debe caber
+   a 1440 px sin desplazarse a los lados */
+.table-frame > .table-dense > * > tr > * { padding-left: 0.65rem; padding-right: 0.65rem; }
+
+/* Más aire en los extremos, para que el texto no toque el borde */
+.table-frame > .table > * > tr > *:first-child { padding-left: 1rem; }
+.table-frame > .table > * > tr > *:last-child { padding-right: 1rem; }
+
+/* Estado y prioridad alineados con el texto de las demás celdas */
+.table-frame .tag,
+.table-frame .prio { vertical-align: middle; }
+
+.table-frame > .table-hover > tbody > tr:hover > * { --bs-table-bg-state: #f8fafc; }
+
+/* --------------------------------------------------------------------------
+   Tablas que se vuelven tarjetas en el celular (clase table-cards)
+   Cada celda lleva data-label con el nombre de su columna. Las clases c-*
+   ubican cada dato dentro de la tarjeta.
+   -------------------------------------------------------------------------- */
+@media (max-width: 47.99em) {
+  .table-cards > thead { display: none; }
+
+  .table-cards,
+  .table-cards > tbody { display: block; }
+
+  .table-cards > tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.65rem 1rem;
+    padding: 1rem 0.75rem;
+    border-bottom: 1px solid var(--tz-line);
+  }
+
+  .table-cards > tbody > tr:last-child { border-bottom: 0; }
+
+  /* Dentro del marco las celdas no se ajustan al ancho ni recortan el texto */
+  .table-frame > .table-cards > tbody > tr { padding-inline: 1rem; }
+  .table-frame > .table-cards > tbody > tr > *:nth-child(n) { width: auto; white-space: normal; min-width: 0; padding-left: 0; padding-right: 0; }
+
+  .table-cards > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .table-cards > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.1rem;
+    font-size: var(--tz-text-xs);
+    color: var(--tz-ink-muted);
+  }
+
+  /* Código arriba a la izquierda y estado arriba a la derecha, sin rótulo */
+  .table-cards .c-code::before,
+  .table-cards .c-status::before,
+  .table-cards .c-title::before,
+  .table-cards .c-actions::before { display: none !important; }
+
+  /* Posiciones fijas: estado arriba a la derecha y título en la 2.ª fila; el resto se
+     acomoda solo debajo, aunque el HTML de escritorio los ponga en otro orden */
+  .table-cards .c-status { grid-row: 1; grid-column: 2; justify-self: end; text-align: right; }
+  .table-cards .c-title { grid-row: 2; grid-column: 1 / -1; font-weight: 500; }
+  .table-cards .c-wide,
+  .table-cards .c-actions { grid-column: 1 / -1; }
+  .table-cards .c-actions > .btn,
+  .table-cards .c-actions > form > .btn { width: 100%; }
+  .table-cards .c-empty { display: none; }
+
+  /* Toda la tarjeta abre el ticket (el enlace del código se estira) */
+  .table-cards .row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .table-cards .c-actions { position: relative; z-index: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   Lista de datos (clave y valor), para paneles laterales
+   -------------------------------------------------------------------------- */
+.meta {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
+  gap: 0.65rem 1rem;
+  margin: 0;
+  font-size: var(--tz-text-sm);
+}
+
+.meta dt {
+  font-weight: 400;
+  color: var(--tz-ink-muted);
+}
+
+.meta dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------------------
+   Bitácora del ticket (línea de tiempo)
+   -------------------------------------------------------------------------- */
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log-item {
+  position: relative;
+  padding: 0 0 1.4rem 1.9rem;
+}
+
+/* Línea vertical que une los eventos */
+.log-item::before {
+  content: "";
+  position: absolute;
+  left: 0.5rem;
+  top: 1.3rem;
+  bottom: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--tz-fill);
+}
+
+.log-item:last-child { padding-bottom: 0; }
+.log-item:last-child::before { display: none; }
+
+.log-dot {
+  position: absolute;
+  left: 0;
+  top: 0.3rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 3px solid var(--tz-surface);
+  border-radius: 50%;
+  background: var(--tone-dot, var(--tz-ink-faint));
+  box-shadow: 0 0 0 1px var(--tone-dot, var(--tz-ink-faint));
+}
+
+.log-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 0.75rem;
+}
+
+.log-title { font-weight: 600; }
+
+.log-time {
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* En el celular la hora va siempre debajo del título: si unas veces cae a
+   la derecha y otras abajo, la columna de fechas no se puede recorrer. */
+@media (max-width: 35.99em) {
+  .log-head { flex-direction: column; gap: 0; }
+}
+
+.log-detail {
+  margin-top: 0.15rem;
+  font-size: var(--tz-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.log-actor {
+  margin-top: 0.15rem;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Cifras del monitoreo: sobre el fondo, sin tarjetas. Formato compacto: el
+   ícono pequeño a la izquierda y, a su lado, la cifra, el nombre y la nota.
+   Así cada fila queda alineada y en el celular no ocupan media pantalla.
+   kpis--rates: la fila de porcentajes y tiempos, sin nota.
+   -------------------------------------------------------------------------- */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48em) {
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+}
+
+@media (min-width: 75em) {
+  .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kpis--rates { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.kpi {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.7rem;
+  align-content: start;
+  min-width: 0;
+}
+
+/* El ícono ocupa la columna izquierda en todo el alto del indicador */
+.kpi-icon {
+  grid-row: span 3;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-accent-soft);
+  color: var(--tz-accent);
+  font-size: 1rem;
+}
+
+.kpi-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 48em) {
+  .kpi-value { font-size: 1.5rem; }
+  .kpis--rates .kpi-value { font-size: 1.25rem; }
+}
+
+.kpi-label {
+  margin-top: 0.15rem;
+  font-size: var(--tz-text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--tz-ink-soft);
+}
+
+.kpi-note {
+  font-size: var(--tz-text-xs);
+  line-height: 1.4;
+  color: var(--tz-ink-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Fotos adjuntas
+   -------------------------------------------------------------------------- */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.85rem;
+}
+
+.photo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.photo-frame {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--tz-radius);
+  background: var(--tz-fill);
+}
+
+.photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--tz-medium) var(--tz-ease);
+}
+
+.photo-frame:hover img { transform: scale(1.03); }
+
+/* Campo para subir una foto y su botón: en una línea si cabe, si no uno debajo del otro.
+   El input de archivo tiene un ancho mínimo grande: min-width 0 evita que desborde. */
+.photo-upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.photo-upload > .form-control {
+  flex: 1 1 14rem;
+  width: auto;
+  min-width: 0;
+}
+
+@media (max-width: 35.99em) {
+  .photo-upload > .btn { width: 100%; }
+}
+
+.photo-caption {
+  font-size: var(--tz-text-xs);
+  color: var(--tz-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

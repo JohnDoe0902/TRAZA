@@ -1,0 +1,523 @@
+/* ==========================================================================
+   TRAZA: base.css
+   Tokens de diseño (colores, tipografía, medidas), tema de Bootstrap y estilos
+   generales. Es la primera hoja propia que se carga; las demás usan estas variables.
+   Orden: base.css > layout.css > components.css > pages.css
+
+   El estilo sale de la portada (login): panel azul con degradado y esferas,
+   fondo blanco, campos grises sin borde y botón principal azul marino, todo en
+   Poppins. Pocos colores: azul para el avance, rojo para los problemas y grises
+   para todo lo demás.
+   ========================================================================== */
+
+:root {
+  /* --- Azules de la marca: del brillo de las esferas al azul marino --- */
+  --tz-blue-300: #5fb0fa;
+  --tz-blue-400: #1f7fe6;
+  --tz-blue-500: #0b6bd8;   /* azul de TRAZA: enlaces, foco y selección */
+  --tz-blue-600: #0a57bd;
+  --tz-blue-700: #08428f;
+  --tz-navy: #0c3b78;       /* botón principal */
+  --tz-navy-hover: #0a3166;
+  --tz-navy-active: #082853;
+
+  /* Panel de marca (menú lateral y portada): degradado con un brillo arriba a la izquierda */
+  --tz-panel:
+    radial-gradient(120% 60% at 0% 0%, rgba(95, 176, 250, 0.3) 0%, rgba(95, 176, 250, 0) 60%),
+    linear-gradient(165deg, #0b6bd8 0%, #0a57bd 55%, #08428f 100%);
+  /* Esfera: la luz llega desde arriba a la izquierda */
+  --tz-orb: radial-gradient(circle at 32% 28%, #5fb0fa 0%, #1f7fe6 34%, #0a57bd 68%, #083d86 100%);
+
+  /* --- Neutros --- */
+  --tz-bg: #ffffff;
+  --tz-surface: #ffffff;
+  --tz-fill: #f0f2f5;         /* campos: gris claro y sin borde, como en la portada */
+  --tz-fill-hover: #e8ebf0;
+  --tz-soft: #f5f7fa;         /* panel lateral del ticket y filas al pasar el cursor */
+  --tz-ink: #14223a;          /* texto principal, con el tono del azul marino */
+  --tz-ink-soft: #3b4a63;
+  --tz-ink-muted: #5d6a80;    /* texto secundario (5,5:1 sobre blanco) */
+  --tz-ink-faint: #97a3b6;    /* solo íconos y adornos, nunca texto */
+  --tz-line: #e6e9ef;
+  --tz-line-strong: #cdd5e0;
+
+  --tz-accent: #0b6bd8;
+  --tz-accent-hover: #0a57bd;
+  --tz-accent-soft: #eaf3fe;
+  --tz-accent-ring: rgba(11, 107, 216, 0.25);
+
+  /* --- Colores de aviso: solo donde hacen falta --- */
+  --tz-red: #dc3b36;    --tz-red-fg: #b4231f;    --tz-red-soft: #fdeceb;
+  --tz-green: #1f9d63;  --tz-green-fg: #15693f;  --tz-green-soft: #e5f5ec;
+  --tz-amber: #e09a1a;  --tz-amber-fg: #774800;  --tz-amber-soft: #fdf3dd;
+
+  /* --- Gráficos del monitoreo (los lee monitoreo.js; van en hex, no con var()) --- */
+  --tz-chart-1: #0b6bd8;
+  --tz-chart-2: #0c3b78;
+  --tz-chart-grid: #edf0f4;
+
+  /* --- Tipografía: Poppins, geométrica y redonda, la misma de la portada --- */
+  --tz-font: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --tz-text-xs: 0.75rem;
+  --tz-text-sm: 0.8125rem;
+  --tz-text-md: 0.875rem;
+  --tz-text-lg: 1rem;
+  --tz-text-xl: 1.75rem;
+  --tz-text-2xl: 2.5rem;
+
+  /* --- Forma: campos y botones con esquinas suaves; paneles más redondos --- */
+  --tz-radius-sm: 6px;
+  --tz-radius: 8px;
+  --tz-radius-lg: 16px;
+  --tz-shadow-pop: 0 16px 40px rgba(12, 35, 70, 0.16);
+
+  /* --- Medidas del armazón --- */
+  --tz-sidebar-w: 16.5rem;
+  --tz-page-max: 82rem;     /* tope de ancho: en un monitor de 27" no se estira de borde a borde */
+  --tz-page-narrow: 46rem;  /* formularios: líneas cómodas de leer */
+  --tz-page-pad: 1rem;      /* margen lateral; crece con la pantalla (ver layout.css) */
+  --tz-touch: 2.75rem;      /* 44 px: alto mínimo de lo que se toca con el dedo */
+
+  /* --- Movimiento --- */
+  --tz-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tz-fast: 120ms;
+  --tz-medium: 240ms;
+  --tz-slow: 900ms;
+
+  /* --- Bootstrap: sus componentes toman estos valores --- */
+  --bs-body-font-family: var(--tz-font);
+  --bs-body-font-size: var(--tz-text-md);
+  --bs-body-line-height: 1.6;
+  --bs-body-color: var(--tz-ink);
+  --bs-body-bg: var(--tz-bg);
+  --bs-emphasis-color: var(--tz-ink);
+  --bs-heading-color: var(--tz-ink);
+  --bs-secondary-color: var(--tz-ink-muted);
+  --bs-tertiary-bg: var(--tz-soft);
+  --bs-border-color: var(--tz-line);
+  --bs-border-radius: var(--tz-radius);
+  --bs-border-radius-sm: var(--tz-radius-sm);
+  --bs-border-radius-lg: var(--tz-radius-lg);
+  --bs-primary: var(--tz-accent);
+  --bs-primary-rgb: 11, 107, 216;
+  --bs-link-color: var(--tz-accent);
+  --bs-link-color-rgb: 11, 107, 216;
+  --bs-link-hover-color: var(--tz-accent-hover);
+  --bs-link-hover-color-rgb: 10, 87, 189;
+  --bs-focus-ring-color: var(--tz-accent-ring);
+  --bs-form-invalid-color: var(--tz-red-fg);
+  --bs-form-invalid-border-color: var(--tz-red);
+  --bs-form-valid-border-color: var(--tz-green);
+}
+
+/* Pantallas grandes: todo crece un poco para leerse a distancia. Como las
+   medidas están en rem, al subir la letra suben también cajas y botones. */
+@media (min-width: 120em) {
+  html { font-size: 106.25%; }
+  :root { --tz-page-max: 92rem; --tz-sidebar-w: 17rem; }
+}
+
+/* 27" a 2560 px: los píxeles son más chicos que en un monitor común, así que
+   la letra sube a 18 px y la página aprovecha más ancho */
+@media (min-width: 150em) {
+  html { font-size: 112.5%; }
+  :root { --tz-page-max: 100rem; }
+}
+
+/* --------------------------------------------------------------------------
+   Tipografía
+   -------------------------------------------------------------------------- */
+/* Reserva siempre el espacio de la barra de desplazamiento: así el contenido
+   no se corre unos píxeles al pasar de una página corta a una larga. Solo en
+   escritorio: abajo de 992 px el menú es un offcanvas y Bootstrap ya compensa
+   la barra al abrirlo; con las dos compensaciones el contenido se correría. */
+@media (min-width: 62em) {
+  html { scrollbar-gutter: stable; }
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 { font-weight: 600; }
+
+a { text-underline-offset: 0.2em; }
+
+/* Códigos de ticket y cifras: dígitos del mismo ancho, alineados en columna */
+.code-ref,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.code-ref {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.text-muted-ink { color: var(--tz-ink-muted); }
+.text-danger-ink { color: var(--tz-red-fg); }
+.text-pre { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Foco visible solo con teclado; el clic no deja el anillo */
+:focus-visible {
+  outline: 2px solid var(--tz-accent);
+  outline-offset: 2px;
+}
+
+/* Enlace para saltar el menú con el teclado (aparece al recibir el foco) */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 1080;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--tz-radius);
+  background: var(--tz-navy);
+  color: #fff;
+  font-weight: 500;
+  text-decoration: none;
+  transition: top var(--tz-fast);
+}
+
+.skip-link:focus { top: 1rem; color: #fff; }
+
+/* --------------------------------------------------------------------------
+   Botones (Bootstrap con los colores de TRAZA)
+   -------------------------------------------------------------------------- */
+.btn {
+  --bs-btn-font-weight: 600;
+  --bs-btn-font-size: var(--tz-text-md);
+  --bs-btn-padding-y: 0.55rem;
+  --bs-btn-padding-x: 1.1rem;
+  --bs-btn-border-width: 1.5px;
+  --bs-btn-border-radius: var(--tz-radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  letter-spacing: 0.01em;
+  transition: background-color var(--tz-fast), border-color var(--tz-fast),
+    color var(--tz-fast), box-shadow var(--tz-fast), transform var(--tz-fast);
+}
+
+/* Respuesta al clic: el botón «se hunde» un píxel */
+.btn:active { transform: translateY(1px); }
+
+.btn-sm {
+  --bs-btn-font-size: var(--tz-text-sm);
+  --bs-btn-padding-y: 0.375rem;
+  --bs-btn-padding-x: 0.8rem;
+  --bs-btn-border-radius: var(--tz-radius);
+}
+
+/* Botón grande de la portada: ancho, alto y con las letras un poco abiertas */
+.btn-lg {
+  --bs-btn-font-size: var(--tz-text-lg);
+  --bs-btn-padding-y: 0.8rem;
+  --bs-btn-padding-x: 1.4rem;
+  --bs-btn-border-radius: var(--tz-radius);
+  letter-spacing: 0.04em;
+}
+
+/* Principal: azul marino, como el botón de la portada */
+.btn-primary {
+  --bs-btn-bg: var(--tz-navy);
+  --bs-btn-border-color: var(--tz-navy);
+  --bs-btn-hover-bg: var(--tz-navy-hover);
+  --bs-btn-hover-border-color: var(--tz-navy-hover);
+  --bs-btn-active-bg: var(--tz-navy-active);
+  --bs-btn-active-border-color: var(--tz-navy-active);
+  --bs-btn-disabled-bg: var(--tz-navy);
+  --bs-btn-disabled-border-color: var(--tz-navy);
+  --bs-btn-focus-shadow-rgb: 12, 59, 120;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--tz-accent);
+  --bs-btn-border-color: #b9d3f5;
+  --bs-btn-hover-color: var(--tz-accent-hover);
+  --bs-btn-hover-bg: var(--tz-accent-soft);
+  --bs-btn-hover-border-color: #8fbaf0;
+  --bs-btn-active-color: var(--tz-accent-hover);
+  --bs-btn-active-bg: #dceafd;
+  --bs-btn-active-border-color: #8fbaf0;
+  --bs-btn-focus-shadow-rgb: 11, 107, 216;
+}
+
+/* Secundario: blanco con borde, para acciones que no son la principal */
+.btn-outline-secondary {
+  --bs-btn-color: var(--tz-ink);
+  --bs-btn-bg: var(--tz-surface);
+  --bs-btn-border-color: var(--tz-line-strong);
+  --bs-btn-hover-color: var(--tz-ink);
+  --bs-btn-hover-bg: var(--tz-soft);
+  --bs-btn-hover-border-color: #b3bfcf;
+  --bs-btn-active-color: var(--tz-ink);
+  --bs-btn-active-bg: #e9edf3;
+  --bs-btn-active-border-color: #b3bfcf;
+  --bs-btn-focus-shadow-rgb: 93, 106, 128;
+}
+
+/* Acción de una fila (asignar en la bandeja): sin caja hasta pasar el cursor */
+.btn-quiet {
+  --bs-btn-color: var(--tz-accent);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--tz-accent-hover);
+  --bs-btn-hover-bg: var(--tz-accent-soft);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--tz-accent-hover);
+  --bs-btn-active-bg: #dceafd;
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-focus-shadow-rgb: 11, 107, 216;
+}
+
+/* «Sí, se solucionó»: el único botón verde del sistema */
+.btn-success {
+  --bs-btn-bg: #1b7f4b;
+  --bs-btn-border-color: #1b7f4b;
+  --bs-btn-hover-bg: #166a3e;
+  --bs-btn-hover-border-color: #166a3e;
+  --bs-btn-active-bg: #125733;
+  --bs-btn-active-border-color: #125733;
+  --bs-btn-focus-shadow-rgb: 31, 157, 99;
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--tz-red-fg);
+  --bs-btn-border-color: #f1c4c2;
+  --bs-btn-hover-color: var(--tz-red-fg);
+  --bs-btn-hover-bg: var(--tz-red-soft);
+  --bs-btn-hover-border-color: #e6a29f;
+  --bs-btn-active-color: #8f1b18;
+  --bs-btn-active-bg: #fbd9d7;
+  --bs-btn-active-border-color: #e6a29f;
+  --bs-btn-focus-shadow-rgb: 220, 59, 54;
+}
+
+.btn-warning {
+  --bs-btn-color: #3d2600;
+  --bs-btn-bg: #f2b43c;
+  --bs-btn-border-color: #f2b43c;
+  --bs-btn-hover-color: #3d2600;
+  --bs-btn-hover-bg: #e7a52a;
+  --bs-btn-hover-border-color: #e7a52a;
+  --bs-btn-active-color: #3d2600;
+  --bs-btn-active-bg: #d99820;
+  --bs-btn-active-border-color: #d99820;
+  --bs-btn-focus-shadow-rgb: 224, 154, 26;
+}
+
+/* Mientras se envía un formulario (ver app.js): ruedita y sin segundo clic */
+.btn.is-sending {
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.btn.is-sending::after {
+  content: "";
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: tz-spin 0.7s linear infinite;
+}
+
+@keyframes tz-spin { to { transform: rotate(360deg); } }
+
+/* --------------------------------------------------------------------------
+   Formularios: campos grises sin borde; al escribir se vuelven blancos con
+   borde azul, así se ve con claridad cuál está activo
+   -------------------------------------------------------------------------- */
+.form-label {
+  font-size: var(--tz-text-sm);
+  font-weight: 500;
+  margin-bottom: 0.4rem;
+}
+
+.form-text {
+  color: var(--tz-ink-muted);
+  font-size: var(--tz-text-sm);
+}
+
+.form-control,
+.form-select {
+  font-size: var(--tz-text-md);
+  padding: 0.6rem 0.9rem;
+  color: var(--tz-ink);
+  border: 1.5px solid transparent;
+  border-radius: var(--tz-radius);
+  background-color: var(--tz-fill);
+  transition: background-color var(--tz-fast), border-color var(--tz-fast), box-shadow var(--tz-fast);
+}
+
+.form-select {
+  padding-right: 2.5rem;
+  background-position: right 0.85rem center;
+}
+
+.form-control:hover,
+.form-select:hover { background-color: var(--tz-fill-hover); }
+
+.form-control-sm,
+.form-select-sm {
+  font-size: var(--tz-text-sm);
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+  border-radius: var(--tz-radius);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--tz-accent);
+  background-color: var(--tz-surface);
+  box-shadow: 0 0 0 3px var(--tz-accent-ring);
+}
+
+.form-check-input:focus {
+  border-color: var(--tz-accent);
+  box-shadow: 0 0 0 3px var(--tz-accent-ring);
+}
+
+.form-control.is-invalid,
+.form-select.is-invalid { border-color: var(--tz-red); }
+
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
+  box-shadow: 0 0 0 3px rgba(220, 59, 54, 0.22);
+}
+
+.form-control::placeholder { color: #7d899c; }
+
+.form-control::file-selector-button {
+  font-weight: 500;
+  color: var(--tz-ink);
+  background-color: #e2e7ee;
+}
+
+.form-check-input {
+  border: 1.5px solid var(--tz-line-strong);
+}
+
+.form-check-input:checked {
+  background-color: var(--tz-accent);
+  border-color: var(--tz-accent);
+}
+
+.input-group-text {
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+  background: #e6eaf0;
+  border: 1.5px solid transparent;
+}
+
+.required-mark { color: var(--tz-red-fg); }
+
+/* --------------------------------------------------------------------------
+   Avisos (alert de Bootstrap con ícono): fondo suave, sin borde
+   -------------------------------------------------------------------------- */
+.alert {
+  --bs-alert-padding-x: 1rem;
+  --bs-alert-padding-y: 0.8rem;
+  --bs-alert-margin-bottom: 1.25rem;
+  --bs-alert-border-radius: var(--tz-radius);
+  --bs-alert-border-color: transparent;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  font-size: var(--tz-text-md);
+}
+
+.alert > .bi { flex: none; font-size: 1.05rem; line-height: 1.4; }
+.alert > div { min-width: 0; }
+
+.alert-success   { --bs-alert-color: var(--tz-green-fg); --bs-alert-bg: var(--tz-green-soft); }
+.alert-danger    { --bs-alert-color: var(--tz-red-fg);   --bs-alert-bg: var(--tz-red-soft); }
+.alert-warning   { --bs-alert-color: var(--tz-amber-fg); --bs-alert-bg: var(--tz-amber-soft); }
+.alert-info      { --bs-alert-color: #0a4f9e;            --bs-alert-bg: var(--tz-accent-soft); }
+.alert-secondary { --bs-alert-color: var(--tz-ink-soft); --bs-alert-bg: var(--tz-soft); }
+
+.alert .alert-link { color: inherit; }
+
+/* --------------------------------------------------------------------------
+   Tablas: sin fondo en la cabecera, solo líneas finas entre filas
+   -------------------------------------------------------------------------- */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--tz-ink);
+  --bs-table-border-color: var(--tz-line);
+  --bs-table-hover-bg: var(--tz-soft);
+  --bs-table-hover-color: var(--tz-ink);
+  margin-bottom: 0;
+  font-size: var(--tz-text-md);
+}
+
+.table > thead > tr > th {
+  padding: 0.7rem 0.75rem;
+  font-size: var(--tz-text-sm);
+  font-weight: 500;
+  color: var(--tz-ink-muted);
+  white-space: nowrap;
+}
+
+.table > tbody > tr > td,
+.table > tbody > tr > th {
+  padding: 0.85rem 0.75rem;
+}
+
+.table > tbody > tr:last-child > * { border-bottom-width: 0; }
+
+.table a { font-weight: 600; text-decoration: none; }
+.table a:hover { text-decoration: underline; }
+
+.table > caption {
+  padding: 0.6rem 0.75rem;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-ink-muted);
+}
+
+/* Las etiquetas ocultas (.visually-hidden) son absolutas. Sin esto se
+   posicionan contra la página, escapan del recorte de la tabla y la
+   página entera se puede desplazar a los lados. */
+.table-responsive { position: relative; }
+
+/* --------------------------------------------------------------------------
+   Celular: campos de 16 px (iOS no hace zoom al escribir) y botones de 44 px
+   Va al final para ganar a los tamaños pequeños de arriba.
+   -------------------------------------------------------------------------- */
+@media (max-width: 47.99em) {
+  .form-control,
+  .form-control-sm,
+  .form-select,
+  .form-select-sm {
+    font-size: 1rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .form-control,
+  .form-select {
+    min-height: var(--tz-touch);
+  }
+
+  .form-check-input {
+    width: 1.25em;
+    height: 1.25em;
+  }
+}
+
+/* Quien prefiere menos movimiento no ve animaciones ni transiciones */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
