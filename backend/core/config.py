@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # Dirección con la que la gente abre TRAZA. Va dentro de los QR de las aulas (A-10)
     public_base_url: str = "http://localhost:8000"
     seed_password: SecretStr | None = None
+    # Versión que corre, para /health (D-107). En el servidor la pone desplegar.sh con
+    # git describe; en local no hay y /health muestra null
+    app_version: str | None = None
 
     classifier_provider: Literal["mock", "rules", "openai", "gemini"] = "mock"
     message_composer: Literal["templates", "openai", "gemini"] = "templates"
@@ -127,6 +130,12 @@ class Settings(BaseSettings):
         if not value.startswith(("http://", "https://")):
             raise ValueError("PUBLIC_BASE_URL debe empezar con http:// o https://")
         return value
+
+    @field_validator("app_version")
+    @classmethod
+    def blank_version_is_none(cls, value: str | None) -> str | None:
+        """El compose pasa APP_VERSION vacía si la web se recrea sin desplegar.sh."""
+        return (value or "").strip() or None
 
     @field_validator("business_days")
     @classmethod

@@ -8,6 +8,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from backend.core.clock import utcnow
+from backend.core.config import get_settings
 from backend.models import WorkerHeartbeat
 from backend.models.enums import JobStatus
 from backend.repositories import health_repository, heartbeat_repository
@@ -123,8 +124,34 @@ def test_health_avisa_si_la_base_no_responde(
         raise OperationalError("SELECT 1", {}, Exception("sin conexión"))
 
     monkeypatch.setattr(health_repository, "ping", base_caida)
+    monkeypatch.setattr(get_settings(), "app_version", "6d1116a")
 
     response = client.get("/health")
 
     assert response.status_code == 503
-    assert response.json() == {"status": "degraded", "database": "error"}
+    # Sin base no hay cifras de la cola ni del worker, pero sí la versión que falló (D-107)
+    assert response.json() == {"status": "degraded", "database": "error", "version": "6d1116a"}
+
+
+# --- Versión desplegada (D-107) ----------------------------------------------------------------
+
+
+def test_d107_health_muestra_la_version_desplegada(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "app_version", "v2.0-3-g6d1116a")
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["version"] == "v2.0-3-g6d1116a"
+    # desplegar.sh busca este texto exacto en la respuesta
+    assert '"version":"v2.0-3-g6d1116a"' in response.text
+
+
+def test_d107_sin_version_health_dice_null(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "app_version", None)
+
+    assert client.get("/health").json()["version"] is None

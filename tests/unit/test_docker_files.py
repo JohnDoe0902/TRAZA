@@ -30,7 +30,7 @@ def dockerignore() -> set[str]:
     return {line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")}
 
 
-def compose_config(*files: str) -> dict[str, Any]:
+def compose_config(*files: str, env: dict[str, str] | None = None) -> dict[str, Any]:
     if shutil.which("docker") is None:
         pytest.skip("Docker no está instalado")
     options = ["--env-file", ".env.example"]
@@ -39,7 +39,7 @@ def compose_config(*files: str) -> dict[str, Any]:
         ["docker", "compose", *options, "--profile", "telegram", "config", "--format", "json"]
         + ["--no-env-resolution"],
         cwd=ROOT,
-        env={**os.environ, "DOMAIN": "traza-prueba.duckdns.org"},
+        env={**os.environ, "DOMAIN": "traza-prueba.duckdns.org", **(env or {})},
         capture_output=True,
         text=True,
         timeout=60,
@@ -161,6 +161,24 @@ def test_caddy_toma_el_dominio_del_env_y_reenvia_a_la_web(prod: dict[str, Any]) 
 def test_los_qr_de_las_aulas_llevan_el_dominio_del_servidor(prod: dict[str, Any]) -> None:
     # Sin esto el QR que se imprime en el servidor lleva http://localhost:8000 (D-100)
     assert prod["web"]["environment"]["PUBLIC_BASE_URL"] == "https://traza-prueba.duckdns.org"
+
+
+def test_d107_la_web_recibe_la_version_que_exporta_el_despliegue() -> None:
+    files = ("docker-compose.yml", "docker-compose.prod.yml")
+    services = compose_config(*files, env={"APP_VERSION": "v2.0-3-g6d1116a"})
+
+    assert services["web"]["environment"]["APP_VERSION"] == "v2.0-3-g6d1116a"
+    # Solo la web la necesita: es la que responde /health
+    for name in ("worker", "bot", "migrate"):
+        assert "APP_VERSION" not in services[name]["environment"]
+
+
+def test_d107_el_despliegue_espera_la_version_nueva_en_health() -> None:
+    script = (ROOT / "scripts" / "servidor" / "desplegar.sh").read_text(encoding="utf-8")
+    assert 'APP_VERSION="$(git describe --tags --always --dirty)"' in script
+    assert "export APP_VERSION" in script
+    # Da por bueno el despliegue solo cuando /health trae esa versión
+    assert 'if has_version "${body}"; then' in script
 
 
 def test_duckdns_usa_el_token_del_env_sin_escribirlo(prod: dict[str, Any]) -> None:
