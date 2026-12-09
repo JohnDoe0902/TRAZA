@@ -463,6 +463,7 @@ APP_ENV=development
 SECRET_KEY=
 DATABASE_URL=postgresql+psycopg://traza:traza@localhost:5432/traza
 TEST_DATABASE_URL=postgresql+psycopg://traza:traza@localhost:5432/traza_test
+DB_CONNECT_TIMEOUT_SECONDS=5         # si la base no responde: 503 en vez de esperar (D-109)
 TIMEZONE=America/Lima
 SEED_PASSWORD=
 PUBLIC_BASE_URL=http://localhost:8000   # dirección pública para los QR de las aulas

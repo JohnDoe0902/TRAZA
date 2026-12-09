@@ -75,6 +75,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `SECRET_KEY` | Firma la cookie de sesión. Al menos 16 caracteres y en el servidor 32 o más | Obligatoria |
 | `DATABASE_URL` | Conexión a PostgreSQL. En Docker la fija el compose | `postgresql+psycopg://traza:traza@localhost:5432/traza` |
 | `TEST_DATABASE_URL` | Base aparte para las pruebas | La misma con `traza_test` |
+| `DB_CONNECT_TIMEOUT_SECONDS` | Segundos máximos para conectarse con la base. Pasado ese tiempo la web muestra «La base de datos no responde» (503) en lugar de quedarse cargando. Mínimo 2 | `5` |
 | `TIMEZONE` | Zona horaria para mostrar las fechas | `America/Lima` |
 | `SEED_PASSWORD` | Contraseña común de los usuarios de prueba. Solo se usa la primera vez que corre el seed. En el servidor 12 caracteres o más | Obligatoria para el seed |
 | `PUBLIC_BASE_URL` | Dirección pública de TRAZA, con `http://` o `https://`. Va dentro de los QR de las aulas. En el servidor no se pone porque `docker-compose.prod.yml` la arma con `DOMAIN` (D-100) | `http://localhost:8000` |
@@ -390,6 +391,7 @@ En el panel de Kuma entra a **Configuración → Seguridad** y cámbiala ahí. K
 
 | Síntoma | Causa y solución |
 |---|---|
+| La web muestra «La base de datos no responde» o `/health` da `database: error` | PostgreSQL no está corriendo. En una PC, abre Docker Desktop y ejecuta `docker compose up -d db`; en el servidor, `docker compose ps` y revisa el contenedor de la base |
 | `docker compose` da error al leer el compose | Tu Docker Compose es anterior a 2.24. Actualiza Docker Desktop o el plugin de Compose |
 | `Elegiste Telegram, pero falta TELEGRAM_BOT_TOKEN en el .env` | Pon el token del bot o usa `NOTIFICATION_PROVIDER=simulated` |
 | `Elegiste Gemini, pero faltan GEMINI_API_KEY o GEMINI_MODEL` | Complétalas o usa `CLASSIFIER_PROVIDER=rules` |
