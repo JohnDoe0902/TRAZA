@@ -64,9 +64,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 10
-    # D-89, propuesta sin aprobar: con true, lo que clasifica el respaldo por reglas pide revisión
-    # del administrador y no se asigna solo. Apagado, se cumple RN-04 tal como está
-    fallback_requires_review: bool = False
+    # RN-04 y D-89 (D-110): lo que clasifica el respaldo por reglas pide revisión del administrador
+    # y no se asigna solo. false solo para volver al comportamiento anterior en una emergencia
+    fallback_requires_review: bool = True
 
     # Errores a Sentry (C-10). Vacío significa apagado
     sentry_dsn: SecretStr | None = None

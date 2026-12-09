@@ -21,6 +21,8 @@ os.environ["NOTIFICATION_PROVIDER"] = "simulated"
 os.environ["OPENAI_API_KEY"] = ""
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["SENTRY_DSN"] = ""
+# La regla de D-110 tal como viene, aunque el .env de quien prueba la apague
+os.environ["FALLBACK_REQUIRES_REVIEW"] = "true"
 # Sin login con Google: las pruebas que lo usan ponen un Google falso (A-9)
 os.environ["GOOGLE_CLIENT_ID"] = ""
 os.environ["GOOGLE_CLIENT_SECRET"] = ""

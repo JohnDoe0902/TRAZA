@@ -44,8 +44,10 @@ def test_cp06_caida_de_ia_por_timeout(db: Session, actors: Actors) -> None:
     fallback = events_of(db, ticket, EventType.CLASSIFICATION_FALLBACK)
     assert len(fallback) == 1
     assert fallback[0].safe_details_json == {"reason": "timeout", "failed_provider": "openai"}
-    # El resto del flujo sigue: el ticket se asigna y ningún trabajo quedó fallido.
-    assert ticket.status == TicketStatus.ASIGNADO
+    # El resto del flujo sigue sin trabajos fallidos. Por RN-04 (D-110) el ticket espera la
+    # revisión del administrador en vez de asignarse solo
+    assert ticket.review_required is True
+    assert ticket.status == TicketStatus.PENDIENTE
     assert all(job.status == JobStatus.DONE for job in jobs_of(db, ticket))
 
 

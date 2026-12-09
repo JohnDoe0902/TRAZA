@@ -181,7 +181,8 @@ def classify_ticket(
     matrix = rules_service.matrix_for(db, ticket.unit_id)
     priority = matrix.priority(result.impact, result.urgency)
     review_required = needs_review(result.category, confidence, result.human_review_required)
-    # D-89: las reglas casi no reconocen incidentes de seguridad. Solo si el equipo lo activa
+    # RN-04 (D-110): las reglas casi no reconocen incidentes de seguridad, así que todo lo que
+    # clasifica el respaldo espera al administrador. false solo en una emergencia
     if fallback_details is not None and get_settings().fallback_requires_review:
         review_required = True
 
