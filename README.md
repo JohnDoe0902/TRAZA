@@ -177,7 +177,7 @@ TRAZA avisa a cada usuario por un bot de Telegram y el solicitante confirma la s
 
 ## Clasificación con IA (opcional)
 
-La IA del proyecto es la API de Gemini en su plan gratuito. Solo sugiere categoría, impacto y urgencia: la prioridad siempre la calcula la matriz de la facultad (la de la especificación por defecto, editable por el administrador en `/admin/reglas`) y, si la IA falla, tarda o se queda sin cuota, el ticket se clasifica con reglas y se registra `CLASSIFICATION_FALLBACK`. La opción `FALLBACK_REQUIRES_REVIEW` (apagada) haría que todo ticket clasificado por el respaldo espere la revisión del administrador; activarla es una decisión del equipo (D-89).
+La IA del proyecto es la API de Gemini en su plan gratuito. Solo sugiere categoría, impacto y urgencia: la prioridad siempre la calcula la matriz de la facultad (la de la especificación por defecto, editable por el administrador en `/admin/reglas`) y, si la IA falla, tarda o se queda sin cuota, el ticket se clasifica con reglas y se registra `CLASSIFICATION_FALLBACK`. Todo ticket clasificado por el respaldo espera la revisión del administrador antes de asignarse, porque las reglas casi no reconocen incidentes de seguridad (RN-04, D-110).
 
 | Valor de `CLASSIFIER_PROVIDER` | Qué usa | Estado |
 |---|---|---|
