@@ -1,6 +1,6 @@
 # Capturas del integrante C (IA y monitoreo)
 
-Capturas reales tomadas el 08/12/2026 por la noche. De la 01 a la 10, en una copia local; la 11 y la 12, en el servidor, solo con lecturas.
+Capturas reales tomadas el 08/12/2026 por la noche. De la 01 a la 10, en una copia local; de la 11 a la 14, en el servidor (la 13 y la 14 con un ticket de prueba que se cerró al terminar).
 
 ## Cómo se tomaron
 
@@ -35,6 +35,8 @@ Ninguna captura muestra contraseñas, claves, el DSN de Sentry, correos personal
 | `10_pruebas_cobertura.png` | Cobertura de `backend`: 97 % en la corrida de 1033 aprobadas, 44 omitidas y 1 falla esperada | Pruebas automatizadas (`../pruebas_omitidas.md`) |
 | `11_servidor_panel_fisi.jpg` | **Servidor de Azure**, admin de la FISI: 14 tickets reales de prueba, alertas y la serie por día | C-10 en el servidor, paso 8b de `../validacion_operativa.md` |
 | `12_servidor_ia_en_uso.jpg` | **Servidor de Azure**: 8 llamadas medidas a Gemini, 2 respaldos por tiempo agotado con su correlación, tokens y latencias reales | Observabilidad de la IA en el servidor (paso 8b) |
+| `13_servidor_gemini_trz0015.jpg` | **Servidor**: TRZ-0015 clasificado por Gemini real (crítica) y asignado solo a Carla Ríos | C-1, C-2 en el servidor, paso 1 |
+| `14_servidor_trz0015_cerrado.jpg` | **Servidor**: el mismo ticket cerrado por el solicitante, con la bitácora completa | Regla 1 (solo el usuario cierra), paso 9 |
 
 ## Para leerlas bien
 

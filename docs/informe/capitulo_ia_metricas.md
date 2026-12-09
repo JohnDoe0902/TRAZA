@@ -249,7 +249,7 @@ El 08/12/2026 a las 23:39 se leyó el panel del servidor como administrador de l
 | Respaldos por tiempo agotado | 2 de 8 (25 %) | 1 de 200 |
 | Tokens por llamada | unos 359 | unos 452 |
 
-El panel y su CSV coincidieron en todas las cifras y con todos los filtros, y un administrador de la FISI recibió 403 al pedir otra facultad. Con 8 llamadas la muestra es muy chica para sacar conclusiones, pero la latencia en Azure fue mayor y el P95 quedó en el límite de 10 s: conviene vigilarla. Los demás pasos de la validación (Gemini con un ticket nuevo, respaldo simulado, Sentry) siguen pendientes.
+El panel y su CSV coincidieron en todas las cifras y con todos los filtros, y un administrador de la FISI recibió 403 al pedir otra facultad. Con 8 llamadas la muestra es muy chica para sacar conclusiones, pero la latencia en Azure fue mayor y el P95 quedó en el límite de 10 s: conviene vigilarla. Después, un ticket sintético (TRZ-0015) recorrió el ciclo completo en el servidor: Gemini lo clasificó como crítico en unos 1,9 s con 497 tokens, se asignó solo, el técnico propuso la solución y el solicitante lo cerró; el panel pasó de 8 a 9 llamadas medidas (pasos 1, 4 y 9, capturas 13 y 14). Siguen pendientes el respaldo simulado y Sentry en el servidor.
 
 ## 8. Seguridad
 

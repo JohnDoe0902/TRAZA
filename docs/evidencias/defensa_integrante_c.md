@@ -98,7 +98,7 @@ Todo funciona sin internet salvo los gráficos de Chart.js (vienen de un CDN): s
 
 - Las etiquetas del dataset se hicieron con ayuda de IA y **no tienen revisión humana**.
 - No hay piloto (D-104): no hay cifras de usuarios reales.
-- Del servidor solo hay una lectura del panel (8 llamadas a Gemini, 2 por tiempo agotado); el resto de la validación con Johan está pendiente.
+- Del servidor hay pocas cifras: 9 llamadas a Gemini (2 por tiempo agotado) y un ticket de prueba de punta a punta (TRZ-0015); el respaldo simulado y Sentry en el servidor siguen pendientes.
 - El riesgo D-89 sigue abierto hasta que el equipo decida.
 - Solo `/admin/reglas` tiene token anti-CSRF; no hay CSP.
 - El rendimiento y el ZAP activo se midieron en local, no en Azure.

@@ -1,6 +1,6 @@
 # Validación operativa en el servidor (Fabrizio con Johan)
 
-Reúne en un solo lugar lo que falta comprobar en Azure. Cada paso remite a su procedimiento detallado, que no se repite acá. La columna «Resultado» se llena solo con lo que se observe en el servidor. Al 08/12 por la noche solo se ejecutó el paso 8b; los demás siguen pendientes. Los avances previos están abajo.
+Reúne en un solo lugar lo que falta comprobar en Azure. Cada paso remite a su procedimiento detallado, que no se repite acá. La columna «Resultado» se llena solo con lo que se observe en el servidor. Al 09/12 de madrugada se ejecutaron los pasos 1, 4 y 8b, y el 9 en parte; los demás siguen pendientes. Los avances previos están abajo.
 
 ## Reglas
 
@@ -13,16 +13,31 @@ Reúne en un solo lugar lo que falta comprobar en Azure. Cada paso remite a su p
 
 | # | Qué se valida | Quién | Cómo | Se cumple si | Riesgo | Resultado |
 |---|---|---|---|---|---|---|
-| 1 | Gemini en Azure | Fabrizio | `prueba_observabilidad.md` B, pasos 1 a 3 | El ticket sintético queda clasificado por `gemini` | Ninguno | Pendiente |
+| 1 | Gemini en Azure | Fabrizio | `prueba_observabilidad.md` B, pasos 1 a 3 | El ticket sintético queda clasificado por `gemini` | Ninguno | **Cumplido (08/12, 23:54)**: TRZ-0015, ver «Resultado de los pasos 1, 4 y 9» |
 | 2 | Latencia y tokens reales | Johan | Mismo procedimiento, paso 4: la línea «La IA (gemini…) tardó N ms y usó M tokens» | Hay cifras reales; se anotan N y M | Ninguno | Pendiente |
 | 3 | ID de correlación | Johan | En esas líneas, el `correlation_id` coincide con el de la bitácora del ticket | Mismo UUID en log y bitácora | Ninguno | Pendiente |
-| 4 | Exportación de métricas | Fabrizio | Paso 5: `/monitoreo` y «Exportar CSV» con la facultad elegida | `measured_calls` subió en 1 y el CSV coincide con el panel | Ninguno | Pendiente |
+| 4 | Exportación de métricas | Fabrizio | Paso 5: `/monitoreo` y «Exportar CSV» con la facultad elegida | `measured_calls` subió en 1 y el CSV coincide con el panel | Ninguno | **Cumplido (09/12, 00:03)**: de 8 a 9; panel y CSV coinciden |
 | 5 | Respaldo | Johan | Paso 6: `simular_fallo.sh gemini on`, un ticket, `gemini off` | `CLASSIFICATION_FALLBACK` y el ticket no se pierde | Bajo, reversible. Hoy el ticket se asigna solo (D-89): cerrarlo al terminar | Pendiente |
 | 6 | Sentry del servidor | Johan | Poner `SENTRY_DSN` en el `.env` del servidor y `python scripts/sentry/validar.py --enviar` desde el contenedor web | Llegan los 3 eventos sin datos personales, como en la prueba local (`prueba_observabilidad.md` C) | Ninguno | Pendiente: el proyecto `traza-servidor` ya existe (08/12); falta poner el DSN en el servidor |
 | 7 | Pruebas con Docker | Johan | `pruebas_omitidas.md`, «Para ejecutarlas todas», sobre la versión final | Las 9 de `test_backup_restore.py` aprobadas (las otras 35 ya pasan en la CI) | Ninguno, en su equipo | Pendiente |
 | 8 | Carga autorizada | Johan, si el equipo lo aprueba | `scripts/carga/` con el perfil del panel y pocos usuarios, en horario sin uso | Sin errores 5xx; se anotan P95 y memoria | Medio: la VM tiene menos de 1 GB. Solo con aprobación escrita y monitoreo de `simular_fallo.sh vigilar` | No autorizado aún |
 | 8b | Panel con datos reales | Fabrizio | Entrar como admin a `/monitoreo` en el servidor; revisar filtros, facultad y CSV, solo lectura | Las cifras del panel coinciden con el CSV y no hay errores en la consola | Ninguno | **Cumplido (08/12, 23:38–23:40)**, ver «Resultado del paso 8b» |
-| 9 | Cierre | Fabrizio | `simular_fallo.sh estado`; cerrar los tickets sintéticos; anotar fecha y cifras acá | Todo restaurado | — | Pendiente |
+| 9 | Cierre | Fabrizio | `simular_fallo.sh estado`; cerrar los tickets sintéticos; anotar fecha y cifras acá | Todo restaurado | — | **Parcial**: TRZ-0015 cerrado por el solicitante (09/12, 00:06). Falta que Johan corra `simular_fallo.sh estado` |
+
+## Resultado de los pasos 1, 4 y 9 (08/12, 23:54 – 09/12, 00:06)
+
+Un ticket sintético recorrió el ciclo completo en el servidor. Fabrizio inició sesión con cada cuenta de prueba y las acciones se hicieron desde el navegador.
+
+| Hora | Cuenta | Qué pasó |
+|---|---|---|
+| 23:54:08 | `solicitante1` (Elena Quispe) | Registró TRZ-0015 «[Prueba de validación] Sin internet en el laboratorio 3» |
+| 23:54:10 | Sistema | **Gemini** (`gemini-3.5-flash-lite`, confianza 0,95): Redes, área completa, urgencia alta → **crítica**. Por diferencia en el panel, unos 1,9 s y 497 tokens |
+| 23:54:14 | Sistema | Asignación automática a Carla Ríos (`tecnico2`) por menor carga |
+| 00:03 | `fabrizio.admin` | Paso 4: «Llamadas medidas» subió de 8 a 9 y Gemini de 6 a 7. Panel y CSV coinciden: 15 tickets, éxito 78 %, media 5367 ms, P50 · P95 · P99 5772 · 10207 · 10213 ms, tokens 2869 · 501 · 3370 |
+| 00:04 | `tecnico2` (Carla Ríos) | Inició la atención y propuso la solución; el ticket pasó a «Pendiente de confirmación» |
+| 00:06:47 | `solicitante1` | Respondió «Sí, se solucionó» por la web: **Cerrado** |
+
+La bitácora registró cada paso con su autor (capturas `13_servidor_gemini_trz0015.jpg` y `14_servidor_trz0015_cerrado.jpg`). El `correlation_id` no se muestra en la web: compararlo con el registro es el paso 3, de Johan.
 
 ## Resultado del paso 8b (08/12, 23:38–23:40)
 
