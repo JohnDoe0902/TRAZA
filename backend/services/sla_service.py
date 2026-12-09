@@ -10,8 +10,9 @@ El worker llama a `run_checks` en cada ciclo.
   `REMINDER_AFTER_MINUTES` → mensaje A7 al solicitante, `CONFIRMATION_REMINDER` y `ADMIN_ALERT`,
   una vez por ciclo de confirmación. El silencio nunca cierra el ticket (regla 1).
 
-Los plazos se cuentan con calendar_service. Con SLA_BUSINESS_HOURS solo corren en horario
-hábil y se saltan fines de semana y feriados (CP-27).
+Cada ticket vence con los plazos de su facultad, que salen de rules_service. Una facultad sin
+plazos propios usa los de la FISI (C-7, D-104). Los plazos se cuentan con calendar_service. Con
+SLA_BUSINESS_HOURS solo corren en horario hábil y se saltan fines de semana y feriados (CP-27).
 
 Cada ticket se revisa en su propia transacción y con su fila bloqueada (SKIP LOCKED): dos
 workers a la vez no duplican avisos, y un ticket con problemas no frena a los demás.
@@ -39,6 +40,7 @@ from backend.services import (
     audit_service,
     calendar_service,
     notification_service,
+    rules_service,
 )
 from backend.services.uow import atomic
 
@@ -53,23 +55,18 @@ class CheckResult:
     reminders: int = 0
 
 
-def deadline_minutes(priority: Priority) -> int:
-    """Plazo de primera atención en minutos, según la configuración (tabla 7.2)."""
-    settings = get_settings()
-    return {
-        Priority.CRITICA: settings.sla_critica_minutes,
-        Priority.ALTA: settings.sla_alta_minutes,
-        Priority.MEDIA: settings.sla_media_minutes,
-        Priority.BAJA: settings.sla_baja_minutes,
-    }[priority]
+def deadline_minutes(db: Session, unit_id: int, priority: Priority) -> int:
+    """Plazo de primera atención en minutos según las reglas de la facultad (7.2 y C-7)."""
+    return rules_service.deadline_minutes(db, unit_id, priority)
 
 
-def due_at(ticket: Ticket) -> datetime | None:
+def due_at(db: Session, ticket: Ticket) -> datetime | None:
     """Momento en que vence la primera atención; None si el ticket aún no tiene prioridad."""
     if ticket.priority is None:
         return None
     calendar = calendar_service.current_calendar()
-    return calendar.due_at(ticket.created_at, deadline_minutes(ticket.priority))
+    minutes = deadline_minutes(db, ticket.unit_id, ticket.priority)
+    return calendar.due_at(ticket.created_at, minutes)
 
 
 def confirmation_round(ticket: Ticket) -> int:
@@ -80,22 +77,29 @@ def confirmation_round(ticket: Ticket) -> int:
 def run_checks(db: Session, now: datetime) -> CheckResult:
     """Revisa plazos y recordatorios. Repetirlo con la misma hora no duplica nada.
 
-    Corre cada pocos segundos así que primero la base filtra lo que de verdad venció.
-    Si no hay nada son solo dos consultas aunque haya miles de tickets.
+    Corre cada pocos segundos así que primero la base filtra lo que de verdad venció. Si no
+    hay nada son solo tres consultas: plazos de las facultades, vencidos y recordatorios. No
+    crecen con los tickets ni con las facultades.
     """
-    overdue = ticket_repository.list_sla_due(db, sla_cutoffs(now))
+    overdue = ticket_repository.list_sla_due(db, sla_cutoffs(db, now))
     breached = sum(_check_sla(db, ticket.id, now) for ticket in overdue)
     waiting = ticket_repository.list_reminder_due(db, now - _reminder_delay())
     reminders = sum(_check_reminder(db, ticket.id, now) for ticket in waiting)
     return CheckResult(sla_breached=breached, reminders=reminders)
 
 
-def sla_cutoffs(now: datetime) -> dict[Priority, datetime]:
-    """Para cada prioridad, un ticket creado antes de esta hora ya venció."""
+def sla_cutoffs(db: Session, now: datetime) -> dict[tuple[int, Priority], datetime]:
+    """Para cada facultad y prioridad, un ticket creado antes de esta hora ya venció."""
     calendar = calendar_service.current_calendar()
-    return {
-        priority: calendar.latest_start(now, deadline_minutes(priority)) for priority in Priority
-    }
+    # Varias facultades suelen tener los mismos plazos: cada corte se calcula una sola vez
+    by_minutes: dict[int, datetime] = {}
+    cutoffs: dict[tuple[int, Priority], datetime] = {}
+    for unit_id, deadlines in rules_service.deadlines_by_unit(db).items():
+        for priority, minutes in deadlines.items():
+            if minutes not in by_minutes:
+                by_minutes[minutes] = calendar.latest_start(now, minutes)
+            cutoffs[(unit_id, priority)] = by_minutes[minutes]
+    return cutoffs
 
 
 # --- Plazo de primera atención ----------------------------------------------------------------
@@ -105,7 +109,7 @@ def _check_sla(db: Session, ticket_id: int, now: datetime) -> bool:
     try:
         with atomic(db):
             ticket = ticket_repository.lock_for_update(db, ticket_id)
-            if ticket is None or not _sla_still_due(ticket, now):
+            if ticket is None or not _sla_still_due(db, ticket, now):
                 return False
             _register_breach(db, ticket, now)
     except ConcurrencyConflict:
@@ -114,9 +118,12 @@ def _check_sla(db: Session, ticket_id: int, now: datetime) -> bool:
     return True
 
 
-def _sla_still_due(ticket: Ticket, now: datetime) -> bool:
-    """Vuelve a comprobar con la fila bloqueada: otro proceso pudo atenderlo o marcarlo."""
-    deadline = due_at(ticket)
+def _sla_still_due(db: Session, ticket: Ticket, now: datetime) -> bool:
+    """Vuelve a comprobar con la fila bloqueada: otro proceso pudo atenderlo o marcarlo.
+
+    También cubre un cambio de plazos entre la consulta y este momento: manda el vigente.
+    """
+    deadline = due_at(db, ticket)
     return (
         deadline is not None
         and deadline <= now
@@ -139,7 +146,7 @@ def _register_breach(db: Session, ticket: Ticket, now: datetime) -> None:
         correlation_id=correlation_id,
         details={
             "priority": ticket.priority.value,
-            "deadline_minutes": deadline_minutes(ticket.priority),
+            "deadline_minutes": deadline_minutes(db, ticket.unit_id, ticket.priority),
             "business_hours": get_settings().sla_business_hours,
             "action": "admin_alert" if alert_admin else "technician_reminder",
             "technician_id": ticket.assigned_technician_id,

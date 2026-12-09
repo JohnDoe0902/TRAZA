@@ -125,16 +125,26 @@ def list_for_inbox(
     ).all()
 
 
-def list_sla_due(db: Session, cutoffs: Mapping[Priority, datetime]) -> Sequence[Ticket]:
+def list_sla_due(db: Session, cutoffs: Mapping[tuple[int, Priority], datetime]) -> Sequence[Ticket]:
     """Tickets cuyo plazo de primera atención ya venció y aún no se registró.
 
-    `cutoffs` dice para cada prioridad desde cuándo se considera vencido. Así la base
-    filtra todo en una consulta en vez de traer los tickets y revisarlos uno por uno.
+    `cutoffs` dice para cada facultad y prioridad desde cuándo se considera vencido (C-7).
+    Así la base filtra todo en una consulta en vez de traer los tickets y revisarlos uno por
+    uno. Las facultades con el mismo corte van juntas para que la consulta no crezca con ellas.
     """
+    units_by_cutoff: dict[tuple[Priority, datetime], list[int]] = {}
+    for (unit_id, priority), cutoff in cutoffs.items():
+        units_by_cutoff.setdefault((priority, cutoff), []).append(unit_id)
+    if not units_by_cutoff:
+        return []
     overdue = or_(
         *(
-            and_(Ticket.priority == priority, Ticket.created_at <= cutoff)
-            for priority, cutoff in cutoffs.items()
+            and_(
+                Ticket.priority == priority,
+                Ticket.created_at <= cutoff,
+                Ticket.unit_id.in_(unit_ids),
+            )
+            for (priority, cutoff), unit_ids in units_by_cutoff.items()
         )
     )
     query = select(Ticket).where(

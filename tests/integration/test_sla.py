@@ -260,7 +260,7 @@ def count_queries(db: Session, action: Callable[[], object]) -> int:
     return len(statements)
 
 
-def test_sin_nada_vencido_la_revision_cuesta_dos_consultas(db: Session, actors: Actors) -> None:
+def test_sin_nada_vencido_la_revision_cuesta_tres_consultas(db: Session, actors: Actors) -> None:
     # Muchos tickets esperando pero ninguno vencido todavía
     tickets = [pending_confirmation_ticket(db, actors) for _ in range(15)]
     for ticket in tickets[:5]:
@@ -268,8 +268,8 @@ def test_sin_nada_vencido_la_revision_cuesta_dos_consultas(db: Session, actors: 
 
     queries = count_queries(db, lambda: sla_service.run_checks(db, minutes_after(tickets[0], 1)))
 
-    # Una consulta para plazos y otra para recordatorios, sin importar cuántos tickets haya
-    assert queries == 2
+    # Plazos de las facultades, vencidos y recordatorios, sin importar cuántos tickets haya
+    assert queries == 3
 
 
 def test_solo_se_revisan_los_que_vencieron(db: Session, actors: Actors) -> None:

@@ -50,7 +50,7 @@ def breaches(db: Session, ticket: Ticket) -> int:
 
 
 def due_now(db: Session, now: datetime) -> list[Ticket]:
-    return list(ticket_repository.list_sla_due(db, sla_service.sla_cutoffs(now)))
+    return list(ticket_repository.list_sla_due(db, sla_service.sla_cutoffs(db, now)))
 
 
 @pytest.mark.usefixtures("business_hours")
@@ -88,7 +88,7 @@ def test_cp27_la_consulta_no_trae_tickets_que_aun_no_vencen(db: Session, actors:
 
 
 @pytest.mark.usefixtures("business_hours")
-def test_cp27_sin_nada_vencido_siguen_siendo_dos_consultas(db: Session, actors: Actors) -> None:
+def test_cp27_sin_nada_vencido_siguen_siendo_tres_consultas(db: Session, actors: Actors) -> None:
     critical_ticket_created_at(db, actors, lima(4, 19, 0))
     statements: list[str] = []
 
@@ -102,7 +102,8 @@ def test_cp27_sin_nada_vencido_siguen_siendo_dos_consultas(db: Session, actors: 
     finally:
         event.remove(connection, "before_cursor_execute", record)
 
-    assert len(statements) == 2
+    # El horario hábil no agrega consultas: plazos de las facultades, vencidos y recordatorios
+    assert len(statements) == 3
 
 
 def test_cp27_apagado_el_plazo_corre_las_24_horas(db: Session, actors: Actors) -> None:

@@ -66,6 +66,21 @@ def deadlines_for(db: Session, unit_id: int) -> dict[Priority, int]:
     return minutes
 
 
+def deadlines_by_unit(db: Session) -> dict[int, dict[Priority, int]]:
+    """Los plazos de todas las facultades con una sola lectura. Lo usa el worker en cada ciclo.
+
+    Sigue la regla de `deadlines_for`: una facultad sin sus cuatro plazos usa los de la FISI.
+    """
+    default_id, own = rules_repository.deadlines_by_unit(db)
+    fisi = own.get(default_id, {}) if default_id is not None else {}
+    if len(fisi) < len(Priority):
+        raise RuntimeError("La FISI no tiene sus plazos completos: corre alembic upgrade.")
+    return {
+        unit_id: dict(fisi if len(minutes) < len(Priority) else minutes)
+        for unit_id, minutes in own.items()
+    }
+
+
 def priority_for(db: Session, unit_id: int, impact: Impact, urgency: Urgency) -> Priority:
     return matrix_for(db, unit_id).priority(impact, urgency)
 
