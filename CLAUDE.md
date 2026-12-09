@@ -51,6 +51,7 @@ python scripts/observabilidad/verificar_flujo.py --salida docs/evidencias/flujo_
 python scripts/piloto/resumen.py tiempos.csv   # tareas completadas y tiempos del piloto
 python scripts/carga/matriz.py --perfil panel --salida docs/evidencias/rendimiento_panel/despues  # solo el panel
 python scripts/carga/matriz.py --salida docs/evidencias/rendimiento  # rendimiento, solo local
+zap.bat -cmd -dir %TEMP%\zap -autorun scripts\zap\escaneo_base.yaml  # ZAP base sin Docker, al servidor
 pytest                                         # todas las pruebas
 pytest tests/unit -q                           # solo unitarias
 pytest --cov                                   # pruebas con cobertura

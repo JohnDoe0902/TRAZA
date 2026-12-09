@@ -77,7 +77,8 @@ La hoja de ruta (12.4) pide tres cosas. **Hecho:** `rules_service` que lee la ma
 - [ ] Correr las 6 pruebas de copias con Docker sobre la versión final
 
 ### Hoja de ruta fuera de C-1 a C-10
-- [ ] Locust con 100 usuarios y OWASP ZAP en el servidor (11/12). Hay Locust local (`carga.md`); ZAP no se ha corrido
+- [x] Escaneo base de OWASP ZAP en el servidor (08/12): 0 altas, 2 medias (CSRF ya conocido en D-07 y falta de CSP), 3 informativas. Solo páginas públicas (`zap/README.md`)
+- [ ] Locust con 100 usuarios en el servidor. Hay Locust local (`carga.md`)
 - [ ] Informe (marco teórico, IA, métricas, SUS), presentación y README (15 y 16/12)
 
 ### Presencial
