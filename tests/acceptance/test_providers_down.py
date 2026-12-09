@@ -2,8 +2,9 @@
 
 Todo lo de afuera falla a la vez. Primero no hay worker. Cuando el worker vuelve la IA sigue sin
 responder y Telegram tampoco. La solicitud se registra igual y espera en la cola. El worker la
-clasifica con reglas y la asigna. Los avisos se reintentan sin figurar como enviados y salen
-solos cuando Telegram vuelve. Nunca sale nada a la red.
+clasifica con reglas y, por RN-04 (D-110), la deja esperando al administrador. Los avisos se
+reintentan sin figurar como enviados y salen solos cuando Telegram vuelve. Al validar el
+administrador la clasificación, el ticket se asigna. Nunca sale nada a la red.
 """
 
 from collections.abc import Callable
@@ -78,7 +79,9 @@ def test_rnf03_con_la_ia_telegram_y_el_worker_caidos_el_ticket_no_se_pierde(
     classification = classification_repository.latest_for_ticket(db, ticket.id)
     assert classification.provider == ClassificationProvider.RULES
     assert ticket.priority is not None
-    assert ticket.status == TicketStatus.ASIGNADO
+    # Lo clasificado por el respaldo espera la revisión del administrador (RN-04, D-110)
+    assert ticket.review_required is True
+    assert ticket.status == TicketStatus.PENDIENTE
     fallback = events_of(db, ticket, EventType.CLASSIFICATION_FALLBACK)
     assert [event.safe_details_json["reason"] for event in fallback] == ["timeout"]
     notifications = notifications_of(db, ticket)
@@ -93,12 +96,29 @@ def test_rnf03_con_la_ia_telegram_y_el_worker_caidos_el_ticket_no_se_pierde(
     telegram.fail_sends = False
     drain(db, providers=providers, now=start + timedelta(minutes=1))
     assert {n.status for n in notifications_of(db, ticket)} == {NotificationStatus.SENT}
+    assert [m.text.splitlines()[0] for m in telegram.sent] == ["📥 <b>Solicitud registrada</b>"]
+    assert len(events_of(db, ticket, EventType.NOTIFICATION_SENT)) == len(notifications)
+
+    # 4. El administrador valida la clasificación desde la bandeja y el ticket se asigna
+    validated = login(actors.admin).post(
+        f"/api/tickets/{ticket.public_code}/classification",
+        json={
+            "category": ticket.category,
+            "impact": ticket.impact,
+            "urgency": ticket.urgency,
+        },
+    )
+    assert validated.status_code == 200, validated.text
+    drain(db, providers=providers, now=start + timedelta(minutes=2))
+    db.refresh(ticket)
+    assert ticket.status == TicketStatus.ASIGNADO
+    assert ticket.review_required is False
+    assert {n.status for n in notifications_of(db, ticket)} == {NotificationStatus.SENT}
     assert [m.text.splitlines()[0] for m in telegram.sent] == [
         "📥 <b>Solicitud registrada</b>",
         "👨‍🔧 <b>Técnico asignado</b>",
     ]
     assert {m.chat_id for m in telegram.sent} == {REQUESTER_CHAT}
-    assert len(events_of(db, ticket, EventType.NOTIFICATION_SENT)) == len(notifications)
     # La IA se intentó una sola vez y no frenó nada. La cola quedó vacía
     assert ia.calls == 1
     assert client.get("/health").json()["queue"] == {"pending": 0, "failed": 0}

@@ -40,7 +40,9 @@ def assert_fallback(db: Session, ticket: Ticket, reason: str, **extra: object) -
     classification = classification_repository.latest_for_ticket(db, ticket.id)
     assert classification.provider == ClassificationProvider.RULES
     assert ticket.priority is not None
-    assert ticket.status == TicketStatus.ASIGNADO
+    # RN-04 (D-110): lo que clasifican las reglas espera al administrador, no se asigna solo
+    assert ticket.review_required is True
+    assert ticket.status == TicketStatus.PENDIENTE
     fallback = events_of(db, ticket, EventType.CLASSIFICATION_FALLBACK)
     assert len(fallback) == 1
     expected = {"reason": reason, "failed_provider": "gemini", **extra}
