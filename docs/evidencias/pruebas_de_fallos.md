@@ -128,3 +128,19 @@ Lo que cambió respecto del plan:
 - Los 6 trabajos fallidos son el A1, el A2 y el A6 de TRZ-0010, el A1 y el A2 de TRZ-0011 y el A10 de TRZ-0008 por su plazo vencido. Quedan en la cola como evidencia y `/health` los seguirá contando
 
 El A6 de TRZ-0008 se creó a las 07:33:24, 6 s antes de recrear el worker para quitar el corte. Salió a las 07:43:32 sin intentos fallidos. Esos 10 min son el plazo con que el worker recupera un trabajo que quedó a medias (CP-18). Los registros de ese worker ya no están porque el contenedor se recreó después. TRZ-0011 se registró con el asunto «Telegram caído corto» porque la primera corrida iba a usar un solo corte para 2.2 y 2.3, pero quedó dentro del corte largo.
+
+### Repetición del worker caído con el monitor nuevo (09/12)
+
+El 09/12 el monitor «TRAZA web» de Kuma pasó de 60 s de intervalo y 2 reintentos a 30 s y 1 reintento a los 20 s (`docs/servidor.md`, sección 7). Para medir el cambio se repitió solo el worker caído, a las 07:21 UTC, sin nadie usando el sistema y con la cola vacía. Un script fuera del repositorio apagó el worker con `simular_fallo.sh`, leyó `/health` cada 5 s y los latidos del monitor en la base de Kuma, y encendió el worker apenas Kuma lo dio por caído. No se registró ninguna solicitud porque eso ya lo probó el simulacro del 08/12.
+
+| Hora UTC | Qué pasó |
+|---|---|
+| 07:21:39 | El worker queda detenido |
+| 07:22:37 | `/health` pasa a `degraded` (58 s) |
+| 07:23:01 | Kuma ve la falla y la deja pendiente (1 min 22 s) |
+| 07:23:21 | Kuma lo da por caído y manda la alerta (1 min 42 s) |
+| 07:23:24 | Se enciende el worker |
+| 07:23:38 | `/health` vuelve a `ok` (14 s después de encenderlo) |
+| 07:23:51 | Kuma lo ve arriba y manda el aviso de vuelta (27 s después de encenderlo) |
+
+Los dos avisos llegaron al Telegram del administrador a las 02:23 de Lima, como se ve en el panel de Kuma y en el chat. La alerta pasó de 3 min 46 s a 1 min 42 s. Al final no quedó ningún fallo activo, la cola siguió vacía y `/health` volvió a `ok` con la versión `eeb8265`.

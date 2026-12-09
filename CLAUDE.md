@@ -37,6 +37,7 @@ iniciar_demo.cmd / detener_demo.cmd            # Windows: arranca o cierra toda 
 docker compose up -d --build                   # todo en Docker: base, migraciones, web y worker
 bash scripts/servidor/desplegar.sh             # servidor con HTTPS (Caddy + DuckDNS), docs/servidor.md
 bash scripts/servidor/restaurar.sh --probar    # restaura la última copia en una base aparte (CP-29)
+bash scripts/servidor/volver_a.sh v2.0         # vuelve el servidor a una versión anterior (D-108)
 bash scripts/servidor/simular_fallo.sh estado  # simulacro de fallos: worker, telegram o gemini con on/off
 python -m backend.scripts.try_classifier       # prueba manual del clasificador configurado
 python -m ml.evaluate                          # mide las reglas con ml/data/tickets_v2.csv

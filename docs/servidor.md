@@ -107,6 +107,29 @@ Para actualizar después de un merge a `main` se corre el mismo comando. Para vo
 
 Para probar entra a `https://DOMAIN` con `admin@traza.test` y tu `SEED_PASSWORD`. El seed crea 7 usuarios y 5 tickets de prueba y todos los usuarios tienen esa misma contraseña.
 
+### Volver a una versión anterior
+
+Si una versión nueva sale mal se vuelve a otra con su etiqueta o su commit (D-108):
+
+```bash
+bash scripts/servidor/volver_a.sh v2.0
+```
+
+Antes de tocar nada revisa cuatro cosas:
+
+1. Que la versión exista. Primero trae las etiquetas de GitHub y, si GitHub no responde, usa las que ya están en el servidor.
+2. Que nadie haya cambiado archivos del repo en el servidor.
+3. Que esa versión muestre su versión en `/health` (D-107).
+4. Que tenga las mismas migraciones que la actual. El código viejo no sabría leer una base con migraciones que no conoce, así que en ese caso no vuelve: hay que restaurar una copia (sección 6).
+
+Después guarda una copia de la base en `backups/antes-de-volver-….dump`, cambia el código a esa versión y la despliega con `desplegar.sh --sin-pull`, que espera a que `/health` muestre la versión de destino. Al final dice cuántos segundos tardó.
+
+Para regresar a lo último de `main`:
+
+```bash
+git switch main && bash scripts/servidor/desplegar.sh
+```
+
 ## 6. Copias de seguridad
 
 El servicio `backup` hace una copia de la base con `pg_dump` al arrancar y luego una cada 24 horas. Arranca después de las migraciones así que la primera copia ya trae datos. Las fotos adjuntas no están en la base y `pg_dump` no las ve. Por eso al lado de cada `traza-AAAAMMDD-HHMMSS.dump` deja `traza-AAAAMMDD-HHMMSS-fotos.tar` con las fotos del volumen `traza-adjuntos` (D-100). Guarda las últimas 7 de cada una en la carpeta `backups/` del servidor, que no entra al repositorio ni a la imagen porque tiene datos reales.
@@ -152,7 +175,7 @@ scp -i $HOME\.ssh\traza-vm_key.pem azureuser@IP_PUBLICA:traza/backups/traza-AAAA
 
 ## 7. Uptime Kuma
 
-Kuma revisa TRAZA cada minuto y avisa por Telegram si algo falla. Su panel se abre en `https://estado.DOMAIN`, en nuestro caso https://estado.traza-fisi.duckdns.org. DuckDNS ya resuelve ese nombre y Caddy le saca su propio certificado.
+Kuma revisa TRAZA cada 30 segundos y avisa por Telegram si algo falla. Su panel se abre en `https://estado.DOMAIN`, en nuestro caso https://estado.traza-fisi.duckdns.org. DuckDNS ya resuelve ese nombre y Caddy le saca su propio certificado.
 
 1. Apenas despliegues entra a `https://estado.DOMAIN` y crea el usuario administrador de Kuma. Hasta que lo crees cualquiera podría hacerlo.
 2. **Aviso por Telegram.** En el círculo de tu usuario arriba a la derecha entra a **Configuración → Notificaciones → Configurar notificación** y elige **Telegram**:
@@ -165,7 +188,7 @@ Kuma revisa TRAZA cada minuto y avisa por Telegram si algo falla. Su panel se ab
    docker compose exec db psql -U traza -tAc "SELECT telegram_chat_id FROM users WHERE role = 'ADMIN' AND telegram_chat_id IS NOT NULL"
    ```
 
-3. **Monitor de TRAZA.** **Añadir nuevo monitor** de tipo **HTTP(s) - Palabra clave** con URL `https://DOMAIN/health` y palabra clave `"status":"ok"`. Usa 30 segundos de intervalo y 1 reintento a los 20 segundos: un corte de segundos no manda una alerta falsa y una caída de la web avisa en cerca de un minuto. Si el que cae es el worker tarda cerca de un minuto más, porque `/health` lo da por caído recién tras 60 segundos sin latido. Hasta el 09/12 se usaron 60 segundos y 2 reintentos, y el simulacro tardó 3 min 46 s en avisar. En **Avanzado** marca la notificación de caducidad del certificado y desmarca la de expiración de dominio porque el dominio es de DuckDNS. Si la web, la base o el worker fallan la respuesta deja de decir `ok` y llega la alerta.
+3. **Monitor de TRAZA.** **Añadir nuevo monitor** de tipo **HTTP(s) - Palabra clave** con URL `https://DOMAIN/health` y palabra clave `"status":"ok"`. Usa 30 segundos de intervalo y 1 reintento a los 20 segundos: un corte de segundos no manda una alerta falsa y una caída de la web avisa en cerca de un minuto. Si el que cae es el worker tarda cerca de un minuto más, porque `/health` lo da por caído recién tras 60 segundos sin latido: en el simulacro del 09/12 la alerta llegó 1 min 42 s después de detenerlo. Antes se usaban 60 segundos y 2 reintentos, y había tardado 3 min 46 s. En **Avanzado** marca la notificación de caducidad del certificado y desmarca la de expiración de dominio porque el dominio es de DuckDNS. Si la web, la base o el worker fallan la respuesta deja de decir `ok` y llega la alerta.
 4. **Monitor de las copias.** **Añadir nuevo monitor** de tipo **Push** con `90000` segundos de intervalo, que son 25 horas. Guárdalo y conecta el servicio `backup` desde la máquina:
 
    ```bash
@@ -218,6 +241,7 @@ Todos los servicios se reinician solos si caen y vuelven a arrancar cuando la m�
 | Azure dice que el tamaño no está disponible | Esa región no tiene cupo para tu suscripción. Prueba otra. A nosotros nos funcionó Chile Central |
 | `desplegar.sh` espera 5 minutos y falla | Caddy no consiguió el certificado. Revisa que el subdominio apunte a la IP con `nslookup` y que 80 y 443 estén abiertos en el grupo de seguridad de red. Mira `logs caddy` |
 | `desplegar.sh` dice «la web responde, pero no con la versión…» | Sigue contestando la web anterior: la nueva no arrancó. Mira `ps` y `logs web` |
+| `desplegar.sh` dice «git pull no pudo avanzar» después de `volver_a.sh` | El servidor quedó en una versión anterior, fuera de toda rama, y no hay de dónde traer cambios. Regresa con `git switch main && bash scripts/servidor/desplegar.sh` |
 | La página muestra 502 | La web no arrancó. Mira `logs web` y `logs migrate` |
 | El bot no responde y en `logs bot` sale 409 | Hay otro bot con el mismo token, por ejemplo el de tu laptop. Ciérralo |
 | No se puede iniciar sesión | En producción la cookie solo viaja por `https://` así que entra siempre con esa dirección. La contraseña es la `SEED_PASSWORD` del servidor y se ve con `grep ^SEED_PASSWORD= ~/traza/.env` |
