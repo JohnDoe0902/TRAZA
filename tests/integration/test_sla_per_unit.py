@@ -1,4 +1,4 @@
-"""C-7: cada facultad vence con sus propios plazos (sección 7.2 y D-104).
+"""C-7: cada facultad vence con sus propios plazos (sección 7.2 y D-105).
 
 Los tickets de una prueba se crean en la misma transacción y comparten `created_at`. La hora
 se controla pasando `now` a `run_checks`.
@@ -113,7 +113,7 @@ def test_c7_acortar_un_plazo_alcanza_a_los_tickets_abiertos(
 
     save_fcf_deadlines(db, make_user(Role.ADMIN, unit=fcf), fcf)
 
-    # El vencimiento se calcula con los plazos vigentes de la facultad (D-104)
+    # El vencimiento se calcula con los plazos vigentes de la facultad (D-105)
     assert sla_service.run_checks(db, minutes_after(ticket, 12)).sla_breached == 1
     assert breach_minutes(db, ticket) == [10]
 

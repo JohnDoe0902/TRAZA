@@ -50,3 +50,9 @@ docker run --rm -v "${PWD}:/zap/wrk:rw" -t ghcr.io/zaproxy/zaproxy:stable zap-ba
 ```
 
 Sin sesión iniciada solo revisa las páginas públicas; eso se anota junto con el resultado.
+
+Sin Docker, con la versión multiplataforma de ZAP y Java 17 o superior, el plan `scripts/zap/escaneo_base.yaml` hace lo mismo y deja los informes en `docs/evidencias/zap/`:
+
+```powershell
+zap.bat -cmd -dir $env:TEMP\zap -autorun scripts\zap\escaneo_base.yaml
+```

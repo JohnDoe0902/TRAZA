@@ -1,5 +1,7 @@
 # Revisión humana de las etiquetas (C-8)
 
+> **08/12/2026: fuera de alcance.** Fabrizio decidió no hacer esta revisión. Las métricas del informe usan las etiquetas tal como se redactaron, con ayuda de IA y sin revisión humana, y así hay que decirlo al presentarlas. La herramienta y este procedimiento quedan por si alguien quiere hacerla después.
+
 La hoja de ruta pide 200 solicitudes «etiquetadas y **revisadas por el equipo**». Las etiquetas se redactaron con ayuda de IA. **Al 07/12/2026 nadie ha revisado ninguna: 0 de 200** (`python -m ml.review_dataset estado`). Este es el procedimiento para hacerlo.
 
 ## Qué se revisa

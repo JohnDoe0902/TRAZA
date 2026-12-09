@@ -10,13 +10,14 @@ import logging
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from backend.core.errors import BusinessRuleViolation, ConcurrencyConflict, NotAuthorized, NotFound
 from backend.core.permissions import can_view_unit, ensure_admin
-from backend.models import RuleChange, User
+from backend.models import RuleChange, Unit, User
 from backend.models.enums import Impact, Priority, Urgency
 from backend.repositories import rules_repository, unit_repository
 from backend.services.uow import atomic
@@ -27,6 +28,8 @@ CELLS = tuple((impact, urgency) for impact in Impact for urgency in Urgency)
 # Un año. Un número desmedido haría fallar el cálculo de vencimientos de todos los tickets
 MAX_DEADLINE_MINUTES = 525_600
 STALE_MESSAGE = "Otra persona cambió estas reglas. Recarga la página e inténtalo de nuevo."
+FOREIGN_UNIT_MESSAGE = "Solo puedes ver y editar las reglas de tu facultad."
+HISTORY_SIZE = 10
 
 
 @dataclass(frozen=True)
@@ -87,6 +90,98 @@ def priority_for(db: Session, unit_id: int, impact: Impact, urgency: Urgency) ->
 
 def deadline_minutes(db: Session, unit_id: int, priority: Priority) -> int:
     return deadlines_for(db, unit_id)[Priority(priority)]
+
+
+# --- Consulta para la pantalla /admin/reglas ----------------------------------------------
+
+
+@dataclass(frozen=True)
+class CellChange:
+    impact: Impact
+    urgency: Urgency
+    before: Priority
+    after: Priority
+
+
+@dataclass(frozen=True)
+class DeadlineChange:
+    priority: Priority
+    before: int
+    after: int
+
+
+@dataclass(frozen=True)
+class HistoryEntry:
+    version: int
+    saved_at: datetime
+    author: str | None  # None: lo guardó el sistema, como la carga inicial
+    first: bool  # la facultad dejó de usar las de la FISI (o es la carga inicial)
+    cells: list[CellChange]
+    deadlines: list[DeadlineChange]
+
+
+@dataclass(frozen=True)
+class UnitRules:
+    """Lo que ve quien edita: las reglas vigentes de la facultad y su historial."""
+
+    unit: Unit
+    version: int  # versión propia; 0 = todavía usa las de la FISI
+    inherited: bool
+    matrix: Matrix
+    deadlines: dict[Priority, int]
+    history: list[HistoryEntry]
+
+
+def _differences(change: RuleChange) -> tuple[list[CellChange], list[DeadlineChange]]:
+    if change.before_json is None:
+        return [], []
+    before, after = change.before_json, change.after_json
+    cells = [
+        CellChange(impact, urgency, Priority(old), Priority(new))
+        for impact in Impact
+        for urgency in Urgency
+        if (old := before["matrix"][impact.value][urgency.value])
+        != (new := after["matrix"][impact.value][urgency.value])
+    ]
+    deadlines = [
+        DeadlineChange(priority, old, new)
+        for priority in Priority
+        if (old := before["deadlines"][priority.value])
+        != (new := after["deadlines"][priority.value])
+    ]
+    return cells, deadlines
+
+
+def rules_of(db: Session, actor: User, unit_id: int) -> UnitRules:
+    """Reglas vigentes de una facultad. El admin solo ve la suya; el superadmin, cualquiera."""
+    ensure_admin(actor)
+    if not can_view_unit(actor, unit_id):
+        raise NotAuthorized(FOREIGN_UNIT_MESSAGE)
+    unit = db.get(Unit, unit_id)
+    if unit is None:
+        raise NotFound("No existe esa facultad.")
+    matrix = matrix_for(db, unit_id)
+    history = []
+    for change, author in rules_repository.recent_changes(db, unit_id, HISTORY_SIZE):
+        cells, deadlines = _differences(change)
+        history.append(
+            HistoryEntry(
+                version=change.version,
+                saved_at=change.created_at,
+                author=author,
+                first=change.before_json is None,
+                cells=cells,
+                deadlines=deadlines,
+            )
+        )
+    return UnitRules(
+        unit=unit,
+        version=rules_repository.latest_version(db, unit_id),
+        inherited=matrix.source_unit_id != unit_id,
+        matrix=matrix,
+        deadlines=deadlines_for(db, unit_id),
+        history=history,
+    )
 
 
 # --- Edición ----------------------------------------------------------------------------------
@@ -152,7 +247,7 @@ def save(
     """
     ensure_admin(actor)
     if not can_view_unit(actor, unit_id):
-        raise NotAuthorized("Solo puedes editar las reglas de tu facultad.")
+        raise NotAuthorized(FOREIGN_UNIT_MESSAGE)
     matrix = _checked_matrix(matrix)
     deadlines = _checked_deadlines(deadlines)
     after = _snapshot(matrix, deadlines)

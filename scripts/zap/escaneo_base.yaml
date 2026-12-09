@@ -1,0 +1,58 @@
+# Escaneo base de OWASP ZAP sin Docker: el equivalente de zap-baseline.py.
+# Solo recorre las páginas y observa las respuestas (escaneo pasivo). No ataca.
+# Uso, desde la carpeta TRAZA, con ZAP 2.17 y Java 17 o superior:
+#   zap.bat -cmd -dir <carpeta temporal> -autorun scripts\zap\escaneo_base.yaml
+# Los informes quedan en docs/evidencias/zap/.
+env:
+  contexts:
+    - name: traza
+      urls:
+        - https://traza-fisi.duckdns.org
+      includePaths:
+        - "https://traza-fisi\\.duckdns\\.org.*"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+
+  # Como zap-baseline.py: un minuto de recorrido. Pocos hilos porque la VM tiene menos de 1 GB
+  - type: spider
+    parameters:
+      context: traza
+      maxDuration: 1
+      threadCount: 2
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: ../../docs/evidencias/zap
+      reportFile: zap_escaneo_base
+      reportTitle: TRAZA · escaneo base de OWASP ZAP
+    risks: [info, low, medium, high]
+    confidences: [falsepositive, low, medium, high, confirmed]
+
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: ../../docs/evidencias/zap
+      reportFile: zap_escaneo_base
+      reportTitle: TRAZA · escaneo base de OWASP ZAP
+    risks: [info, low, medium, high]
+    confidences: [low, medium, high, confirmed]
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: ../../docs/evidencias/zap
+      reportFile: zap_escaneo_base
+      reportTitle: TRAZA · escaneo base de OWASP ZAP

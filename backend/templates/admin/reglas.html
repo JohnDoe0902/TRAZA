@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Reglas de prioridad{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0">Reglas de prioridad · {{ rules.unit.code }}</h1>
+  {% if units %}
+  <form method="get" action="/admin/reglas" class="d-flex gap-2 align-items-center">
+    <label for="facultad" class="small text-body-secondary">Facultad</label>
+    <select id="facultad" name="facultad" class="form-select form-select-sm">
+      {% for unit in units %}
+      <option value="{{ unit.id }}" {% if unit.id == rules.unit.id %}selected{% endif %}>{{ unit.code }} · {{ unit.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-outline-secondary btn-sm">Ver</button>
+  </form>
+  {% endif %}
+</div>
+<p class="text-body-secondary small">
+  La IA sugiere el impacto y la urgencia; esta tabla decide la prioridad y el plazo de atención.
+  Los cambios se aplican a los tickets que se clasifiquen desde que guardas. Los ya clasificados
+  conservan su prioridad.
+</p>
+
+{% if flash %}
+<div class="alert alert-{{ flash.kind }} py-2" role="status">{{ flash.text }}</div>
+{% endif %}
+
+{% if rules.inherited %}
+<div class="alert alert-info py-2">
+  {{ rules.unit.code }} todavía usa las reglas de la FISI (versión {{ rules.matrix.version }}).
+  Al guardar, tendrá las suyas y dejarán de cambiar con las de la FISI.
+</div>
+{% else %}
+<p class="small mb-3">
+  <span class="badge text-bg-secondary">Versión {{ rules.version }}</span>
+  {% if is_default %}Las facultades sin reglas propias usan estas.{% endif %}
+</p>
+{% endif %}
+
+{% if error %}
+<div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+{% elif errors %}
+<div class="alert alert-danger py-2" role="alert">Revisa los campos marcados. No se guardó nada.</div>
+{% endif %}
+
+<form method="post" action="/admin/reglas" novalidate>
+  <input type="hidden" name="facultad" value="{{ rules.unit.id }}">
+  <input type="hidden" name="version" value="{{ rules.version }}">
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <h2 class="h5">Matriz de prioridad</h2>
+      <div class="card shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <caption class="small px-2">Filas: impacto. Columnas: urgencia.</caption>
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Impacto \ Urgencia</th>
+                {% for urgency in urgencies %}<th scope="col">{{ urgency | urgency_label }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for impact in impacts %}
+              <tr>
+                <th scope="row">{{ impact | impact_label }}</th>
+                {% for urgency in urgencies %}
+                {% set name = cell_field(impact, urgency) %}
+                <td>
+                  <label for="{{ name }}" class="visually-hidden">
+                    Prioridad para impacto {{ impact | impact_label }} y urgencia {{ urgency | urgency_label }}
+                  </label>
+                  <select id="{{ name }}" name="{{ name }}"
+                          class="form-select form-select-sm {% if errors[name] %}is-invalid{% endif %}">
+                    {% for priority in priorities %}
+                    <option value="{{ priority.value }}" {% if values[name] == priority.value %}selected{% endif %}>{{ priority | priority_label }}</option>
+                    {% endfor %}
+                  </select>
+                  {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+                </td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <h2 class="h5">Plazo de atención</h2>
+      <div class="card shadow-sm">
+        <div class="card-body">
+          {% for priority in priorities %}
+          {% set name = deadline_field(priority) %}
+          <div class="mb-3">
+            <label for="{{ name }}" class="form-label">{{ priority | priority_label }}</label>
+            <div class="input-group input-group-sm has-validation">
+              <input type="number" id="{{ name }}" name="{{ name }}" min="1" max="{{ max_minutes }}"
+                     step="1" inputmode="numeric" value="{{ values[name] }}"
+                     class="form-control {% if errors[name] %}is-invalid{% endif %}"
+                     aria-describedby="{{ name }}-ayuda" required>
+              <span class="input-group-text">minutos</span>
+              {% if errors[name] %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+            </div>
+            <div id="{{ name }}-ayuda" class="form-text">
+              {% if readable[priority] %}Equivale a {{ readable[priority] }}.{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary mt-3">Guardar reglas</button>
+</form>
+
+<h2 class="h5 mt-5">Últimos cambios</h2>
+<div class="card shadow-sm">
+  <ul class="list-group list-group-flush">
+    {% for entry in rules.history %}
+    <li class="list-group-item small">
+      <div>
+        <span class="badge text-bg-light">v{{ entry.version }}</span>
+        {{ entry.saved_at | local_datetime }} · {{ entry.author or "Sistema" }}
+      </div>
+      {% if entry.first %}
+      <div class="text-body-secondary">
+        {% if entry.author %}Primeras reglas propias de la facultad.{% else %}Carga inicial.{% endif %}
+      </div>
+      {% endif %}
+      {% for cell in entry.cells %}
+      <div>{{ cell.impact | impact_label }} × {{ cell.urgency | urgency_label }}: {{ cell.before | priority_label }} → {{ cell.after | priority_label }}</div>
+      {% endfor %}
+      {% for item in entry.deadlines %}
+      <div>Plazo {{ item.priority | priority_label }}: {{ item.before }} → {{ item.after }} min</div>
+      {% endfor %}
+    </li>
+    {% else %}
+    <li class="list-group-item small text-body-secondary">
+      Esta facultad todavía no tiene cambios propios.
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

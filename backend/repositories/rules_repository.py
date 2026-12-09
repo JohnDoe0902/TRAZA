@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from backend.models import PriorityRule, RuleChange, SlaPolicy, Unit
+from backend.models import PriorityRule, RuleChange, SlaPolicy, Unit, User
 from backend.models.enums import Impact, Priority, Urgency
 from backend.models.unit import DEFAULT_UNIT_CODE
 
@@ -90,3 +90,15 @@ def add_change(db: Session, change: RuleChange) -> RuleChange:
     db.add(change)
     db.flush()
     return change
+
+
+def recent_changes(db: Session, unit_id: int, limit: int) -> list[tuple[RuleChange, str | None]]:
+    """Las últimas versiones de la facultad con el nombre de quien las guardó (None = sistema)."""
+    query = (
+        select(RuleChange, User.full_name)
+        .outerjoin(User, User.id == RuleChange.changed_by)
+        .where(RuleChange.unit_id == unit_id)
+        .order_by(RuleChange.version.desc())
+        .limit(limit)
+    )
+    return [(change, name) for change, name in db.execute(query)]

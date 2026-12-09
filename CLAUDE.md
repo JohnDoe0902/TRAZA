@@ -51,6 +51,7 @@ python scripts/observabilidad/verificar_flujo.py --salida docs/evidencias/flujo_
 python scripts/piloto/resumen.py tiempos.csv   # tareas completadas y tiempos del piloto
 python scripts/carga/matriz.py --perfil panel --salida docs/evidencias/rendimiento_panel/despues  # solo el panel
 python scripts/carga/matriz.py --salida docs/evidencias/rendimiento  # rendimiento, solo local
+zap.bat -cmd -dir %TEMP%\zap -autorun scripts\zap\escaneo_base.yaml  # ZAP base sin Docker, al servidor
 pytest                                         # todas las pruebas
 pytest tests/unit -q                           # solo unitarias
 pytest --cov                                   # pruebas con cobertura
@@ -67,7 +68,7 @@ backend/
   models/              # modelos SQLAlchemy
   schemas/             # esquemas Pydantic de entrada y salida
   repositories/        # acceso a datos, sin lógica de negocio
-  services/            # lógica de negocio: ticket, priority_rules, assignment,
+  services/            # lógica de negocio: ticket, priority_rules, rules, assignment,
                        # classification, message, notification, confirmation, audit,
                        # sla, health, telegram_link, telegram_bot
   integrations/        # adaptadores: gemini_provider, openai_provider, rule_provider,
@@ -92,7 +93,7 @@ Estas reglas son el corazón del proyecto y el profesor las va a evaluar. Cada u
 1. **Solo el usuario cierra.** El técnico propone una solución (`RESOLUTION_PROPOSED`) y el ticket pasa a `PENDIENTE_CONFIRMACION`. Solo una respuesta Sí del solicitante lo lleva a `CERRADO`. El silencio nunca cierra.
 2. **Transiciones válidas únicamente.** Toda transición pasa por una única función del servicio de tickets que valida contra la tabla de transiciones de la especificación. Una transición inválida lanza un error de dominio y no cambia nada.
 3. **Todo cambio deja evento.** Cada cambio de estado, asignación, clasificación, notificación y confirmación agrega una fila a `ticket_events` en la misma transacción que el cambio. La tabla es solo de inserción: la aplicación nunca actualiza ni borra eventos.
-4. **La IA sugiere, las reglas deciden.** La IA (Gemini) solo sugiere categoría, impacto y urgencia. La prioridad final sale de la matriz de `priority_rules.py`. Un incidente de seguridad siempre pide revisión humana.
+4. **La IA sugiere, las reglas deciden.** La IA (Gemini) solo sugiere categoría, impacto y urgencia. La prioridad final sale de la matriz de la facultad que entrega `rules_service` (la inicial está en `priority_rules.py`). Un incidente de seguridad siempre pide revisión humana.
 5. **Nada externo bloquea el registro.** Crear un ticket guarda ticket + evento + trabajo en `outbox_jobs` en una transacción y responde. La IA y Telegram se llaman después, desde el worker.
 6. **Fallback siempre.** Si la IA falla, se queda sin cuota o devuelve algo que no pasa el esquema, se clasifica con `rule_provider` y se registra `CLASSIFICATION_FALLBACK`. Si la redacción falla, se usa una plantilla fija.
 7. **Idempotencia.** Una misma respuesta de confirmación o un mismo update de Telegram procesado dos veces produce un solo cambio lógico (clave única en `confirmations.provider_event_id` y en `notifications.idempotency_key`).

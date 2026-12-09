@@ -119,7 +119,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 
 ## 7. Prioridad y plazos
 
-### 7.1 Matriz de prioridad (`services/priority_rules.py`)
+### 7.1 Matriz de prioridad
 
 | Impacto \ Urgencia | `BAJA` | `MEDIA` | `ALTA` |
 |---|---|---|---|
@@ -127,7 +127,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 | `EQUIPO` (equipo pequeño) | `MEDIA` | `ALTA` | `ALTA` |
 | `AREA` (área completa) | `ALTA` | `ALTA` | `CRITICA` |
 
-La matriz es una función pura `compute_priority(impact, urgency) -> Priority`, sin acceso a base de datos, con versión `rules_version = "v1"` guardada en cada clasificación.
+La tabla es la matriz inicial de la FISI (`services/priority_rules.py`). Cada facultad puede tener la suya y sus plazos, editables en `/admin/reglas`; si no la tiene, usa la de la FISI. La prioridad sale de la matriz que entrega `rules_service` y cada clasificación guarda `rules_version = "u<facultad>-v<versión>"` (D-101).
 
 ### 7.2 Plazos de primera atención (por facultad)
 
@@ -140,7 +140,7 @@ La matriz es una función pura `compute_priority(impact, urgency) -> Priority`, 
 
 "Primera atención" = paso a `EN_PROCESO` (`tickets.first_response_at`). El worker revisa plazos en cada ciclo.
 
-**Plazos por facultad (C-7).** Cada facultad tiene sus cuatro plazos en `sla_policies`. Si no tiene los suyos, usa los de la FISI. La migración 0006 cargó en la FISI los valores de `SLA_*_MINUTES` del `.env`; desde entonces el `.env` ya no cambia los plazos y se editan con `rules_service.save` (pantalla `/admin/reglas`). El vencimiento de un ticket se calcula con los plazos vigentes de su facultad: un cambio alcanza a los tickets abiertos que aún no vencieron y no toca a los que ya vencieron (D-104).
+**Plazos por facultad (C-7).** Cada facultad tiene sus cuatro plazos en `sla_policies`. Si no tiene los suyos, usa los de la FISI. La migración 0006 cargó en la FISI los valores de `SLA_*_MINUTES` del `.env`; desde entonces el `.env` ya no cambia los plazos y se editan con `rules_service.save` (pantalla `/admin/reglas`). El vencimiento de un ticket se calcula con los plazos vigentes de su facultad: un cambio alcanza a los tickets abiertos que aún no vencieron y no toca a los que ya vencieron (D-105).
 
 **Horario hábil (CP-27).** Con `SLA_BUSINESS_HOURS=true` los minutos del plazo solo corren dentro del horario de atención en hora de Lima (`BUSINESS_DAYS`, `BUSINESS_OPEN`, `BUSINESS_CLOSE`; por defecto de lunes a viernes de 8:00 a 18:00) y se saltan los feriados (`HOLIDAYS`; por defecto los 16 feriados nacionales de 2026). Un ticket `CRITICA` creado un viernes a las 19:00 vence el lunes a las 8:15. Con `false` el plazo corre las 24 horas; es lo recomendado para la demo. El cálculo está en `calendar_service` (D-61).
 

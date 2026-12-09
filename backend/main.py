@@ -13,6 +13,7 @@ from backend.api import (
     google_auth,
     health,
     rooms,
+    rules,
     superadmin,
     telegram,
     tickets,
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(superadmin.router)
     app.include_router(rooms.router)
+    app.include_router(rules.router)
     app.include_router(dashboard.router)
     app.include_router(telegram.router)
     return app

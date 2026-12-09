@@ -11,7 +11,7 @@ El worker llama a `run_checks` en cada ciclo.
   una vez por ciclo de confirmación. El silencio nunca cierra el ticket (regla 1).
 
 Cada ticket vence con los plazos de su facultad, que salen de rules_service. Una facultad sin
-plazos propios usa los de la FISI (C-7, D-104). Los plazos se cuentan con calendar_service. Con
+plazos propios usa los de la FISI (C-7, D-105). Los plazos se cuentan con calendar_service. Con
 SLA_BUSINESS_HOURS solo corren en horario hábil y se saltan fines de semana y feriados (CP-27).
 
 Cada ticket se revisa en su propia transacción y con su fila bloqueada (SKIP LOCKED): dos
