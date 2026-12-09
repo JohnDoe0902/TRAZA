@@ -39,6 +39,18 @@ Un ticket sintético recorrió el ciclo completo en el servidor. Fabrizio inici�
 
 La bitácora registró cada paso con su autor (capturas `13_servidor_gemini_trz0015.jpg` y `14_servidor_trz0015_cerrado.jpg`). El `correlation_id` no se muestra en la web: compararlo con el registro es el paso 3, de Johan.
 
+## Comprobación de Sentry en el servidor (paso 6, 09/12)
+
+Johan puso el DSN y envió los 3 errores de `validar.py` (entorno «pruebas») a las 00:18. Fabrizio los revisó en `traza-servidor` con la API de Sentry:
+
+| Evento | Proceso | Qué llegó |
+|---|---|---|
+| `8ecaf8f6` | web | `ValidacionSentry`, archivo y línea; la URL de prueba y el método, sin cuerpo, consulta, cookies ni cabeceras |
+| `143dfa60` | worker | `ValidacionSentry`, archivo y línea |
+| `773845d1` | bot | `ValidacionSentry`, archivo y línea |
+
+En ninguno aparecen los señuelos buscados (`23d38b18b81b`, `c6291db54dc3`, `00f65264fefb`, «unmsm.edu.pe», «AIza», «mi jefa»). Ninguno tiene mensaje, variables, usuario ni IP. El evento de la web sí llegó, aunque el script muestra `null` como identificador, igual que en local.
+
 ## Resultado del paso 8b (08/12, 23:38–23:40)
 
 Fabrizio entró al servidor con su cuenta de administrador de la FISI (`fabrizio.admin`) y revisó `/monitoreo` solo con lecturas: no creó, cambió ni cerró nada.
@@ -52,12 +64,12 @@ Fabrizio entró al servidor con su cuenta de administrador de la FISI (`fabrizio
 | Consola | Sin errores de la página. Solo los 403 de las propias pruebas de facultad ajena |
 | Capturas | `capturas_integrante_c/11_servidor_panel_fisi.jpg` y `12_servidor_ia_en_uso.jpg` |
 
-Hubo una diferencia en la primera comparación: el panel mostraba 1 trabajo en cola y 1 respaldo, y el CSV de 10 s después, 0 en cola y 2 respaldos. En ese intervalo el worker clasificó TRZ-0014 (respaldo por tiempo agotado, 23:38). Al recargar, todo coincidió. No es un defecto: el panel es una foto del momento.
+Hubo una diferencia en la primera comparación: el panel mostraba 1 trabajo en cola y 1 respaldo, y el CSV de 10 s después, 0 en cola y 2 respaldos. En ese intervalo el worker clasificó TRZ-0014, el ticket del simulacro de Johan (paso 5), por reglas. Al recargar, todo coincidió. No es un defecto: el panel es una foto del momento.
 
 Lo que muestran las cifras reales, para el equipo:
-- **Gemini en Azure tarda más que en la evaluación.** Media de 5,8 s contra 3,7 s, y 2 de 8 llamadas (25 %) agotaron los 10 s, contra 3,5 % de fallas en la evaluación. Son 8 llamadas, poca muestra; conviene vigilarlo antes de la exposición.
+- **Los 2 tiempos agotados son simulacros, no lentitud de Gemini.** TRZ-0009 es del simulacro «Gemini sin respuesta» del 08/12 (`pruebas_de_fallos.md`) y TRZ-0014 es el paso 5. El panel cuenta esas llamadas fallidas en la latencia y en los tokens, por eso su media (5,8 s) y su P95 (10,2 s) salen altos. Las 7 llamadas reales: 0 tiempos agotados, media 3985 ms, mediana 3022 ms, máxima 6999 ms y unos 481 tokens por llamada (registro del servidor, Johan, 09/12). La media y los tokens cuadran con el panel al quitar los 2 simulacros.
 - **Plazos.** 12 de 14 tickets con el plazo vencido y 0 % de cumplimiento. Son tickets de prueba que nadie atendió, no un error del cálculo.
-- **Avisos.** 6 avisos y 6 trabajos fallidos (TRZ-0008, TRZ-0010, TRZ-0011 y otros): los revisa Johan.
+- **Avisos.** Los 6 avisos y los 6 trabajos fallidos son del simulacro de corte de Telegram (08/12, de 02:00 a 02:17, `ConnectTimeout` tras 5 intentos; `pruebas_de_fallos.md`). Se dejan en la cola como evidencia de que el ticket no se pierde.
 
 ## Avances previos (08/12)
 

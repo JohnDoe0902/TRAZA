@@ -34,7 +34,7 @@ Ninguna captura muestra contraseñas, claves, el DSN de Sentry, correos personal
 | `09_zap_autenticado_local.png` | Resumen del reporte de ZAP con sesión en la copia local. Las 2 alertas altas se verificaron a mano como falsos positivos (`../zap/autenticado.md`) | Seguridad (OWASP), D-106 |
 | `10_pruebas_cobertura.png` | Cobertura de `backend`: 97 % en la corrida de 1033 aprobadas, 44 omitidas y 1 falla esperada | Pruebas automatizadas (`../pruebas_omitidas.md`) |
 | `11_servidor_panel_fisi.jpg` | **Servidor de Azure**, admin de la FISI: 14 tickets reales de prueba, alertas y la serie por día | C-10 en el servidor, paso 8b de `../validacion_operativa.md` |
-| `12_servidor_ia_en_uso.jpg` | **Servidor de Azure**: 8 llamadas medidas a Gemini, 2 respaldos por tiempo agotado con su correlación, tokens y latencias reales | Observabilidad de la IA en el servidor (paso 8b) |
+| `12_servidor_ia_en_uso.jpg` | **Servidor de Azure**: 8 llamadas medidas a Gemini y 2 respaldos por tiempo agotado con su correlación. Los 2 respaldos son simulacros de falla (TRZ-0009 y TRZ-0014) y suben la latencia del panel: ver `../validacion_operativa.md` | Observabilidad de la IA en el servidor (paso 8b) |
 | `13_servidor_gemini_trz0015.jpg` | **Servidor**: TRZ-0015 clasificado por Gemini real (crítica) y asignado solo a Carla Ríos | C-1, C-2 en el servidor, paso 1 |
 | `14_servidor_trz0015_cerrado.jpg` | **Servidor**: el mismo ticket cerrado por el solicitante, con la bitácora completa | Regla 1 (solo el usuario cierra), paso 9 |
 
