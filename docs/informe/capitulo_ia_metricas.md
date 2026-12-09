@@ -186,7 +186,7 @@ Si Gemini falla, las reglas solo reconocen seguridad con cinco palabras: «phish
 
 La propuesta D-89 es que todo ticket clasificado por respaldo pida revisión del administrador. Con Gemini sano afectaría a un 3,5 % de los tickets (fuente: `docs/propuestas/d89_respaldo_con_revision.md`).
 
-**Estado:** está en el código detrás de la opción `FALLBACK_REQUIRES_REVIEW`, **apagada por defecto** (D-106). Cambia una regla de negocio (RN-04) y la decide el equipo. Las pruebas cubren los dos estados de la opción.
+**Estado:** el equipo la aprobó el 09/12/2026 y es regla del sistema (RN-04, D-110): `FALLBACK_REQUIRES_REVIEW` viene encendida. Las pruebas cubren la regla y el interruptor de emergencia (`false`).
 
 ## 6. Resultados de rendimiento (operativos locales)
 
@@ -282,7 +282,7 @@ El escaneo activo nunca se corrió contra el servidor compartido.
 
 ## 10. Trabajo futuro
 
-1. Decidir D-89 y, si se aprueba, encender `FALLBACK_REQUIRES_REVIEW` en el servidor.
+1. Avisar al administrador por Telegram cuando un ticket queda en revisión por el respaldo (hoy solo se ve en el panel y la bandeja; D-110).
 2. Revisar las etiquetas con personas del área de TI y recalcular sin gastar cuota (`python -m ml.recalculate`).
 3. Medir con tickets reales en el servidor y compararlos con la evaluación controlada.
 4. Extender el token anti-CSRF a los demás formularios y publicar una CSP (`docs/propuestas/seguridad_csrf_csp.md`).

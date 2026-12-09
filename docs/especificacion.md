@@ -102,7 +102,7 @@ Prioridad: **M** imprescindible para la semana 16 · **D** deseable si hay tiemp
 | RN-01 | Validación | No se guardan tickets incompletos; error legible y sin registro parcial |
 | RN-02 | Código único | Secuencia de PostgreSQL `ticket_code_seq`; formato `TRZ-` + número con 4 dígitos mínimo |
 | RN-03 | Priorización | La prioridad final sale siempre de la matriz 7.1 |
-| RN-04 | Revisión crítica | Categoría `SEGURIDAD` o confianza menor a 0,6 → `review_required = true`; no hay asignación automática hasta que el administrador valide |
+| RN-04 | Revisión crítica | Categoría `SEGURIDAD`, confianza menor a 0,6 o clasificación hecha por el respaldo de reglas (`CLASSIFICATION_FALLBACK`) → `review_required = true`; no hay asignación automática hasta que el administrador valide (D-110) |
 | RN-05 | Fallback IA | IA caída, lenta (timeout), sin cuota (429) o con salida inválida → `rule_provider` y evento `CLASSIFICATION_FALLBACK` |
 | RN-06 | Control de estados | Solo transiciones de la tabla 8.2; las demás lanzan `InvalidTransition` |
 | RN-07 | Asignación | Solo técnicos activos; automática al de menor carga abierta (empate: menor `id`) |
@@ -312,7 +312,7 @@ Esquema de salida (el mismo para todas):
 - `GeminiProvider` usa la API de Gemini en su plan gratuito con el modelo de `GEMINI_MODEL` (por defecto `gemini-3.5-flash-lite`), a través de la librería `openai` con la dirección `https://generativelanguage.googleapis.com/v1beta/openai/`. Pide salida estructurada (JSON con esquema), usa un timeout de `GEMINI_TIMEOUT_SECONDS` y solo envía título, descripción y ubicación, nunca datos personales.
 - Cualquier excepción, timeout, cuota agotada (error 429) o salida que no valide con Pydantic → fallback a `RuleProvider` y evento `CLASSIFICATION_FALLBACK` con el motivo. `OpenAIProvider` sigue el mismo contrato.
 - `RuleProvider`: urgencia `ALTA` si aparecen palabras como "urgente", "clase", "examen", "no funciona nada"; impacto `AREA` con "laboratorio", "todo", "toda el área", "oficina"; `EQUIPO` con "varios", "equipo", números de personas mayores a 1; categoría por listas de palabras (red/internet/wifi → `REDES`, impresora/monitor → `HARDWARE`, contraseña/acceso/cuenta → `ACCESOS`, phishing/credenciales/virus → `SEGURIDAD`). Valores por defecto: `OTROS`, `INDIVIDUAL`, `MEDIA`.
-- Después de clasificar, el servicio aplica RN-04 (seguridad o confianza baja → revisión) y la matriz 7.1. La IA nunca escribe la prioridad.
+- Después de clasificar, el servicio aplica RN-04 (seguridad, confianza baja o respaldo por reglas → revisión) y la matriz 7.1. La IA nunca escribe la prioridad.
 
 ### 13.2 Redacción de mensajes (`MessageComposer`)
 

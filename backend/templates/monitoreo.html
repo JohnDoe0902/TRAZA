@@ -1,17 +1,23 @@
 {% extends "base.html" %}
+{% import "components/ui.html" as ui %}
 {% block title %}Monitoreo{% endblock %}
+
+{#
+  Panel de monitoreo. Los filtros se aplican sin recargar: monitoreo.js pide
+  /monitoreo/panel y reemplaza el contenido de #panel (también cada refresh_seconds).
+  Los id (filtros, panel, estado-carga, error-carga, exportar) los usa ese script.
+#}
 {% block content %}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-  <h1 class="h3 mb-0 me-auto">Monitoreo</h1>
-  <span id="estado-carga" class="small text-body-secondary d-none" role="status">
+{% call ui.page_header("Monitoreo") %}
+  <span id="estado-carga" class="text-muted-ink small d-none" role="status">
     <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Actualizando…
   </span>
-</div>
+{% endcall %}
 
-<form id="filtros" class="row g-2 align-items-end mb-3" method="get" action="/monitoreo">
+<form id="filtros" class="surface filters mb-3" method="get" action="/monitoreo" aria-label="Filtros del monitoreo">
   {% if scope.units %}
-  <div class="col-12 col-md-3 col-lg-2">
-    <label class="form-label small mb-1" for="facultad">Facultad</label>
+  <div class="filter-field">
+    <label class="form-label" for="facultad">Facultad</label>
     <select class="form-select form-select-sm" id="facultad" name="facultad">
       <option value="">Todas</option>
       {% for unit in scope.units %}
@@ -20,18 +26,18 @@
     </select>
   </div>
   {% endif %}
-  <div class="col-6 col-md-3 col-lg-2">
-    <label class="form-label small mb-1" for="desde">Desde</label>
+  <div class="filter-field filter-field--half">
+    <label class="form-label" for="desde">Desde</label>
     <input class="form-control form-control-sm" type="date" id="desde" name="desde"
            value="{{ filters.date_from or '' }}">
   </div>
-  <div class="col-6 col-md-3 col-lg-2">
-    <label class="form-label small mb-1" for="hasta">Hasta</label>
+  <div class="filter-field filter-field--half">
+    <label class="form-label" for="hasta">Hasta</label>
     <input class="form-control form-control-sm" type="date" id="hasta" name="hasta"
            value="{{ filters.date_to or '' }}">
   </div>
-  <div class="col-6 col-md-3 col-lg-2">
-    <label class="form-label small mb-1" for="prioridad">Prioridad</label>
+  <div class="filter-field filter-field--half">
+    <label class="form-label" for="prioridad">Prioridad</label>
     <select class="form-select form-select-sm" id="prioridad" name="prioridad">
       <option value="">Todas</option>
       {% for value, label in priorities.items() %}
@@ -39,8 +45,8 @@
       {% endfor %}
     </select>
   </div>
-  <div class="col-6 col-md-3 col-lg-2">
-    <label class="form-label small mb-1" for="categoria">Categoría</label>
+  <div class="filter-field filter-field--half">
+    <label class="form-label" for="categoria">Categoría</label>
     <select class="form-select form-select-sm" id="categoria" name="categoria">
       <option value="">Todas</option>
       {% for value, label in categories.items() %}
@@ -48,22 +54,26 @@
       {% endfor %}
     </select>
   </div>
-  {# Con el selector de facultad no caben en la fila: van en una propia, con Exportar a la derecha #}
-  <div class="col-12 {% if not scope.units %}col-lg-4{% endif %} d-flex gap-2">
-    <button class="btn btn-primary btn-sm" type="submit">Filtrar</button>
+  <div class="filter-actions">
+    <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</button>
     <a class="btn btn-outline-secondary btn-sm" href="/monitoreo">Limpiar</a>
-    <a class="btn btn-outline-secondary btn-sm ms-auto" id="exportar" href="{{ export_url }}">Exportar CSV</a>
+    <a class="btn btn-outline-secondary btn-sm" id="exportar" href="{{ export_url }}">
+      <i class="bi bi-download" aria-hidden="true"></i>Exportar CSV
+    </a>
   </div>
 </form>
 
-<div id="error-carga" class="alert alert-warning py-2 d-none" role="alert">
-  No se pudo actualizar. Se muestran las últimas cifras recibidas.
+<div id="error-carga" class="alert alert-warning d-none" role="alert">
+  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+  <div>No se pudo actualizar. Se muestran las últimas cifras recibidas.</div>
 </div>
 
 <div id="panel" data-refresh="{{ refresh_seconds }}">
   {% include "monitoreo_panel.html" %}
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
         integrity="sha256-3jFXc0VLYHa2OZC/oFzlFVo39xmSyH17tfmi6mmGl+8="
         crossorigin="anonymous"></script>

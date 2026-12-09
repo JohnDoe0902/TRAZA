@@ -32,13 +32,29 @@ STATUS_LABELS = {
     TicketStatus.CERRADO: "Cerrado",
     TicketStatus.REABIERTO: "Reabierto",
 }
-STATUS_BADGES = {
-    TicketStatus.PENDIENTE: "text-bg-secondary",
-    TicketStatus.ASIGNADO: "text-bg-info",
-    TicketStatus.EN_PROCESO: "text-bg-primary",
-    TicketStatus.PENDIENTE_CONFIRMACION: "text-bg-warning",
-    TicketStatus.CERRADO: "text-bg-success",
-    TicketStatus.REABIERTO: "text-bg-danger",
+# Tono visual de cada estado. Las plantillas lo usan como clase (tone-<tono>) y el color
+# real lo decide el CSS en un solo lugar (static/css/components.css), no cada plantilla.
+# Pocos colores a propósito: el avance lo muestra el anillo de la etiqueta, no el color.
+# Azul mientras se atiende, azul marino al cerrarse y rojo solo para lo que pide atención.
+STATUS_TONES = {
+    TicketStatus.PENDIENTE: "neutral",
+    TicketStatus.ASIGNADO: "blue",
+    TicketStatus.EN_PROCESO: "blue",
+    TicketStatus.PENDIENTE_CONFIRMACION: "blue",
+    TicketStatus.CERRADO: "navy",
+    TicketStatus.REABIERTO: "red",
+}
+# La «traza» que ve el usuario: los pasos de un ticket desde que se registra hasta que
+# el solicitante confirma el cierre (regla 1: solo el usuario cierra).
+TRACE_STEPS = ("Registrado", "Asignado", "En proceso", "Por confirmar", "Cerrado")
+# Paso de la traza en el que está cada estado. Un ticket reabierto vuelve al técnico.
+STATUS_STEPS = {
+    TicketStatus.PENDIENTE: 0,
+    TicketStatus.ASIGNADO: 1,
+    TicketStatus.EN_PROCESO: 2,
+    TicketStatus.PENDIENTE_CONFIRMACION: 3,
+    TicketStatus.CERRADO: 4,
+    TicketStatus.REABIERTO: 2,
 }
 PRIORITY_LABELS = {
     Priority.BAJA: "Baja",
@@ -46,11 +62,12 @@ PRIORITY_LABELS = {
     Priority.ALTA: "Alta",
     Priority.CRITICA: "Crítica",
 }
-PRIORITY_BADGES = {
-    Priority.BAJA: "text-bg-light border",
-    Priority.MEDIA: "text-bg-info",
-    Priority.ALTA: "text-bg-warning",
-    Priority.CRITICA: "text-bg-danger",
+# Nivel de 1 a 4 de cada prioridad: se dibuja como barras de señal junto al nombre.
+PRIORITY_LEVELS = {
+    Priority.BAJA: 1,
+    Priority.MEDIA: 2,
+    Priority.ALTA: 3,
+    Priority.CRITICA: 4,
 }
 ROLE_LABELS = {
     Role.REQUESTER: "Solicitante",
@@ -94,6 +111,23 @@ EVENT_LABELS = {
     EventType.TICKET_ESCALATED: "Ticket escalado al administrador",
     EventType.ACCESS_DENIED: "Acceso denegado",
     EventType.ATTACHMENT_ADDED: "Foto adjunta",
+}
+# Color del punto de cada evento en la bitácora, con los mismos tonos de los estados:
+# azul el avance, azul marino el cierre y rojo los problemas. Los demás van en gris.
+EVENT_TONES = {
+    EventType.TICKET_CREATED: "blue",
+    EventType.TICKET_ASSIGNED: "blue",
+    EventType.RESOLUTION_PROPOSED: "blue",
+    EventType.CONFIRMATION_REQUESTED: "blue",
+    EventType.CONFIRMATION_REMINDER: "blue",
+    EventType.CONFIRMATION_ACCEPTED: "navy",
+    EventType.TICKET_CLOSED_BY_ADMIN: "navy",
+    EventType.CONFIRMATION_REJECTED: "red",
+    EventType.TICKET_REOPENED: "red",
+    EventType.TICKET_ESCALATED: "red",
+    EventType.SLA_BREACHED: "red",
+    EventType.NOTIFICATION_FAILED: "red",
+    EventType.ACCESS_DENIED: "red",
 }
 MESSAGE_TYPE_LABELS = {
     MessageType.A1: "Ticket recibido",
@@ -141,6 +175,15 @@ def local_datetime(value: datetime | None, fmt: str = "%d/%m/%Y %H:%M") -> str:
     if value is None:
         return "—"
     return value.astimezone(ZoneInfo(get_settings().timezone)).strftime(fmt)
+
+
+def initials(full_name: str | None) -> str:
+    """Iniciales para el avatar del menú: «Ana Torres Ruiz» → «AR»."""
+    words = (full_name or "").split()
+    if not words:
+        return "?"
+    last = words[-1][0] if len(words) > 1 else ""
+    return (words[0][0] + last).upper()
 
 
 def _classification_summary(values: dict) -> str:
@@ -244,10 +287,15 @@ templates.env.filters["role_label"] = _label(ROLE_LABELS)
 templates.env.filters["category_label"] = _label(CATEGORY_LABELS)
 templates.env.filters["impact_label"] = _label(IMPACT_LABELS)
 templates.env.filters["urgency_label"] = _label(URGENCY_LABELS)
-templates.env.globals["STATUS_BADGES"] = STATUS_BADGES
+templates.env.filters["initials"] = initials
 # Igual que permissions.is_admin; no se importa de ahí porque permissions depende de errors
 templates.env.globals["is_admin"] = lambda user: user.role in ADMIN_ROLES
-templates.env.globals["PRIORITY_BADGES"] = PRIORITY_BADGES
+# Lo que usan los componentes de components/ui.html (etiquetas, prioridad y traza)
+templates.env.globals["STATUS_TONES"] = STATUS_TONES
+templates.env.globals["STATUS_STEPS"] = STATUS_STEPS
+templates.env.globals["TRACE_STEPS"] = TRACE_STEPS
+templates.env.globals["PRIORITY_LEVELS"] = PRIORITY_LEVELS
+templates.env.globals["EVENT_TONES"] = EVENT_TONES
 templates.env.globals["STATUS_LABELS"] = STATUS_LABELS
 templates.env.filters["event_label"] = _label(EVENT_LABELS)
 templates.env.filters["message_type_label"] = _label(MESSAGE_TYPE_LABELS)

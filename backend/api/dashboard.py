@@ -37,13 +37,14 @@ PROVIDER_LABELS = {
     ClassificationProvider.MOCK: "Simulada",
     ClassificationProvider.OPENAI: "OpenAI",
 }
-# El color sigue al proveedor, no a su posición. Paleta validada para daltonismo
+# El color sigue al proveedor, no a su posición. Azules y grises de la interfaz
+# (static/css/base.css) con claridad distinta: se distinguen también con daltonismo
 PROVIDER_COLORS = {
-    ClassificationProvider.GEMINI: "#257de0",
-    ClassificationProvider.RULES: "#f47230",
-    ClassificationProvider.MANUAL: "#00b894",
-    ClassificationProvider.MOCK: "#f2a600",
-    ClassificationProvider.OPENAI: "#ee7fac",
+    ClassificationProvider.GEMINI: "#0b6bd8",
+    ClassificationProvider.RULES: "#0c3b78",
+    ClassificationProvider.MANUAL: "#7db8f5",
+    ClassificationProvider.MOCK: "#a3aebf",
+    ClassificationProvider.OPENAI: "#4e5d75",
 }
 
 
@@ -172,20 +173,35 @@ def _page_context(data: DashboardMetrics) -> dict[str, object]:
     ]
     return {
         "metrics": data,
+        # Cada cifra lleva el nombre de su ícono de Bootstrap Icons (sin el prefijo bi-)
         "tiles": [
-            ("Tickets abiertos", data.open_tickets, f"de {data.total_tickets} registrados"),
-            ("Por confirmar", data.pending_confirmation, "esperan al solicitante"),
-            ("Escalados", data.escalated, "en total"),
-            ("Plazos vencidos", data.sla_breached, "en total"),
-            ("Avisos fallidos", data.failed_notifications, "en total"),
-            ("En cola", data.queued_jobs, f"{data.failed_jobs} trabajos fallidos"),
+            (
+                "ticket-perforated",
+                "Tickets abiertos",
+                data.open_tickets,
+                f"de {data.total_tickets} registrados",
+            ),
+            (
+                "person-check",
+                "Por confirmar",
+                data.pending_confirmation,
+                "esperan al solicitante",
+            ),
+            ("chevron-double-up", "Escalados", data.escalated, "en total"),
+            ("calendar-x", "Plazos vencidos", data.sla_breached, "en total"),
+            ("send-x", "Avisos fallidos", data.failed_notifications, "en total"),
+            ("list-task", "En cola", data.queued_jobs, f"{data.failed_jobs} trabajos fallidos"),
         ],
         "rates": [
-            ("Cumplimiento del plazo", _percent(data.sla_compliance)),
-            ("Tasa de reapertura", _percent(data.reopen_rate)),
-            ("Cierres confirmados", _percent(data.confirmed_closure_rate)),
-            ("Hasta la primera atención", _duration(data.avg_first_response_minutes)),
-            ("Hasta el cierre confirmado", _duration(data.avg_confirmed_closure_minutes)),
+            ("calendar-check", "Cumplimiento del plazo", _percent(data.sla_compliance)),
+            ("arrow-repeat", "Tasa de reapertura", _percent(data.reopen_rate)),
+            ("patch-check", "Cierres confirmados", _percent(data.confirmed_closure_rate)),
+            ("headset", "Hasta la primera atención", _duration(data.avg_first_response_minutes)),
+            (
+                "check2-all",
+                "Hasta el cierre confirmado",
+                _duration(data.avg_confirmed_closure_minutes),
+            ),
         ],
         "bar_charts": [
             _bars(

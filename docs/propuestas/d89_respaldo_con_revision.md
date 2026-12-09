@@ -1,6 +1,6 @@
 # D-89: seguridad sin revisión cuando Gemini falla
 
-**Estado: propuesta para el equipo, lista detrás de una opción apagada (D-106).** Cambia la regla RN-04 de la especificación y afecta pruebas de otros integrantes, así que por defecto no hace nada.
+**Estado: aprobada por el equipo el 09/12/2026 (opción a, D-110).** `FALLBACK_REQUIRES_REVIEW` viene encendida y RN-04 de la especificación ya incluye el respaldo. Lo que sigue es el análisis con el que se decidió.
 
 ## Problema
 
