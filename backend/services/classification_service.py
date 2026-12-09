@@ -13,6 +13,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from backend.core.config import get_settings
 from backend.core.errors import ConcurrencyConflict, InvalidState
 from backend.core.permissions import ensure_admin, ensure_can_view_ticket
 from backend.integrations.base import (
@@ -180,6 +181,9 @@ def classify_ticket(
     matrix = rules_service.matrix_for(db, ticket.unit_id)
     priority = matrix.priority(result.impact, result.urgency)
     review_required = needs_review(result.category, confidence, result.human_review_required)
+    # D-89: las reglas casi no reconocen incidentes de seguridad. Solo si el equipo lo activa
+    if fallback_details is not None and get_settings().fallback_requires_review:
+        review_required = True
 
     with atomic(db):
         if fallback_details is not None:

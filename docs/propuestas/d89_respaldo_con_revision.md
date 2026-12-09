@@ -1,6 +1,6 @@
 # D-89: seguridad sin revisión cuando Gemini falla
 
-**Estado: propuesta para el equipo. No implementada.** Cambia la regla RN-04 de la especificación y afecta pruebas de otros integrantes.
+**Estado: propuesta para el equipo, lista detrás de una opción apagada (D-106).** Cambia la regla RN-04 de la especificación y afecta pruebas de otros integrantes, así que por defecto no hace nada.
 
 ## Problema
 
@@ -31,21 +31,24 @@ La lista de (b) es la que ya usa la auditoría del dataset (12 raíces). Se podr
 
 **(a)**. Es la única que cierra el riesgo sin depender de adivinar palabras, cuesta una línea y se deshace igual de fácil. Su costo solo aparece cuando la IA falla. (b) se puede sumar después, pero sola no resuelve el problema.
 
-## Cambio propuesto
+## Cómo está preparado
 
-`backend/services/classification_service.py`, en `classify_ticket`:
+`classify_ticket` ya tiene el cambio, condicionado a `FALLBACK_REQUIRES_REVIEW` (`core/config.py`, `.env.example`), que vale `false`:
 
 ```python
-    review_required = needs_review(result.category, confidence, result.human_review_required)
-    # D-89: las reglas no reconocen casi ningún incidente de seguridad
-    review_required = review_required or fallback_details is not None
+    if fallback_details is not None and get_settings().fallback_requires_review:
+        review_required = True
 ```
 
-Además:
+Pruebas en `test_security_fallback.py`: con la opción apagada todo sigue igual; con la opción encendida el incidente queda `PENDIENTE` sin técnico pero con prioridad, Gemini sano no cambia nada y la validación del administrador lo asigna. **Continuidad:** el ticket nunca se pierde ni se bloquea el registro (regla 5); solo espera al administrador.
 
-1. Especificación, RN-04: «…o la clasificación proviene del respaldo por reglas».
-2. Quitar la marca `xfail` de `test_d89_propuesta_todo_respaldo_pide_revision` y borrar la prueba que describe el comportamiento actual.
-3. Actualizar 6 pruebas que hoy esperan asignación automática tras un respaldo (comprobado aplicando el cambio de forma temporal el 07/12: 787 aprobadas, 8 fallidas, de ellas 2 las de D-89):
+## Para aprobarlo
+
+1. Poner `FALLBACK_REQUIRES_REVIEW=true` en el `.env` del servidor (Johan). Se revierte con `false` sin desplegar código.
+2. Si se quiere como regla del sistema y no como opción: cambiar el valor por defecto a `true` y hacer los pasos siguientes.
+3. Especificación, RN-04: «…o la clasificación proviene del respaldo por reglas».
+4. Quitar la marca `xfail` de `test_d89_propuesta_todo_respaldo_pide_revision` y borrar la prueba que describe el comportamiento actual.
+5. Actualizar 6 pruebas que hoy esperan asignación automática tras un respaldo (comprobado aplicando el cambio de forma temporal el 07/12: 787 aprobadas, 8 fallidas, de ellas 2 las de D-89):
 
 | Prueba | Dueño |
 |---|---|
@@ -53,7 +56,7 @@ Además:
 | `test_openai_fallback.py::test_cp06_caida_de_ia_por_timeout` | Omar |
 | `acceptance/test_providers_down.py::test_rnf03_…` | Johan |
 
-4. Revisar el guion de la demo (paso 6: «se clasifica con reglas y no se pierde»): sigue siendo cierto, pero el ticket quedará esperando revisión.
+6. Revisar el guion de la demo (paso 6: «se clasifica con reglas y no se pierde»): sigue siendo cierto, pero el ticket quedará esperando revisión.
 
 ## Para decidir
 
